@@ -7,6 +7,7 @@ import '/features/rooms/domain/usecases/unlock_room_usecase.dart';
 import '/features/rooms/domain/usecases/upload_subtitle_usecase.dart';
 import '/features/rooms/domain/usecases/upload_voice_usecase.dart';
 import '/features/cache/data/cache_manager.dart';
+import '/features/emojis/domain/services/reaction_haptics.dart';
 import '/logic/favorites/favorites_cubit.dart';
 import '/logic/identity/identity_cubit.dart';
 import '/logic/socket/socket_cubit.dart';
@@ -49,6 +50,7 @@ Future<void> injectWatchFactories(GetIt sl) async {
       sl<IdentityCubit>(),
       sl<CacheManager>(),
       sl<LiveStreamResolver>(),
+      sl<ReactionHaptics>(),
     ),
   );
   sl.registerFactory<VoiceCubit>(() => VoiceCubit(sl<WatchRepository>(), sl<IdentityCubit>()));

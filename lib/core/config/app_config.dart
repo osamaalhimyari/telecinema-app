@@ -116,6 +116,13 @@ class AppConfig {
       ? null
       : '$baseUrl/voice/$filename';
 
+  /// Absolute URL of a soundboard clip. The library hands out a *relative*
+  /// `downloadPath` (`/api/memes/:id/download`) precisely so it can be joined
+  /// onto whatever origin is configured here — a user-overridden server keeps
+  /// fetching its own clips.
+  static String memeUrl(String downloadPath) =>
+      downloadPath.startsWith('http') ? downloadPath : '$baseUrl$downloadPath';
+
   /// Shareable deep link to a room (`/room/:slug`), matching the go_router
   /// route. Used by the in-room Share action.
   static String roomUrl(String slug) => '$baseUrl/room/$slug';

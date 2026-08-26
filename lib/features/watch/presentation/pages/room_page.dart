@@ -21,6 +21,10 @@ import '/core/localization/translation_keys.dart';
 import '/core/shared/name_dialog.dart';
 import '/core/shared/status_view.dart';
 import '/features/cache/presentation/widgets/download_button.dart';
+import '/features/emojis/presentation/bloc/emoji_catalog_cubit.dart';
+import '/features/memes/presentation/bloc/meme_board_cubit.dart';
+import '/features/memes/presentation/bloc/meme_library_cubit.dart';
+import '/features/memes/presentation/widgets/meme_board_button.dart';
 import '/features/rooms/domain/entities/room.dart';
 import '/injections/injection.dart';
 import '/logic/identity/identity_cubit.dart';
@@ -67,6 +71,9 @@ class RoomPage extends StatelessWidget {
           create: (_) => sl<WatchCubit>()..init(room: initialRoom, slug: slug),
         ),
         BlocProvider<VoiceCubit>(create: (_) => sl<VoiceCubit>()),
+        // Room-scoped soundboard: pressing a pad fires the clip on every device
+        // here. Closed with the room, which stops any clip still sounding.
+        BlocProvider<MemeBoardCubit>(create: (_) => sl<MemeBoardCubit>()),
         BlocProvider<DrawModeCubit>(create: (_) => DrawModeCubit()),
         BlocProvider<ChatDividerCubit>(create: (_) => ChatDividerCubit()),
         // Shared chat voice-message player (one clip plays at a time).
@@ -94,6 +101,15 @@ class _RoomViewState extends State<_RoomView> {
     _throttleSub = context.read<WatchCubit>().chatThrottled.listen((_) {
       if (mounted) context.showSnack(context.tr(TranslationKeys.chatThrottled));
     });
+    // Second chance for the reaction catalogue: if the launch fetch failed (no
+    // connectivity then, server down), retry now. A room is where reactions are
+    // actually used, so this is where a stale palette matters. A no-op once the
+    // server has confirmed the catalogue — and it never blocks the room.
+    sl<EmojiCatalogCubit>().ensureFresh();
+    // Same for the soundboard, and it matters more here: someone else can press
+    // a clip this device has never seen, so the list wants to be current before
+    // that happens rather than after.
+    sl<MemeLibraryCubit>().ensureFresh();
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _ensureName();
       _enableAutoPip();
@@ -403,6 +419,8 @@ class _RoomScaffold extends StatelessWidget {
                               children: [
                                 const Spacer(),
                                 const VoiceButton(),
+                                const SizedBox(width: 4),
+                                const MemeBoardButton(),
                                 const SizedBox(width: 4),
                                 const BookmarkButton(),
                                 const SizedBox(width: 4),

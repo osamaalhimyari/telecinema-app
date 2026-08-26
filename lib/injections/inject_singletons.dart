@@ -11,8 +11,10 @@ import '/core/services/theme_service.dart';
 import '/features/browse/injections/browse_injection.dart';
 import '/features/cache/injections/cache_injection.dart';
 import '/features/cinema/injections/cinema_injection.dart';
+import '/features/emojis/injections/emoji_injection.dart';
 import '/features/favorites/injections/favorites_injection.dart';
 import '/features/iwaatch/injections/iwaatch_injection.dart';
+import '/features/memes/injections/meme_injection.dart';
 import '/features/imdb/injections/imdb_injection.dart';
 import '/features/app_update/injections/app_update_injection.dart';
 import '/features/operations/injections/operations_injection.dart';
@@ -76,6 +78,12 @@ Future<void> injectSingletons(GetIt sl) async {
   sl.registerSingleton<FavoritesCubit>(FavoritesCubit(sl<KeyValueStorage>()));
 
   // ===== Feature singletons =====
+  // Server-driven reaction catalogue (emoji palette + vibration patterns).
+  // Registered before rooms/watch, which both read it: the create-room palette
+  // and every room's reaction bar and haptics.
+  await injectEmojiSingletons(sl);
+  // Shared soundboard (clip library + on-device audio cache + player).
+  await injectMemeSingletons(sl);
   await injectRoomsSingletons(sl);
   await injectWatchSingletons(sl);
   await injectBrowseSingletons(sl);

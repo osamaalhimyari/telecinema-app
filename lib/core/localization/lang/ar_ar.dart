@@ -349,4 +349,23 @@ const Map<String, String> arAr = {
   TranslationKeys.bookmarkName: 'اسم الإشارة المرجعية',
   TranslationKeys.bookmarkNameHint: 'مثال: مشهدي المفضل',
   TranslationKeys.noBookmarks: 'لا توجد إشارات مرجعية بعد',
+
+  // Soundboard
+  TranslationKeys.soundboard: 'لوحة الأصوات',
+  TranslationKeys.noMemes: 'لا توجد أصوات بعد — أضف صوتًا ليصل إلى الجميع',
+  TranslationKeys.addMeme: 'إضافة صوت',
+  TranslationKeys.memeName: 'اسم الصوت',
+  TranslationKeys.memeNameHint: 'مثال: بوق',
+  TranslationKeys.memeRecordHint: 'اضغط مطولًا للتسجيل',
+  TranslationKeys.memePickFile: 'اختيار ملف',
+  TranslationKeys.memeTooLong: 'طويل جدًا — يجب أن يكون الصوت أقل من ٦ ثوانٍ',
+  TranslationKeys.memeTooShort: 'قصير جدًا — استمر بالضغط قليلًا',
+  TranslationKeys.memeUploadFailed: 'تعذّر رفع هذا الصوت',
+  TranslationKeys.memeUploaded: 'تمت إضافة الصوت للجميع',
+  TranslationKeys.memeCache: 'الأصوات المُنزَّلة',
+  TranslationKeys.memeClearCache: 'مسح',
+  TranslationKeys.memeCacheCleared: 'تم مسح الأصوات المُنزَّلة',
+  TranslationKeys.memeMicDenied: 'يلزم إذن الميكروفون للتسجيل',
+  TranslationKeys.memeCacheClearBody:
+      'يوفّر مساحة على هذا الجهاز. تبقى كل الأصوات في المكتبة المشتركة وتُنزَّل مجددًا فور تشغيل أي شخص لها.',
 };

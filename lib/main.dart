@@ -15,6 +15,8 @@ import 'core/services/locale_service.dart';
 import 'core/services/theme_service.dart';
 import 'features/app_update/presentation/bloc/app_update_cubit.dart';
 import 'features/app_update/presentation/widgets/update_gate.dart';
+import 'features/emojis/presentation/bloc/emoji_catalog_cubit.dart';
+import 'features/memes/presentation/bloc/meme_library_cubit.dart';
 import 'features/favorites/presentation/bloc/catalog_favorites_cubit.dart';
 import 'features/operations/presentation/bloc/operations_cubit.dart';
 import 'injections/injection.dart';
@@ -30,16 +32,79 @@ import 'routes/routers.dart';
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   MediaKit.ensureInitialized(); // libmpv backend for the video player
+
   // Embedded librqbit torrent engine (native only — no wasm build for web).
-  if (!kIsWeb) await RustLib.init();
-  HydratedBloc.storage = await HydratedStorage.build(
-    storageDirectory: HydratedStorageDirectory(
-      (await getApplicationDocumentsDirectory()).path,
-    ),
-  );
-  await initDependencies();
-  await AppInfo.init();
+  //
+  // Guarded: if the Rust library is missing from the build (a toolchain
+  // problem — e.g. an APK produced on a machine without rustup) this used to
+  // throw out of main() before runApp, leaving the app frozen on the native
+  // splash with no error anywhere. Torrents failing is recoverable; the app
+  // not opening is not — so log it and keep booting with torrents disabled.
+  if (!kIsWeb) {
+    try {
+      await RustLib.init();
+    } catch (e) {
+      debugPrint('RustLib init failed — torrent engine disabled: $e');
+    }
+  }
+
+  // Any other startup failure: show it instead of hanging on the splash.
+  try {
+    HydratedBloc.storage = await HydratedStorage.build(
+      storageDirectory: HydratedStorageDirectory(
+        (await getApplicationDocumentsDirectory()).path,
+      ),
+    );
+    await initDependencies();
+    await AppInfo.init();
+  } catch (e, s) {
+    debugPrint('Startup failed: $e\n$s');
+    runApp(_StartupErrorApp(error: '$e'));
+    return;
+  }
+
   runApp(const App());
+}
+
+/// Last-resort screen when startup itself fails. A readable error beats the
+/// eternal native splash it replaces — the user can screenshot it, and we can
+/// fix it.
+class _StartupErrorApp extends StatelessWidget {
+  const _StartupErrorApp({required this.error});
+
+  final String error;
+
+  @override
+  Widget build(BuildContext context) {
+    return MaterialApp(
+      debugShowCheckedModeBanner: false,
+      home: Scaffold(
+        backgroundColor: const Color(0xFF0B1120),
+        body: Center(
+          child: Padding(
+            padding: const EdgeInsets.all(32),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const Icon(Icons.error_outline_rounded, color: Color(0xFFF87171), size: 48),
+                const SizedBox(height: 16),
+                const Text(
+                  'TeleCinema could not start',
+                  style: TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.w600),
+                ),
+                const SizedBox(height: 12),
+                Text(
+                  error,
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(color: Color(0xFF94A0B8), fontSize: 13),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
 }
 
 class App extends StatelessWidget {
@@ -63,6 +128,18 @@ class App extends StatelessWidget {
         // App-lifetime updater — checks for a newer build on launch.
         BlocProvider<AppUpdateCubit>.value(
           value: sl<AppUpdateCubit>()..check(),
+        ),
+        // Reaction catalogue — reads its disk cache, then refreshes from the
+        // server. Never blocks the UI: the bundled palette draws immediately and
+        // a failed fetch is retried when a room opens.
+        BlocProvider<EmojiCatalogCubit>.value(
+          value: sl<EmojiCatalogCubit>()..load(),
+        ),
+        // Shared soundboard — reads its cached clip list, refreshes from the
+        // server, then prefetches the audio in the background so a press fires
+        // instantly on every device instead of waiting on a download.
+        BlocProvider<MemeLibraryCubit>.value(
+          value: sl<MemeLibraryCubit>()..load(),
         ),
       ],
       child: BlocBuilder<LocaleCubit, LocaleState>(

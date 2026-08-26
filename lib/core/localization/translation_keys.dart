@@ -378,4 +378,22 @@ class TranslationKeys {
   static const bookmarkName = 'bookmark_name';
   static const bookmarkNameHint = 'bookmark_name_hint';
   static const noBookmarks = 'no_bookmarks';
+
+  // Soundboard (shared meme clips)
+  static const soundboard = 'soundboard';
+  static const noMemes = 'no_memes';
+  static const addMeme = 'add_meme';
+  static const memeName = 'meme_name';
+  static const memeNameHint = 'meme_name_hint';
+  static const memeRecordHint = 'meme_record_hint';
+  static const memePickFile = 'meme_pick_file';
+  static const memeTooLong = 'meme_too_long';
+  static const memeTooShort = 'meme_too_short';
+  static const memeUploadFailed = 'meme_upload_failed';
+  static const memeUploaded = 'meme_uploaded';
+  static const memeCache = 'meme_cache';
+  static const memeClearCache = 'meme_clear_cache';
+  static const memeCacheCleared = 'meme_cache_cleared';
+  static const memeMicDenied = 'meme_mic_denied';
+  static const memeCacheClearBody = 'meme_cache_clear_body';
 }
