@@ -1,0 +1,25 @@
+{
+  "name": "watch_aprty_app",
+  "version": "1.0.0",
+  "description": "> Synchronized video rooms, live chat, reactions, and push-to-talk voice — a cross-platform Flutter client.",
+  "main": "index.js",
+  "directories": {
+    "lib": "lib",
+    "test": "test"
+  },
+  "scripts": {
+    "test": "echo \"Error: no test specified\" && exit 1"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/osamaalhimyari/telecinema-app.git"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "type": "commonjs",
+  "bugs": {
+    "url": "https://github.com/osamaalhimyari/telecinema-app/issues"
+  },
+  "homepage": "https://github.com/osamaalhimyari/telecinema-app#readme"
+}

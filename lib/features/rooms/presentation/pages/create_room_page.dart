@@ -7,9 +7,10 @@ import 'package:go_router/go_router.dart';
 import 'package:image_picker/image_picker.dart';
 
 import '/core/constants/categories.dart';
-import '/core/constants/reaction_emojis.dart';
 import '/core/extensions/context_extensions.dart';
 import '/core/localization/translation_keys.dart';
+import '/features/emojis/presentation/bloc/emoji_catalog_cubit.dart';
+import '/features/emojis/presentation/bloc/emoji_catalog_state.dart';
 import '/injections/injection.dart';
 import '/routes/routes_names.dart';
 import '../../domain/entities/create_room_params.dart';
@@ -97,6 +98,8 @@ class _CreateRoomView extends StatelessWidget {
         initialVideoUrl: initialVideoUrl,
         initialYoutubeUrl: initialYoutubeUrl,
         initialCategory: initialCategory,
+        // Pre-selection comes from the catalogue the admin curates.
+        defaultReactions: sl<EmojiCatalogCubit>().state.catalog.defaults,
       ),
       child: _CreateRoomForm(
         initialImdbId: initialImdbId,
@@ -466,49 +469,86 @@ class _CreateRoomForm extends StatelessWidget {
         borderRadius: BorderRadius.circular(12),
       ),
       padding: const EdgeInsets.all(12),
-      child: SingleChildScrollView(
-        child:
-            BlocSelector<
-              CreateRoomFormCubit,
-              CreateRoomFormState,
-              List<String>
-            >(
-              selector: (s) => s.reactions,
-              builder: (context, reactions) {
-                return Wrap(
-                  spacing: 8,
-                  runSpacing: 8,
-                  children: kReactionEmojis.map((emoji) {
-                    final selected = reactions.contains(emoji);
-                    return GestureDetector(
-                      onTap: () => _toggleReaction(context, emoji),
-                      child: AnimatedContainer(
-                        duration: const Duration(milliseconds: 120),
-                        width: 44,
-                        height: 44,
-                        alignment: Alignment.center,
-                        decoration: BoxDecoration(
-                          color: selected
-                              ? context.colors.primary.withValues(alpha: 0.18)
-                              : context.colors.surface,
-                          shape: BoxShape.circle,
-                          border: Border.all(
-                            color: selected
-                                ? context.colors.primary
-                                : context.colors.outline,
-                            width: selected ? 2 : 1,
+      // The palette itself is server-driven: which emojis exist, their order and
+      // their section headings all come from the admin panel's catalogue, so it
+      // rebuilds if the catalogue refreshes while this form is open.
+      child: BlocSelector<EmojiCatalogCubit, EmojiCatalogState, Map<String, List<String>>>(
+        selector: (s) => s.catalog.sections,
+        builder: (context, sections) => SingleChildScrollView(
+          child:
+              BlocSelector<
+                CreateRoomFormCubit,
+                CreateRoomFormState,
+                List<String>
+              >(
+                selector: (s) => s.reactions,
+                builder: (context, reactions) {
+                  // A single unnamed section reads as one plain grid — headings
+                  // only earn their space once there is more than one.
+                  final showHeadings = sections.length > 1;
+                  return Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      for (final entry in sections.entries) ...[
+                        if (showHeadings)
+                          Padding(
+                            padding: const EdgeInsets.only(top: 4, bottom: 8),
+                            child: Text(
+                              entry.key,
+                              style: context.text.labelSmall?.copyWith(
+                                color: context.colors.onSurfaceVariant,
+                                fontWeight: FontWeight.w600,
+                                letterSpacing: 0.6,
+                              ),
+                            ),
                           ),
+                        Wrap(
+                          spacing: 8,
+                          runSpacing: 8,
+                          children: [
+                            for (final emoji in entry.value)
+                              _reactionChip(
+                                context,
+                                emoji: emoji,
+                                selected: reactions.contains(emoji),
+                              ),
+                          ],
                         ),
-                        child: Text(
-                          emoji,
-                          style: const TextStyle(fontSize: 20),
-                        ),
-                      ),
-                    );
-                  }).toList(),
-                );
-              },
-            ),
+                        const SizedBox(height: 12),
+                      ],
+                    ],
+                  );
+                },
+              ),
+        ),
+      ),
+    );
+  }
+
+  /// One tappable emoji in the palette.
+  Widget _reactionChip(
+    BuildContext context, {
+    required String emoji,
+    required bool selected,
+  }) {
+    return GestureDetector(
+      onTap: () => _toggleReaction(context, emoji),
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 120),
+        width: 44,
+        height: 44,
+        alignment: Alignment.center,
+        decoration: BoxDecoration(
+          color: selected
+              ? context.colors.primary.withValues(alpha: 0.18)
+              : context.colors.surface,
+          shape: BoxShape.circle,
+          border: Border.all(
+            color: selected ? context.colors.primary : context.colors.outline,
+            width: selected ? 2 : 1,
+          ),
+        ),
+        child: Text(emoji, style: const TextStyle(fontSize: 20)),
       ),
     );
   }

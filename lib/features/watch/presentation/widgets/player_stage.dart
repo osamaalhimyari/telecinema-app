@@ -3,6 +3,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '/core/extensions/context_extensions.dart';
 import '/core/localization/translation_keys.dart';
+import '/features/memes/presentation/bloc/meme_board_cubit.dart';
 import '../bloc/draw_mode/draw_mode_cubit.dart';
 import '../bloc/voice/voice_cubit.dart';
 import '../bloc/voice_playback/voice_playback_cubit.dart';
@@ -116,6 +117,10 @@ class PlayerStage extends StatelessWidget {
     final voice = context.read<VoiceCubit>();
     final draw = context.read<DrawModeCubit>();
     final playback = context.read<VoicePlaybackCubit>();
+    // The soundboard is room-scoped, so it has to travel with the route too —
+    // otherwise the fullscreen view has no board to press. (MemeLibraryCubit is
+    // an app-root singleton and is already in scope on any pushed route.)
+    final memes = context.read<MemeBoardCubit>();
     Navigator.of(context).push(
       MaterialPageRoute(
         builder: (_) => MultiBlocProvider(
@@ -124,6 +129,7 @@ class PlayerStage extends StatelessWidget {
             BlocProvider<VoiceCubit>.value(value: voice),
             BlocProvider<DrawModeCubit>.value(value: draw),
             BlocProvider<VoicePlaybackCubit>.value(value: playback),
+            BlocProvider<MemeBoardCubit>.value(value: memes),
           ],
           child: const FullscreenPlayerPage(),
         ),

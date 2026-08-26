@@ -5,6 +5,7 @@ import '/core/app_info.dart';
 import '/core/config/app_config.dart';
 import '/core/extensions/context_extensions.dart';
 import '/core/localization/translation_keys.dart';
+import '/features/memes/presentation/pages/meme_library_page.dart';
 import '/injections/injection.dart';
 import '/logic/identity/identity_cubit.dart';
 import '/logic/localization/locale_cubit.dart';
@@ -120,6 +121,15 @@ class _SettingsSheetView extends StatelessWidget {
               child: Text(
                 context.read<LocaleCubit>().isRtl ? 'العربية' : 'English',
               ),
+            ),
+          ),
+          _RowTile(
+            icon: Icons.graphic_eq_rounded,
+            label: context.tr(TranslationKeys.soundboard),
+            trailing: IconButton(
+              tooltip: context.tr(TranslationKeys.soundboard),
+              onPressed: () => MemeLibraryPage.open(context),
+              icon: const Icon(Icons.chevron_right_rounded),
             ),
           ),
           _RowTile(

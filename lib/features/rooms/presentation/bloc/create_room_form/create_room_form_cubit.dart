@@ -5,16 +5,11 @@ import '/core/constants/categories.dart';
 import '../../../domain/entities/room_type.dart';
 import 'create_room_form_state.dart';
 
-const defaultReactions = <String>[
-  '👍',
-  '👎',
-  '😂',
-  '❤️',
-  '🔥',
-  '😮',
-  '😢',
-  '😑',
-];
+/// Fallback pre-selection, used only when the reaction catalogue marks nothing
+/// as a default (an admin unticked them all, or the catalogue failed to load
+/// *and* the bundled copy was somehow empty). The real defaults come from the
+/// server — see [CreateRoomFormCubit.new]'s `defaultReactions` parameter.
+const fallbackReactions = <String>['👍', '👎', '😂', '❤️', '🔥', '😮', '😢', '😑'];
 
 const maxReactions = 8;
 
@@ -30,6 +25,7 @@ class CreateRoomFormCubit extends Cubit<CreateRoomFormState> {
     String? initialVideoUrl,
     String? initialYoutubeUrl,
     String? initialCategory,
+    List<String> defaultReactions = const <String>[],
   }) : super(const CreateRoomFormState()) {
     var type = RoomType.torrent;
     String? category;
@@ -53,11 +49,15 @@ class CreateRoomFormCubit extends Cubit<CreateRoomFormState> {
       category = initialCategory;
     }
 
+    // The admin's "default" emojis, capped at what the picker allows. Falls back
+    // to the built-in set only when the catalogue offers none.
+    final picked = defaultReactions.isEmpty ? fallbackReactions : defaultReactions;
+
     emit(
       state.copyWith(
         type: type,
         category: category,
-        reactions: [...defaultReactions],
+        reactions: picked.take(maxReactions).toList(),
       ),
     );
   }

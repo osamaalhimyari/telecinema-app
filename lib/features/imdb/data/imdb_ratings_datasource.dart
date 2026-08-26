@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 
+import 'package:flutter/foundation.dart' show debugPrint;
 import 'package:http/http.dart' as http;
 
 import '/core/config/endpoints.dart';
@@ -34,6 +35,25 @@ class ImdbRatingsDataSourceImpl implements ImdbRatingsDataSource {
   static const _ua =
       'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36';
   static const _timeout = Duration(seconds: 20);
+
+  /// Headers IMDb's edge now demands.
+  ///
+  /// `x-imdb-client-name` is the one that actually gates access: without it the
+  /// endpoint answers **403 Forbidden** with an HTML body before the query is
+  /// ever parsed — which is what silently broke this dashboard. The WAF checks
+  /// that the header is *present*, not what it says, so this identifies the app
+  /// honestly rather than impersonating the website.
+  ///
+  /// The country/language pair isn't required, but pinning it keeps episode
+  /// titles and ratings coming back in one language instead of varying with
+  /// whatever region IMDb infers from the caller's IP.
+  static const _headers = <String, String>{
+    'Content-Type': 'application/json',
+    'User-Agent': _ua,
+    'x-imdb-client-name': 'telecinema-app',
+    'x-imdb-user-country': 'US',
+    'x-imdb-user-language': 'en-US',
+  };
 
   /// The query the site itself runs, trimmed to the fields the dashboard needs.
   /// Raw string so `$id` / `$season` stay literal GraphQL variables.
@@ -98,7 +118,7 @@ query Eps($id: ID!, $season: [String!]) {
       final res = await _client
           .post(
             Uri.parse(Endpoints.imdbGraphql),
-            headers: {'User-Agent': _ua, 'Content-Type': 'application/json'},
+            headers: _headers,
             body: jsonEncode({
               'query': _query,
               'variables': {
@@ -108,7 +128,13 @@ query Eps($id: ID!, $season: [String!]) {
             }),
           )
           .timeout(_timeout);
-      if (res.statusCode != 200) throw const ServerException('imdb_unavailable');
+      if (res.statusCode != 200) {
+        // Logged because the failure mode that broke this before was a silent
+        // edge-level 403 — the query never ran, so there was nothing in the
+        // response to explain it. The status alone identifies that instantly.
+        debugPrint('IMDb ratings: HTTP ${res.statusCode} (headers rejected?)');
+        throw const ServerException('imdb_unavailable');
+      }
       final body = jsonDecode(res.body);
       return body is Map<String, dynamic> ? body : <String, dynamic>{};
     } on ServerException {

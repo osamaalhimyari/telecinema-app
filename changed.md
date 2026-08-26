@@ -1,101 +1,73 @@
 # 🎬 التغييرات / Changes
 
-## 🆕 نوع غرفة جديد: "تشغيل محلي" / New room type: "Play locally"
+## 😀 لوحة الإيموجي أصبحت من السيرفر / Server-driven emoji palette
 
 **🇸🇦 عربي**
-- 📱 عند إنشاء غرفة، أصبح هناك خيار جديد **«تشغيل محلي»**.
-- 🎞️ منشئ الغرفة يختار فيديو من جهازه → يُحفظ فورًا في ذاكرة الجهاز (كاش) ويبدأ التشغيل مباشرة **بدون أي رفع للسيرفر**.
-- 🔗 يُنشأ رابط الغرفة فورًا دون انتظار رفع الفيديو.
-- 🤝 السيرفر يشارك **أزرار التحكم فقط** (تشغيل/إيقاف/تقديم/سرعة) بين الجميع — الفيديو لا يمر عبر السيرفر إطلاقًا.
+- 🗂️ قائمة الإيموجي لم تعد مثبّتة داخل التطبيق — تصل الآن **من السيرفر** ويتحكم بها الأدمن بالكامل (إضافة/حذف/ترتيب/أقسام).
+- 🚀 عند فتح التطبيق يجلب الكتالوج ويحفظه في **ذاكرة الجهاز (كاش)** — فيعمل حتى بدون إنترنت.
+- 📶 إذا فشل الجلب عند التشغيل (لا يوجد إنترنت)، يعيد المحاولة تلقائيًا **عند دخول أي غرفة**.
+- 🔄 عندما يعدّل الأدمن الكتالوج، تصل التغييرات للتطبيق **فورًا عبر السوكت** دون انتظار إعادة التشغيل.
+- 🧩 شبكة اختيار الإيموجي في «إنشاء غرفة» أصبحت **مقسّمة بعناوين** (وجوه، قلوب، إيماءات…) حسب ترتيب الأدمن.
+- ✅ الإيموجيات المحددة مسبقًا للغرفة الجديدة يحددها الأدمن أيضًا.
 
 **🇬🇧 English**
-- 📱 A new **"Play locally"** option is available when creating a room.
-- 🎞️ The creator picks a video from their device → it's saved to on-device cache instantly and plays right away, **with no upload to the server**.
-- 🔗 The room link is created immediately — no waiting for an upload.
-- 🤝 The server shares **only the controls** (play / pause / seek / speed) between everyone — the video never passes through the server.
+- 🗂️ The emoji list is no longer hardcoded in the app — it now comes **from the server**, fully controlled by the admin (add / delete / reorder / sections).
+- 🚀 On launch the app fetches the catalogue and saves it to **on-device cache** — so it works even offline.
+- 📶 If the launch fetch fails (no internet), it retries automatically **when entering any room**.
+- 🔄 When the admin edits the catalogue, changes reach the app **instantly over the socket** — no restart needed.
+- 🧩 The emoji grid in "Create room" is now **split into sections** (smileys, hearts, gestures…) in the admin's order.
+- ✅ The pre-selected emojis for a new room are chosen by the admin too.
 
 ---
 
-## 🚪 بوابة توفير الملف للعضو الثاني / Provide-file gate for the joiner
+## 📳 اهتزازات مخصصة لكل إيموجي / Custom vibrations per emoji
 
 **🇸🇦 عربي**
-- 👥 عندما ينضم عضو آخر، تظهر له شاشة تطلب منه **اختيار الفيديو من جهازه هو**.
-- 💾 يُحفظ الفيديو في ذاكرة جهازه (كاش) — **وليس على السيرفر** — ثم يبدأ التشغيل محليًا.
-- 🎯 لا توجد أي مطابقة للاسم أو الحجم — كل شخص يشغّل أي ملف يريده، والمزامنة تكون للتحكم فقط.
+- 🎚️ أنماط الاهتزاز الثلاثة الثابتة (ضحك/قلب/خوف) استُبدلت بنظام **أنماط مخصصة من السيرفر**.
+- ⚡ الأدمن ينشئ أي نمط اهتزاز (توقيتات النبضات وقوّتها) ويربط أي إيموجي بأي نمط — **دون تحديث للتطبيق**.
+- 💪 كل نبضة لها قوة: خفيفة / متوسطة / قوية / نقرة / عادية.
+- 📴 الاهتزاز يعمل عند الإرسال وعند الاستقبال، ويتوقف فورًا عند مغادرة الغرفة.
 
 **🇬🇧 English**
-- 👥 When another viewer joins, they see a screen asking them to **pick the video from their own device**.
-- 💾 It's saved to their device cache — **not the server** — then plays locally.
-- 🎯 No name/size matching — everyone plays whatever file they like, and only the controls are synced.
+- 🎚️ The three hardcoded vibration patterns (laugh / heart / scared) were replaced by **server-driven custom patterns**.
+- ⚡ The admin creates any vibration (pulse timings and strengths) and assigns any emoji to any pattern — **no app update needed**.
+- 💪 Each pulse has a strength: light / medium / heavy / selection / normal.
+- 📴 Vibration fires for both sent and received reactions, and stops instantly when you leave the room.
 
 ---
 
-## ☁️ خيار الرفع الاختياري / Optional upload fallback
+## 🔊 لوحة الأصوات (ميمز صوتية) / Soundboard (voice memes)
 
 **🇸🇦 عربي**
-- 🔀 في غرفة «التشغيل المحلي» يوجد مفتاح **«ارفعه أيضًا إلى السيرفر»**.
-- 🌐 عند تفعيله، من لا يملك الملف يمكنه **المشاهدة أونلاين** عبر زر «المشاهدة عبر الإنترنت».
+- 🆕 زر جديد داخل الغرفة بجانب الإشارات المرجعية يفتح **لوحة أصوات** — مقاطع قصيرة (١–٢ ثانية).
+- 📢 الضغط على أي مقطع يشغّله **على كل الأجهزة المتصلة في الغرفة فورًا**.
+- 🥁 الضغط المتكرر السريع يعيد تشغيل المقطع من البداية — فيصنع تأثير التقطيع: **فه فه فه فاااااه**.
+- 🎤 إضافة صوت جديد: **اضغط مطولًا للتسجيل** (حد أقصى ٤ ثوانٍ) أو **اختر ملفًا صوتيًا** من الجهاز.
+- 🌍 المكتبة **مشتركة بين الجميع** — عندما يرفع أي شخص صوتًا، يظهر عند كل المستخدمين فورًا ويُنزَّل تلقائيًا في الخلفية.
+- 🔁 الصوت **لا يمر عبر السوكت** — فقط رقم المقطع، والملف محفوظ في كاش الجهاز، لذا الضغط المتكرر شبه مجاني.
+- ✨ يشعّ زر اللوحة عندما يشغّل أي شخص صوتًا في الغرفة.
 
 **🇬🇧 English**
-- 🔀 An **"Also upload to the server"** switch is available in a local room.
-- 🌐 When enabled, viewers without the file can **watch online** via a "Watch online instead" button.
+- 🆕 A new in-room button next to bookmarks opens a **soundboard** — short clips (1–2 seconds).
+- 📢 Pressing a clip plays it **on every connected device in the room at once**.
+- 🥁 Rapid re-pressing restarts the clip from the start — creating the stutter effect: **fh fh fh FAHHHH**.
+- 🎤 Add a sound: **hold to record** (4-second cap) or **pick an audio file** from the device.
+- 🌍 The library is **shared by everyone** — when anyone uploads a sound, it appears for all users instantly and downloads automatically in the background.
+- 🔁 Audio **never travels over the socket** — only the clip id; the file is cached on-device, so rapid taps cost almost nothing.
+- ✨ The board button pulses whenever anyone in the room fires a sound.
 
 ---
 
-## ⏱️ إزاحة المزامنة لكل مشاهد / Per-viewer sync offset
+## 🗑️ إدارة أصوات الميمز من الإعدادات / Manage meme sounds from Settings
 
 **🇸🇦 عربي**
-- 🎛️ زر جديد داخل المشغّل (للغرف المحلية) لتقديم أو تأخير توقيتك أنت فقط: **−5ث / −0.5ث / +0.5ث / +5ث**.
-- 🧭 يعالج اختلاف الملفات البسيط (مقدمة أطول، إعلان، نسخة مختلفة) — يضبط توقيتك أنت **دون التأثير على بقية المشاهدين**.
+- ⚙️ صفحة جديدة في الإعدادات تعرض **كل الأصوات** في المكتبة المشتركة: ما هو منزَّل، وحجمه الكلي.
+- ▶️ الضغط على أي صوت هناك يشغّله **على جهازك فقط** (معاينة) — لا يُبث للغرفة.
+- 🧹 زر **«مسح»** يحذف الأصوات المنزَّلة لتوفير المساحة — **دون فقدان أي شيء**: تبقى كل الأصوات في اللوحة، وأي صوت يُضغط لاحقًا يُنزَّل من جديد تلقائيًا.
+- 🛡️ حذف صوت نهائيًا من المكتبة المشتركة صلاحية **للأدمن فقط** من لوحة التحكم.
 
 **🇬🇧 English**
-- 🎛️ A new control inside the player (local rooms) nudges **only your** timing: **−5s / −0.5s / +0.5s / +5s**.
-- 🧭 It absorbs slight file differences (longer intro, an ad, a different rip) — it adjusts your timeline **without affecting anyone else**.
-
----
-
-## ⚡ تحسين لغرف الرفع / Upload-room enhancement
-
-**🇸🇦 عربي**
-- 🚀 عند إنشاء غرفة **رفع** عادية، يُحفظ الملف الذي اخترته في الكاش فورًا، فتشاهد من القرص مباشرة بدل إعادة بثّه من السيرفر.
-
-**🇬🇧 English**
-- 🚀 When you create a normal **upload** room, your picked file is cached instantly so you play from disk instead of re-streaming your own upload.
-
----
-
-## 🔁 استبدال الملف المحلي / Replace local file
-
-**🇸🇦 عربي**
-- 🗑️ خيار في قائمة الغرفة لاستبدال الملف المحلي إذا اخترت ملفًا خاطئًا.
-
-**🇬🇧 English**
-- 🗑️ A room-menu option to swap your local file if you picked the wrong one.
-
----
-
-## 🛠️ ملاحظات تقنية / Technical notes
-
-**🇸🇦 عربي**
-- 🗄️ **لا حاجة لأي مايجريشن (migration)** — لا توجد أعمدة جديدة في قاعدة البيانات. القيمة `roomType = 'local'` تُخزَّن في عمود نصّي موجود أصلًا.
-- 🌍 الغرف المحلية تعمل على التطبيق فقط (الكاش غير مدعوم على الويب) — وتظهر رسالة مناسبة على الويب.
-- ✅ تم فحص الكود: `flutter analyze` نظيف، وفحص أنواع السيرفر `tsc` ناجح.
-- ♻️ أعد تشغيل سيرفر AdonisJS ليُحمّل الـ validator/controller/model المحدّث.
-
-**🇬🇧 English**
-- 🗄️ **No migration needed** — no new DB columns. `roomType = 'local'` stores in the existing text column.
-- 🌍 Local rooms are app-only (cache is disabled on web) — a graceful message shows on web.
-- ✅ Verified: `flutter analyze` clean, server `tsc` typecheck passes.
-- ♻️ Restart the AdonisJS server to load the updated validator/controller/model.
-
----
-
-## 📂 أبرز الملفات المعدّلة / Key files changed
-
-- 🧩 `lib/features/rooms/domain/entities/room_type.dart` — قيمة `local` الجديدة / new `local` value
-- 💽 `lib/features/cache/data/cache_manager.dart` — `importLocalFile` (نسخ ملف محلي إلى الكاش / import a local file)
-- 🎥 `lib/features/watch/presentation/bloc/watch_cubit.dart` — اختيار المصدر + توفير الملف + إزاحة المزامنة / source selection + provide file + sync offset
-- 🚪 `lib/features/watch/presentation/widgets/local_file_gate.dart` — شاشة توفير الملف / provide-file gate (جديد / new)
-- 🎚️ `lib/features/watch/presentation/widgets/video_surface.dart` — زر إزاحة المزامنة / sync-offset control
-- 📝 `lib/features/rooms/presentation/pages/create_room_page.dart` — خيار «تشغيل محلي» + مفتاح الرفع / local option + upload toggle
-- 🖥️ `watch-party/app/controllers/api/rooms_api_controller.ts` — فرع إنشاء غرفة `local` / server `local` create branch
+- ⚙️ A new Settings page lists **every sound** in the shared library: what's downloaded, and the total size.
+- ▶️ Tapping a sound there plays it **on your device only** (preview) — it's never broadcast to a room.
+- 🧹 A **"Clear"** button deletes the downloaded sounds to free space — **losing nothing**: every sound stays on the board, and any clip pressed later re-downloads automatically.
+- 🛡️ Permanently deleting a sound from the shared library is **admin-only**, from the dashboard.

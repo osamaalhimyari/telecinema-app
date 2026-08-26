@@ -39,6 +39,7 @@ class FullscreenUiCubit extends Cubit<FullscreenUiState> {
       state.copyWith(
         messagesOpen: next,
         bookmarksOpen: next ? false : state.bookmarksOpen,
+        soundboardOpen: next ? false : state.soundboardOpen,
         controlsExpanded: next ? false : state.controlsExpanded,
       ),
     );
@@ -52,12 +53,29 @@ class FullscreenUiCubit extends Cubit<FullscreenUiState> {
       state.copyWith(
         bookmarksOpen: next,
         messagesOpen: next ? false : state.messagesOpen,
+        soundboardOpen: next ? false : state.soundboardOpen,
         controlsExpanded: next ? false : state.controlsExpanded,
       ),
     );
   }
 
   void closeBookmarks() => emit(state.copyWith(bookmarksOpen: false));
+
+  /// Opens the soundboard panel, closing whichever other panel was showing —
+  /// they occupy the same strip of screen, so only one can be up at a time.
+  void toggleSoundboard() {
+    final next = !state.soundboardOpen;
+    emit(
+      state.copyWith(
+        soundboardOpen: next,
+        messagesOpen: next ? false : state.messagesOpen,
+        bookmarksOpen: next ? false : state.bookmarksOpen,
+        controlsExpanded: next ? false : state.controlsExpanded,
+      ),
+    );
+  }
+
+  void closeSoundboard() => emit(state.copyWith(soundboardOpen: false));
 
   @override
   Future<void> close() {

@@ -3,7 +3,6 @@ import 'dart:convert';
 import 'dart:ui' show Offset;
 
 import 'package:flutter/foundation.dart' show kIsWeb;
-import 'package:flutter/services.dart' show HapticFeedback;
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:http/http.dart' as http;
 import 'package:media_kit/media_kit.dart';
@@ -15,6 +14,7 @@ import '/core/livetv/live_stream.dart';
 import '/core/livetv/live_stream_resolver.dart';
 import '/core/localization/translation_keys.dart';
 import '/features/cache/data/cache_manager.dart';
+import '/features/emojis/domain/services/reaction_haptics.dart';
 import '/features/rooms/domain/usecases/delete_room_usecase.dart';
 import '/features/rooms/domain/usecases/get_room_usecase.dart';
 import '/features/rooms/domain/usecases/unlock_room_usecase.dart';
@@ -39,92 +39,6 @@ import '../../domain/repositories/watch_repository.dart';
 import '../../data/datasources/torrent_engine.dart';
 import 'watch_state.dart';
 
-// ===========================================================================
-// Reaction haptics — a distinct vibration for laugh / heart reactions, so a
-// laugh feels playful and a heart "beats". Fired for both sent and received
-// reactions (see WatchCubit.sendReaction / the reaction listener). Uses the
-// view's haptic feedback (no VIBRATE permission); a harmless no-op on web.
-// ===========================================================================
-
-/// Laughing emojis → a celebratory triple buzz.
-const _laughEmojis = {'😂', '🤣'};
-
-/// Heart code points, matched **per rune** so every variation is caught —
-/// `❤` vs `❤️` (with the U+FE0F selector), the colored hearts, and the
-/// decorative ones — without listing each rendered string.
-const _heartRunes = <int>{
-  0x2764, 0x2763, 0x2665, // ❤ ❣ ♥
-  0x1F90D,
-  0x1F9E1,
-  0x1F49B,
-  0x1F49A,
-  0x1F499,
-  0x1F49C,
-  0x1F90E,
-  0x1F5A4, // colored
-  0x1F496,
-  0x1F497,
-  0x1F493,
-  0x1F49E,
-  0x1F495,
-  0x1F498,
-  0x1F49D,
-  0x1F49F, // decorative
-  0x1F494, // 💔 broken
-};
-
-/// Heart-ish faces the user grouped with hearts (not hearts themselves).
-const _heartFaces = {'😘', '🥰', '😍', '🍆'};
-
-/// Scared / anguished faces → a trembling shiver.
-const _scaredEmojis = {'😦', '😧', '😨', '😱', '😰', '😮', '😯'};
-
-bool _isLaugh(String emoji) => _laughEmojis.contains(emoji);
-
-bool _isHeart(String emoji) {
-  if (_heartFaces.contains(emoji)) return true;
-  for (final rune in emoji.runes) {
-    if (_heartRunes.contains(rune)) return true;
-  }
-  return false;
-}
-
-bool _isScared(String emoji) => _scaredEmojis.contains(emoji);
-
-/// A short, playful triple buzz so a laughing reaction feels like laughter.
-void _laughHaptic() {
-  HapticFeedback.vibrate();
-  Timer(const Duration(milliseconds: 110), () => HapticFeedback.vibrate());
-  Timer(const Duration(milliseconds: 220), () => HapticFeedback.vibrate());
-}
-
-/// A "lub-dub … lub-dub" double heartbeat for heart reactions.
-void _heartHaptic() {
-  HapticFeedback.vibrate();
-  Timer(const Duration(milliseconds: 150), () => HapticFeedback.vibrate());
-  Timer(const Duration(milliseconds: 600), () => HapticFeedback.vibrate());
-  Timer(const Duration(milliseconds: 750), () => HapticFeedback.vibrate());
-}
-
-/// A rapid trembling shiver (5 quick buzzes) for scared / anguished reactions.
-void _scaredHaptic() {
-  HapticFeedback.vibrate();
-  for (var i = 1; i <= 4; i++) {
-    Timer(Duration(milliseconds: 60 * i), () => HapticFeedback.vibrate());
-  }
-}
-
-/// Fires the matching haptic (laugh / heart / scared) for a reaction emoji.
-void _reactionHaptic(String emoji) {
-  if (_isLaugh(emoji)) {
-    _laughHaptic();
-  } else if (_isHeart(emoji)) {
-    _heartHaptic();
-  } else if (_isScared(emoji)) {
-    _scaredHaptic();
-  }
-}
-
 /// The synchronized-room brain. Owns the libmpv-backed [Player] for file rooms,
 /// applies the server's authoritative `sync` (extrapolated for latency) and
 /// reports local buffering so the room's wait-gate can pause everyone. External
@@ -144,6 +58,7 @@ class WatchCubit extends Cubit<WatchState> {
     this._identity,
     this._cache,
     this._liveResolver,
+    this._haptics,
   ) : super(const WatchState());
 
   final WatchRepository _repo;
@@ -158,6 +73,10 @@ class WatchCubit extends Cubit<WatchState> {
   final IdentityCubit _identity;
   final CacheManager _cache;
   final LiveStreamResolver _liveResolver;
+
+  /// Plays the vibration the admin assigned to a reaction emoji. Fired for both
+  /// sent and received reactions; silent for emojis with no pattern.
+  final ReactionHaptics _haptics;
 
   Player? _player;
 
@@ -670,7 +589,7 @@ class WatchCubit extends Cubit<WatchState> {
         // Incoming reactions are other viewers' only (the server relays to
         // others; our own echo is added directly above), so this never
         // double-fires for the sender.
-        _reactionHaptic(r.emoji);
+        _haptics.play(r.emoji);
       }),
       _repo.draw.listen((d) {
         if (!_draw.isClosed) _draw.add(d);
@@ -1433,7 +1352,7 @@ class WatchCubit extends Cubit<WatchState> {
     if (!_reactions.isClosed) {
       _reactions.add(ReactionEvent(emoji: emoji, id: 'me', name: ''));
     }
-    _reactionHaptic(emoji);
+    _haptics.play(emoji);
   }
 
   /// Relays one segment of a drawing stroke to the room and echoes it locally
@@ -1664,6 +1583,9 @@ class WatchCubit extends Cubit<WatchState> {
       await s.cancel();
     }
     await _player?.dispose();
+    // Stop any vibration still mid-pattern, so leaving a room can't leave the
+    // phone buzzing after the reactions are gone.
+    _haptics.cancelPending();
     _repo.leave();
     await _reactions.close();
     await _draw.close();

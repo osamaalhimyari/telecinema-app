@@ -38,6 +38,14 @@ class StorageKeys {
   static const serverBaseUrl = 'server_base_url';
   static const favorites = 'favorites';
   static const recentSlugs = 'recent_slugs';
+
+  /// The server-driven reaction catalogue (emojis + vibration patterns), cached
+  /// as the raw JSON of `GET /api/emojis` so the palette works offline.
+  static const emojiCatalog = 'emoji_catalog';
+
+  /// The shared soundboard's clip *list* (not its audio — that lives on disk in
+  /// `MemeFileStore`), cached as the raw JSON of `GET /api/memes`.
+  static const memeLibrary = 'meme_library';
   static String roomUnlocked(String slug) => 'room_unlocked_$slug';
   static String bookmarks(String slug) => 'bookmarks_$slug';
 }

@@ -358,4 +358,23 @@ const Map<String, String> enUs = {
   TranslationKeys.bookmarkName: 'Bookmark name',
   TranslationKeys.bookmarkNameHint: 'e.g. My favorite scene',
   TranslationKeys.noBookmarks: 'No bookmarks yet',
+
+  // Soundboard
+  TranslationKeys.soundboard: 'Soundboard',
+  TranslationKeys.noMemes: 'No sounds yet — add one and everyone gets it',
+  TranslationKeys.addMeme: 'Add sound',
+  TranslationKeys.memeName: 'Sound name',
+  TranslationKeys.memeNameHint: 'e.g. Airhorn',
+  TranslationKeys.memeRecordHint: 'Hold to record',
+  TranslationKeys.memePickFile: 'Choose a file',
+  TranslationKeys.memeTooLong: 'Too long — sounds must be under 6 seconds',
+  TranslationKeys.memeTooShort: 'Too short — hold a little longer',
+  TranslationKeys.memeUploadFailed: 'Could not upload that sound',
+  TranslationKeys.memeUploaded: 'Sound added for everyone',
+  TranslationKeys.memeCache: 'Downloaded sounds',
+  TranslationKeys.memeClearCache: 'Clear',
+  TranslationKeys.memeCacheCleared: 'Downloaded sounds cleared',
+  TranslationKeys.memeMicDenied: 'Microphone permission is needed to record',
+  TranslationKeys.memeCacheClearBody:
+      'Frees space on this device. Every sound stays in the shared library and downloads again the moment anyone plays it.',
 };

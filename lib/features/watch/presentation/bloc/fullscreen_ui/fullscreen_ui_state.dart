@@ -10,6 +10,7 @@ class FullscreenUiState extends Equatable {
     this.reactionsExpanded = false,
     this.messagesOpen = false,
     this.bookmarksOpen = false,
+    this.soundboardOpen = false,
   });
 
   /// The control stack (messages / mic / draw / lock) is revealed beside its
@@ -25,21 +26,31 @@ class FullscreenUiState extends Equatable {
   /// The bookmarks side-panel is open.
   final bool bookmarksOpen;
 
+  /// The soundboard side-panel is open.
+  final bool soundboardOpen;
+
   FullscreenUiState copyWith({
     bool? controlsExpanded,
     bool? reactionsExpanded,
     bool? messagesOpen,
     bool? bookmarksOpen,
+    bool? soundboardOpen,
   }) {
     return FullscreenUiState(
       controlsExpanded: controlsExpanded ?? this.controlsExpanded,
       reactionsExpanded: reactionsExpanded ?? this.reactionsExpanded,
       messagesOpen: messagesOpen ?? this.messagesOpen,
       bookmarksOpen: bookmarksOpen ?? this.bookmarksOpen,
+      soundboardOpen: soundboardOpen ?? this.soundboardOpen,
     );
   }
 
   @override
-  List<Object?> get props =>
-      [controlsExpanded, reactionsExpanded, messagesOpen, bookmarksOpen];
+  List<Object?> get props => [
+    controlsExpanded,
+    reactionsExpanded,
+    messagesOpen,
+    bookmarksOpen,
+    soundboardOpen,
+  ];
 }

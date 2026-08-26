@@ -14,6 +14,8 @@ import '../widgets/drawing_canvas.dart';
 import '../widgets/drawing_overlay.dart';
 import '../widgets/floating_chat_overlay.dart';
 import '../widgets/floating_reactions.dart';
+import '/features/memes/presentation/widgets/fullscreen_meme_button.dart';
+import '/features/memes/presentation/widgets/fullscreen_soundboard_panel.dart';
 import '../widgets/fullscreen_bookmarks_panel.dart';
 import '../widgets/fullscreen_controls.dart';
 import '../widgets/fullscreen_messages.dart';
@@ -128,6 +130,11 @@ FullscreenBookmarkButton(
   onTap: ui.toggleBookmarks,
 ),
 const SizedBox(height: 10),
+                              FullscreenMemeButton(
+                                open: state.soundboardOpen,
+                                onTap: ui.toggleSoundboard,
+                              ),
+                              const SizedBox(height: 10),
                               const FullscreenDrawButton(),
                               const SizedBox(height: 10),
                               const FullscreenLockButton(),
@@ -176,6 +183,16 @@ const SizedBox(height: 10),
             builder: (context, state) => FullscreenBookmarksPanel(
               open: state.bookmarksOpen,
               onClose: ui.closeBookmarks,
+            ),
+          ),
+
+          // The soundboard side panel — same strip as the two above, and the
+          // cubit keeps only one of them open at a time.
+          BlocBuilder<FullscreenUiCubit, FullscreenUiState>(
+            buildWhen: (a, b) => a.soundboardOpen != b.soundboardOpen,
+            builder: (context, state) => FullscreenSoundboardPanel(
+              open: state.soundboardOpen,
+              onClose: ui.closeSoundboard,
             ),
           ),
         ],
