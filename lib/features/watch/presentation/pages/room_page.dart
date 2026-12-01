@@ -53,6 +53,7 @@ import '../widgets/unlock_overlay.dart';
 import '../widgets/viewers_panel.dart';
 import '../widgets/voice_button.dart';
 import '../widgets/wait_banner.dart';
+import '../widgets/room_key_shortcuts.dart';
 
 /// The synchronized room: video/embed stage, chat, presence, reactions and
 /// push-to-talk. Reachable from the grid (with the [Room] passed via `extra`)
@@ -288,7 +289,21 @@ class _RoomScaffold extends StatelessWidget {
   Widget build(BuildContext context) {
     return DefaultTabController(
       length: 2,
-      child: Scaffold(
+      // Keyboard: 1..9 send reactions, Enter jumps to the Chat tab's input.
+      child: RoomKeyShortcuts(
+        onEnter: (ctx) {
+          final cubit = ctx.read<WatchCubit>();
+          final tabs = DefaultTabController.of(ctx);
+          if (tabs.index == 0) {
+            cubit.requestChatFocus(fullscreen: false);
+          } else {
+            tabs.animateTo(0);
+            Future.delayed(kTabScrollDuration, () {
+              if (!cubit.isClosed) cubit.requestChatFocus(fullscreen: false);
+            });
+          }
+        },
+        child: Scaffold(
         resizeToAvoidBottomInset: true,
         appBar: AppBar(
           titleSpacing: 0,
@@ -454,6 +469,7 @@ class _RoomScaffold extends StatelessWidget {
             );
           },
         ),
+      ),
       ),
     );
   }

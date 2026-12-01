@@ -22,6 +22,7 @@ import '../widgets/fullscreen_messages.dart';
 import '../widgets/fullscreen_reaction_bar.dart';
 import '../widgets/presence_notices.dart';
 import '../widgets/video_surface.dart';
+import '../widgets/room_key_shortcuts.dart';
 
 /// Full-screen, landscape view of the room's video. Reuses the room's
 /// [WatchCubit] (provided by the parent) for playback, and a page-scoped
@@ -49,7 +50,15 @@ class _FullscreenView extends StatelessWidget {
   Widget build(BuildContext context) {
     final watch = context.read<WatchCubit>();
     final ui = context.read<FullscreenUiCubit>();
-    return Scaffold(
+    // Keyboard: 1..9 send reactions, Enter opens the messages panel + input.
+    return RoomKeyShortcuts(
+      onEnter: (_) {
+        if (!ui.state.messagesOpen) ui.toggleMessages();
+        WidgetsBinding.instance.addPostFrameCallback(
+          (_) => watch.requestChatFocus(fullscreen: true),
+        );
+      },
+      child: Scaffold(
       backgroundColor: Colors.black,
       body: Stack(
         fit: StackFit.expand,
@@ -196,6 +205,7 @@ const SizedBox(height: 10),
             ),
           ),
         ],
+      ),
       ),
     );
   }
