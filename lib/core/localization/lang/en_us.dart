@@ -109,6 +109,12 @@ const Map<String, String> enUs = {
   TranslationKeys.iwaatchUnavailable: 'The direct link source is unavailable right now.',
 
   TranslationKeys.browseTitle: 'Browse',
+  TranslationKeys.browserTitle: 'Browser',
+  TranslationKeys.browserHint: 'Search or type a web address',
+  TranslationKeys.browserBack: 'Back',
+  TranslationKeys.browserForward: 'Forward',
+  TranslationKeys.browserReload: 'Reload',
+  TranslationKeys.browserNotConfigured: 'The browser is not set up yet — add the browse key to the app and the server.',
   TranslationKeys.browseSearchHint: 'Search movies & series',
   TranslationKeys.allGenres: 'All genres',
   TranslationKeys.browseNoResults: 'Nothing found',

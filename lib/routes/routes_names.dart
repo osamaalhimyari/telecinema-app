@@ -13,6 +13,9 @@ class RoutesNames {
   /// Browse catalogue (second bottom-nav tab).
   static const browse = 'browse';
 
+  /// In-app browser that loads sites through the server's IP.
+  static const webBrowser = 'web-browser';
+
   /// Saved movies/series (third bottom-nav tab).
   static const favorites = 'favorites';
 

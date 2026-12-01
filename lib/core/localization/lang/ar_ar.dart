@@ -107,6 +107,12 @@ const Map<String, String> arAr = {
   TranslationKeys.iwaatchUnavailable: 'مصدر الرابط المباشر غير متاح حالياً.',
 
   TranslationKeys.browseTitle: 'استكشاف',
+  TranslationKeys.browserTitle: 'المتصفح',
+  TranslationKeys.browserHint: 'ابحث أو اكتب عنوان موقع',
+  TranslationKeys.browserBack: 'رجوع',
+  TranslationKeys.browserForward: 'تقدّم',
+  TranslationKeys.browserReload: 'إعادة تحميل',
+  TranslationKeys.browserNotConfigured: 'المتصفح غير مُعدّ بعد — أضف مفتاح التصفح في التطبيق والسيرفر.',
   TranslationKeys.browseSearchHint: 'ابحث عن أفلام ومسلسلات',
   TranslationKeys.allGenres: 'كل التصنيفات',
   TranslationKeys.browseNoResults: 'لا توجد نتائج',

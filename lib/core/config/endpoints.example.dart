@@ -28,4 +28,8 @@ class Endpoints {
   static const List<String> trackers = [
     // 'udp://tracker.example.org:1337/announce',
   ];
+
+  /// In-app browser proxy key — must equal BROWSE_PROXY_KEY in the server's
+  /// .env. Empty hides nothing but shows "not configured" on the Browser page.
+  static const String browseKey = '';
 }
