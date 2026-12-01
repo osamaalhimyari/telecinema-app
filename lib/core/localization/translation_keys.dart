@@ -128,6 +128,14 @@ class TranslationKeys {
   static const browserForward = 'browser_forward';
   static const browserReload = 'browser_reload';
   static const browserNotConfigured = 'browser_not_configured';
+  static const browserVideoCopied = 'browser_video_copied';
+  static const browserCopyLink = 'browser_copy_link';
+  static const browserCreateRoom = 'browser_create_room';
+  static const browserOpenLink = 'browser_open_link';
+  static const browserSavedSites = 'browser_saved_sites';
+  static const browserSaveSite = 'browser_save_site';
+  static const browserRemoveSaved = 'browser_remove_saved';
+  static const browserNoSaved = 'browser_no_saved';
   static const browseSearchHint = 'browse_search_hint';
   static const allGenres = 'all_genres';
   static const browseNoResults = 'browse_no_results';
