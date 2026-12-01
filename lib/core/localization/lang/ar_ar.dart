@@ -94,7 +94,7 @@ const Map<String, String> arAr = {
   TranslationKeys.topcinemaChooseSource: 'اختر مصدراً',
   TranslationKeys.topcinemaDirectLink: 'رابط مباشر',
   TranslationKeys.topcinemaTitle: 'تحميل مباشر',
-  TranslationKeys.topcinemaNameHint: 'عدّل الاسم إذا لزم (مثال: widows-bay).',
+  TranslationKeys.topcinemaNameHint: 'اكتب الاسم (مثال: widows-bay) أو الصق رابط الفيلم / الحلقة.',
   TranslationKeys.topcinemaGo: 'بحث',
   TranslationKeys.topcinemaNotFound: 'لا يوجد مصدر مباشر لهذا العنوان.',
   TranslationKeys.topcinemaUnavailable: 'المصدر المباشر غير متاح حالياً.',

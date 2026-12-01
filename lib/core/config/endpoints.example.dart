@@ -16,14 +16,9 @@ class Endpoints {
   /// OpenSubtitles legacy REST API base URL.
   static const String openSubtitles = '';
 
-  /// TopCinema scraper base (the "Direct download" provider), e.g.
-  /// `https://web4.topcinema.fan`. Mirror subdomain rotates — bump it here.
-  static const String topcinema = '';
-
-  /// All known TopCinema mirror hosts, tried in order (failover). Include the
-  /// real serving host of any domain that redirects, e.g.
-  /// `['https://web4.topcinema.fan', 'https://web.topcinemaa.com']`.
-  static const List<String> topcinemaHosts = [];
+  // TopCinema's mirrors are not configured here: the scrape runs on the
+  // backend, which reads them from the admin-managed sources table
+  // (`/admin/scrapers`).
 
   /// IMDb GraphQL API — the endpoint imdb.com itself calls, used on-device for
   /// season/episode ratings + still images. Public, no key: keep as-is.

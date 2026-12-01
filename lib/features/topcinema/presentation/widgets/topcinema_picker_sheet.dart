@@ -4,12 +4,12 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 
-import '/core/config/endpoints.dart';
 import '/core/errors/exceptions.dart';
 import '/core/extensions/context_extensions.dart';
 import '/core/localization/translation_keys.dart';
 import '/routes/routes_names.dart';
 import '../../data/datasources/topcinema_remote_datasource.dart';
+import '../../domain/entities/topcinema_host.dart';
 import '../../domain/entities/topcinema_source.dart';
 import '../bloc/topcinema_seasons/topcinema_seasons_cubit.dart';
 import '../bloc/topcinema_seasons/topcinema_seasons_state.dart';
@@ -32,14 +32,34 @@ Future<void> showTopcinemaPicker(
   String? imdbId,
   String? poster,
 }) async {
-  // Both domains host the same catalogue behind the same scraper, but each has
-  // titles the other is missing — so let the viewer pick which mirror to search
+  // One field takes either the name or a pasted topcinema link (movie, episode
+  // or series/season page) — only one is needed.
+  final input = await _askName(context, _slugify(title));
+  if (input == null || input.isEmpty || !context.mounted) return;
+
+  final link = _asLink(input);
+  if (link != null) {
+    final choice = await _fromLink(context, datasource, link, title);
+    if (choice != null && context.mounted) {
+      _openCreateRoom(context, choice, category, imdbId, poster);
+    }
+    return;
+  }
+
+  // The mirrors host the same catalogue behind the same scraper, but each has
+  // titles the others are missing — so let the viewer pick which one to search
   // (pinned, no automatic failover) instead of the code always taking the first.
-  final host = await _pickHost(context);
+  final hosts = await _withLoading(context, datasource.hosts);
+  if (hosts == null || !context.mounted) return;
+  if (hosts.isEmpty) {
+    context.showSnack(context.tr(TranslationKeys.topcinemaNotFound));
+    return;
+  }
+  // Picking between one option is not a choice — skip straight through.
+  final host = hosts.length == 1 ? hosts.first.url : await _pickHost(context, hosts);
   if (host == null || !context.mounted) return;
 
-  final name = await _askName(context, _slugify(title));
-  if (name == null || name.isEmpty || !context.mounted) return;
+  final name = input;
 
   _TopcinemaChoice? choice;
   if (isSeries) {
@@ -53,10 +73,19 @@ Future<void> showTopcinemaPicker(
     choice = await _pickMovie(context, datasource, name, title, host);
   }
   if (choice == null || !context.mounted) return;
+  _openCreateRoom(context, choice, category, imdbId, poster);
+}
 
-  // Hand off to the existing Create Room screen with the resolved link in the
-  // download field, so the user can review the name / password / category
-  // before creating. That screen owns the actual download + room creation.
+/// Hand off to the existing Create Room screen with the resolved link in the
+/// download field, so the user can review the name / password / category
+/// before creating. That screen owns the actual download + room creation.
+void _openCreateRoom(
+  BuildContext context,
+  _TopcinemaChoice choice,
+  String? category,
+  String? imdbId,
+  String? poster,
+) {
   context.pushNamed(
     RoutesNames.createRoom,
     extra: {
@@ -68,6 +97,85 @@ Future<void> showTopcinemaPicker(
     },
   );
 }
+
+/// Returns a normalized page url when [input] is a pasted link (with or
+/// without `https://`), or null when it is a plain name. A trailing
+/// `download/` or `watch/` segment is dropped so the page itself is resolved.
+String? _asLink(String input) {
+  var s = input.trim();
+  final scheme = RegExp(r'^https?://', caseSensitive: false);
+  final looksLikeUrl = scheme.hasMatch(s) || RegExp(r'^[\w-]+(\.[\w-]+)+/').hasMatch(s);
+  if (!looksLikeUrl || s.contains(' ')) return null;
+  if (!scheme.hasMatch(s)) s = 'https://$s';
+  final uri = Uri.tryParse(s);
+  if (uri == null || uri.host.isEmpty) return null;
+  final segments = [...uri.pathSegments.where((x) => x.isNotEmpty)];
+  while (segments.isNotEmpty && (segments.last == 'download' || segments.last == 'watch')) {
+    segments.removeLast();
+  }
+  if (segments.isEmpty) return null;
+  return Uri(scheme: 'https', host: uri.host, pathSegments: [...segments, '']).toString();
+}
+
+/// A pasted link: an episode or movie page resolves straight to its qualities;
+/// a series/season page opens the seasons sheet on that page.
+Future<_TopcinemaChoice?> _fromLink(
+  BuildContext context,
+  TopcinemaRemoteDataSource datasource,
+  String link,
+  String fallbackTitle,
+) async {
+  String dec;
+  try {
+    dec = Uri.decodeFull(link);
+  } catch (_) {
+    dec = link;
+  }
+  final slug = RegExp(r'(?:مسلسل|فيلم|انمي)-(.+?)-(?:الموسم|الحلقة|مترجم)').firstMatch(dec)?.group(1);
+  final linkTitle = slug == null ? fallbackTitle : slug.replaceAll('-', ' ');
+
+  final isEpisode = dec.contains('الحلقة');
+  if (!isEpisode && dec.contains('/series/')) {
+    return showModalBottomSheet<_TopcinemaChoice>(
+      context: context,
+      isScrollControlled: true,
+      showDragHandle: true,
+      builder: (_) => _SeasonsSheet(
+        name: slug ?? linkTitle,
+        title: linkTitle,
+        datasource: datasource,
+        startUrl: link,
+      ),
+    );
+  }
+
+  // Episode or movie page — the server resolves either the same way.
+  final sources = await _withLoading(context, () => datasource.resolveEpisode(link));
+  if (sources == null || !context.mounted) return null;
+  if (sources.isEmpty) {
+    context.showSnack(context.tr(TranslationKeys.topcinemaNotFound));
+    return null;
+  }
+  var roomName = linkTitle;
+  if (isEpisode) {
+    final ep = int.tryParse(RegExp(r'الحلقة-(\d+)').firstMatch(dec)?.group(1) ?? '');
+    final ord = RegExp(r'الموسم-(.+?)-').firstMatch(dec)?.group(1);
+    final season = ord == null ? -1 : _seasonOrdinals.indexOf(ord);
+    if (ep != null) {
+      roomName = season > 0
+          ? '$linkTitle — S${_pad(season)}E${_pad(ep)}'
+          : '$linkTitle — E${_pad(ep)}';
+    }
+  }
+  final source = await _showQualityDialog(context, roomName, sources);
+  return source == null ? null : _TopcinemaChoice(source, roomName);
+}
+
+/// Arabic season ordinals as they appear in topcinema urls.
+const _seasonOrdinals = [
+  '', 'الاول', 'الثاني', 'الثالث', 'الرابع', 'الخامس',
+  'السادس', 'السابع', 'الثامن', 'التاسع', 'العاشر',
+];
 
 /// The chosen source plus the room name to create (carries the episode label).
 class _TopcinemaChoice {
@@ -85,13 +193,12 @@ String _slugify(String s) => s
     .replaceAll(RegExp(r'[^a-z0-9]+'), '-')
     .replaceAll(RegExp(r'^-+|-+$'), '');
 
-/// Bottom sheet offering the configured topcinema mirrors as generic, numbered
-/// "Direct link N" buttons (the site's identity is deliberately not shown),
-/// returning the base url of the one the viewer taps. The scraper is identical
-/// for every mirror — this only pins which one it walks — so adding a host in
-/// `endpoints.dart` grows this list with no other change. Returns null if
-/// dismissed.
-Future<String?> _pickHost(BuildContext context) {
+/// Bottom sheet offering the [hosts] the server reports, returning the base url
+/// of the one the viewer taps. Entries fall back to a generic, numbered
+/// "Direct link N" (the site's identity is deliberately not shown) unless an
+/// admin gave the mirror a name. The scraper is identical for every mirror —
+/// this only pins which one it walks. Returns null if dismissed.
+Future<String?> _pickHost(BuildContext context, List<TopcinemaHost> hosts) {
   return showModalBottomSheet<String>(
     context: context,
     showDragHandle: true,
@@ -107,12 +214,14 @@ Future<String?> _pickHost(BuildContext context) {
               style: context.text.titleLarge,
             ),
           ),
-          for (final (i, host) in Endpoints.topcinemaHosts.indexed)
+          for (final (i, host) in hosts.indexed)
             ListTile(
               leading: const Icon(Icons.link_rounded),
-              title: Text('${context.tr(TranslationKeys.topcinemaDirectLink)} ${i + 1}'),
+              title: Text(
+                host.label ?? '${context.tr(TranslationKeys.topcinemaDirectLink)} ${i + 1}',
+              ),
               trailing: const Icon(Icons.chevron_right_rounded),
-              onTap: () => Navigator.of(sheetContext).pop(host),
+              onTap: () => Navigator.of(sheetContext).pop(host.url),
             ),
           const SizedBox(height: 8),
         ],
@@ -217,19 +326,29 @@ class _SeasonsSheet extends StatelessWidget {
     required this.name,
     required this.title,
     required this.datasource,
-    required this.host,
+    this.host,
+    this.startUrl,
   });
 
   final String name;
   final String title;
   final TopcinemaRemoteDataSource datasource;
-  final String host;
+  final String? host;
+
+  /// A pasted series/season page to open instead of searching by [name].
+  final String? startUrl;
 
   @override
   Widget build(BuildContext context) {
     return BlocProvider(
       create: (_) =>
-          TopcinemaSeasonsCubit(title: title, name: name, datasource: datasource, host: host),
+          TopcinemaSeasonsCubit(
+            title: title,
+            name: name,
+            datasource: datasource,
+            host: host,
+            startUrl: startUrl,
+          ),
       child: _SeasonsView(title: title),
     );
   }

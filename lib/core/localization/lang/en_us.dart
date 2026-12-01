@@ -96,7 +96,7 @@ const Map<String, String> enUs = {
   TranslationKeys.topcinemaChooseSource: 'Choose a source',
   TranslationKeys.topcinemaDirectLink: 'Direct link',
   TranslationKeys.topcinemaTitle: 'Direct download',
-  TranslationKeys.topcinemaNameHint: 'Edit the name if needed (e.g. widows-bay).',
+  TranslationKeys.topcinemaNameHint: 'Type the name (e.g. widows-bay) or paste the movie / episode link.',
   TranslationKeys.topcinemaGo: 'Find',
   TranslationKeys.topcinemaNotFound: 'No direct source found for this title.',
   TranslationKeys.topcinemaUnavailable: 'The direct source is unavailable right now.',
