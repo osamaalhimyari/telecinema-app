@@ -22,6 +22,88 @@ class _SavedSite {
   Map<String, String> toJson() => {'title': title, 'url': url};
 }
 
+/// One link found on the page by the links list.
+class _PageLink {
+  const _PageLink(this.url, this.text, this.holder, this.kind);
+  final String url;
+  final String text;
+
+  /// The element holding the link, e.g. `div.servers › li.item`.
+  final String holder;
+
+  /// a | iframe | video | data (a `data-*` / onclick address on any element).
+  final String kind;
+}
+
+/// Collects every link of the page, its same-origin frames included (through
+/// the proxy all frames are same-origin): anchors, frames, video sources and
+/// addresses hidden in `data-*` / onclick attributes (player "server" buttons).
+/// Returns JSON: `[{u, t, w, k}]`.
+const _collectLinksJs = r'''
+(function () {
+  var out = [], seen = {};
+  var URLISH = /^(https?:)?\/\/|^\//i;
+  function name(el) {
+    var s = el.tagName.toLowerCase();
+    if (el.id) return s + '#' + el.id;
+    var c = (typeof el.className === 'string' ? el.className : '').trim().split(/\s+/)[0];
+    return c ? s + '.' + c : s;
+  }
+  function holder(el) {
+    var parts = [], p = el.parentElement;
+    while (p && p.tagName !== 'BODY' && parts.length < 3) {
+      if (p.id || (typeof p.className === 'string' && p.className.trim()) ||
+          /^(NAV|HEADER|FOOTER|ASIDE|MAIN|SECTION|ARTICLE|FORM|UL|OL|TABLE)$/.test(p.tagName)) {
+        parts.unshift(name(p));
+      }
+      p = p.parentElement;
+    }
+    parts.push(name(el));
+    return parts.join(' \u203a ');
+  }
+  function text(el) {
+    var t = (el.innerText || el.textContent || '').replace(/\s+/g, ' ').trim();
+    if (!t) { var img = el.querySelector && el.querySelector('img[alt]'); if (img) t = img.alt; }
+    if (!t) t = el.getAttribute('title') || el.getAttribute('aria-label') || el.getAttribute('alt') || '';
+    return t.slice(0, 120);
+  }
+  function add(doc, raw, el, kind) {
+    if (!raw) return;
+    raw = String(raw).trim();
+    if (!raw || /^(javascript:|mailto:|tel:|data:|blob:|about:|#)/i.test(raw)) return;
+    var u;
+    try { u = new URL(raw, doc.baseURI).href; } catch (e) { return; }
+    if (seen[u]) return;
+    seen[u] = 1;
+    out.push({u: u, t: text(el), w: holder(el), k: kind});
+  }
+  function scan(doc) {
+    var els = doc.querySelectorAll('a[href],iframe[src],frame[src],video[src],video source[src],audio[src],[data-url],[data-href],[data-link],[data-src],[data-embed],[data-video],[data-server],[onclick]');
+    for (var i = 0; i < els.length; i++) {
+      var el = els[i], tag = el.tagName;
+      if (tag === 'A') add(doc, el.getAttribute('href'), el, 'a');
+      else if (tag === 'IFRAME' || tag === 'FRAME') add(doc, el.src, el, 'iframe');
+      else if (tag === 'VIDEO' || tag === 'AUDIO') add(doc, el.src, el, 'video');
+      else if (tag === 'SOURCE') add(doc, el.src, el.parentElement, 'video');
+      for (var j = 0; j < el.attributes.length; j++) {
+        var at = el.attributes[j];
+        if (at.name.indexOf('data-') === 0 && URLISH.test(at.value)) add(doc, at.value, el, 'data');
+        if (at.name === 'onclick') {
+          var m = at.value.match(/https?:\/\/[^'"\s)]+/);
+          if (m) add(doc, m[0], el, 'data');
+        }
+      }
+    }
+    var frames = doc.querySelectorAll('iframe,frame');
+    for (var f = 0; f < frames.length; f++) {
+      try { if (frames[f].contentDocument) scan(frames[f].contentDocument); } catch (e) {}
+    }
+  }
+  scan(document);
+  return JSON.stringify(out);
+})()
+''';
+
 /// In-app browser that loads every site THROUGH the server (`/browse` proxy),
 /// so the sites see the server's IP instead of the phone's.
 ///
@@ -282,6 +364,140 @@ class _WebBrowserPageState extends State<WebBrowserPage> {
     );
   }
 
+  static final _videoExt = RegExp(
+    r'\.(mp4|mkv|webm|m3u8|mov|avi|m4v|ts)(\?|$)',
+    caseSensitive: false,
+  );
+
+  /// Runs [_collectLinksJs] and returns the links with real addresses.
+  Future<List<_PageLink>> _pageLinks() async {
+    final c = _controller;
+    if (c == null) return const [];
+    try {
+      Object? result = await c.runJavaScriptReturningResult(_collectLinksJs);
+      // Android hands the JSON string back quoted; iOS hands it back raw.
+      if (result is String && result.startsWith('"')) {
+        result = jsonDecode(result);
+      }
+      final list = jsonDecode('$result') as List;
+      return [
+        for (final e in list.whereType<Map>())
+          _PageLink(
+            _realAddress('${e['u'] ?? ''}'),
+            '${e['t'] ?? ''}',
+            '${e['w'] ?? ''}',
+            '${e['k'] ?? 'a'}',
+          ),
+      ];
+    } catch (_) {
+      return const [];
+    }
+  }
+
+  /// The links list: every link of the page with the element holding it, so
+  /// the user picks the one to open instead of tapping through ads.
+  Future<void> _showLinks() async {
+    final links = await _pageLinks();
+    if (!mounted) return;
+    final filter = TextEditingController();
+    await showModalBottomSheet<void>(
+      context: context,
+      showDragHandle: true,
+      isScrollControlled: true,
+      builder: (sheet) => StatefulBuilder(
+        builder: (sheet, setSheet) {
+          final q = filter.text.trim().toLowerCase();
+          final shown = q.isEmpty
+              ? links
+              : links
+                    .where(
+                      (l) => '${l.text} ${l.url} ${l.holder}'
+                          .toLowerCase()
+                          .contains(q),
+                    )
+                    .toList();
+          return Padding(
+            padding: EdgeInsets.only(
+              bottom: MediaQuery.viewInsetsOf(sheet).bottom,
+            ),
+            child: SafeArea(
+              child: SizedBox(
+                height: MediaQuery.sizeOf(sheet).height * 0.75,
+                child: Column(
+                  children: [
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+                      child: TextField(
+                        controller: filter,
+                        onChanged: (_) => setSheet(() {}),
+                        decoration: InputDecoration(
+                          isDense: true,
+                          prefixIcon: const Icon(Icons.search_rounded),
+                          hintText:
+                              '${context.tr(TranslationKeys.browserLinksFilter)}'
+                              ' (${links.length})',
+                        ),
+                      ),
+                    ),
+                    Expanded(
+                      child: shown.isEmpty
+                          ? Center(
+                              child: Text(
+                                context.tr(TranslationKeys.browserLinksEmpty),
+                              ),
+                            )
+                          : ListView.builder(
+                              itemCount: shown.length,
+                              itemBuilder: (_, i) {
+                                final l = shown[i];
+                                final video =
+                                    l.kind == 'video' ||
+                                    _videoExt.hasMatch(l.url);
+                                return ListTile(
+                                  dense: true,
+                                  leading: Icon(
+                                    video
+                                        ? Icons.movie_outlined
+                                        : l.kind == 'iframe'
+                                        ? Icons.web_asset_rounded
+                                        : l.kind == 'data'
+                                        ? Icons.smart_button_outlined
+                                        : Icons.link_rounded,
+                                    color: video ? Colors.amber : null,
+                                  ),
+                                  title: Text(
+                                    l.text.isEmpty ? l.url : l.text,
+                                    maxLines: 2,
+                                    overflow: TextOverflow.ellipsis,
+                                  ),
+                                  subtitle: Text(
+                                    '${l.holder}\n${l.url}',
+                                    maxLines: 2,
+                                    overflow: TextOverflow.ellipsis,
+                                  ),
+                                  isThreeLine: true,
+                                  onTap: () {
+                                    Navigator.of(sheet).pop();
+                                    _linkActions(
+                                      l.url,
+                                      title: l.text.isEmpty ? null : l.text,
+                                    );
+                                  },
+                                );
+                              },
+                            ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          );
+        },
+      ),
+    );
+    filter.dispose();
+  }
+
   /// Opens [input] (an address, or words to search) through the proxy.
   void _open(String input) {
     final uri = Uri.parse('${AppConfig.baseUrl}/browse/start').replace(
@@ -356,6 +572,12 @@ class _WebBrowserPageState extends State<WebBrowserPage> {
                 )
               : Text(context.tr(TranslationKeys.browserTitle)),
           actions: [
+            if (controller != null)
+              IconButton(
+                tooltip: context.tr(TranslationKeys.browserLinks),
+                icon: const Icon(Icons.format_list_bulleted_rounded),
+                onPressed: _currentUrl.isEmpty ? null : _showLinks,
+              ),
             if (controller != null)
               IconButton(
                 tooltip: context.tr(
