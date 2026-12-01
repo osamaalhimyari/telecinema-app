@@ -1,14 +1,16 @@
 import 'package:get_it/get_it.dart';
 
+import '/core/network/api_client.dart';
 import '../data/datasources/topcinema_remote_datasource.dart';
 import '../data/topcinema_scraper.dart';
 
-/// Registers the ISOLATED topcinema "second way". Scraping runs entirely
-/// on-device via [TopcinemaScraper]; the resolved link is handed to the existing
-/// Create Room screen. No cubit/factory — the picker drives the data source.
+/// Registers the ISOLATED topcinema "second way". Discovery runs on-device via
+/// [TopcinemaScraper]; the mirror list and the final link resolution come from
+/// the backend (see [TopcinemaRemoteDataSource] for why each half sits where it
+/// does). No cubit/factory — the picker drives the data source.
 Future<void> injectTopcinemaSingletons(GetIt sl) async {
   sl.registerLazySingleton<TopcinemaScraper>(() => TopcinemaScraper());
   sl.registerLazySingleton<TopcinemaRemoteDataSource>(
-    () => TopcinemaRemoteDataSourceImpl(sl<TopcinemaScraper>()),
+    () => TopcinemaRemoteDataSourceImpl(sl<TopcinemaScraper>(), sl<ApiClient>()),
   );
 }
