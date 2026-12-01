@@ -136,6 +136,9 @@ class TranslationKeys {
   static const browserSaveSite = 'browser_save_site';
   static const browserRemoveSaved = 'browser_remove_saved';
   static const browserNoSaved = 'browser_no_saved';
+  static const browserLinks = 'browser_links';
+  static const browserLinksFilter = 'browser_links_filter';
+  static const browserLinksEmpty = 'browser_links_empty';
   static const browseSearchHint = 'browse_search_hint';
   static const allGenres = 'all_genres';
   static const browseNoResults = 'browse_no_results';
