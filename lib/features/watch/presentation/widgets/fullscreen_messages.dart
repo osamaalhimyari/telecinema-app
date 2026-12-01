@@ -333,6 +333,7 @@ class _PanelView extends StatelessWidget {
         onSend: () => _send(context),
         field: TextField(
           controller: context.read<FullscreenMessagesCubit>().input,
+          focusNode: context.read<FullscreenMessagesCubit>().focus,
           textInputAction: TextInputAction.send,
           style: const TextStyle(color: Colors.white),
           minLines: 1,

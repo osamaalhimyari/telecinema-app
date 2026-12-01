@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
@@ -11,12 +13,19 @@ import 'fullscreen_messages_state.dart';
 class FullscreenMessagesCubit extends Cubit<FullscreenMessagesState> {
   FullscreenMessagesCubit(this._watch) : super(const FullscreenMessagesState()) {
     input.addListener(_onInputChanged);
+    _focusSub = _watch.chatFocusRequests.listen((fullscreen) {
+      if (fullscreen) focus.requestFocus();
+    });
   }
 
   final WatchCubit _watch;
 
   final TextEditingController input = TextEditingController();
   final ScrollController scroll = ScrollController();
+
+  /// Focus of the message field — taken when the keyboard's Enter opens chat.
+  final FocusNode focus = FocusNode();
+  late final StreamSubscription<bool> _focusSub;
 
   /// Relay "I'm typing" to the room on each keystroke (throttled + auto-cleared
   /// by the cubit). `input.clear()` after a send stops the signal.
@@ -44,6 +53,8 @@ class FullscreenMessagesCubit extends Cubit<FullscreenMessagesState> {
 
   @override
   Future<void> close() {
+    _focusSub.cancel();
+    focus.dispose();
     input.removeListener(_onInputChanged);
     input.dispose();
     scroll.dispose();

@@ -166,6 +166,14 @@ class WatchCubit extends Cubit<WatchState> {
   final _presenceNotices = StreamController<PresenceNotice>.broadcast();
   Stream<PresenceNotice> get presenceNotices => _presenceNotices.stream;
 
+  /// Keyboard "Enter" asks the chat input to take focus. `true` targets the
+  /// fullscreen messages panel, `false` the portrait chat panel.
+  final _chatFocus = StreamController<bool>.broadcast();
+  Stream<bool> get chatFocusRequests => _chatFocus.stream;
+  void requestChatFocus({required bool fullscreen}) {
+    if (!_chatFocus.isClosed) _chatFocus.add(fullscreen);
+  }
+
   /// Socket ids seen in the last presence snapshot, plus the snapshot itself, so
   /// the next one can be diffed into join/leave notices. Null until the first
   /// snapshot (our own join), which seeds silently — the people already in the
@@ -1591,6 +1599,7 @@ class WatchCubit extends Cubit<WatchState> {
     await _draw.close();
     await _incomingChat.close();
     await _presenceNotices.close();
+    await _chatFocus.close();
     return super.close();
   }
 }

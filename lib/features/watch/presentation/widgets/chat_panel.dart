@@ -172,6 +172,7 @@ class _ChatPanelView extends StatelessWidget {
             onSend: chat.send,
             field: TextField(
               controller: chat.input,
+              focusNode: chat.focus,
               textInputAction: TextInputAction.send,
               minLines: 1,
               maxLines: 3,
