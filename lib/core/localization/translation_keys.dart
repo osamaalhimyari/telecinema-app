@@ -122,6 +122,12 @@ class TranslationKeys {
 
   // Browse (catalogue)
   static const browseTitle = 'browse_title';
+  static const browserTitle = 'browser_title';
+  static const browserHint = 'browser_hint';
+  static const browserBack = 'browser_back';
+  static const browserForward = 'browser_forward';
+  static const browserReload = 'browser_reload';
+  static const browserNotConfigured = 'browser_not_configured';
   static const browseSearchHint = 'browse_search_hint';
   static const allGenres = 'all_genres';
   static const browseNoResults = 'browse_no_results';

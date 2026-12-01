@@ -9,6 +9,7 @@ import '/features/cinema/presentation/pages/cinema_detail_page.dart';
 import '/features/discover/presentation/pages/discover_page.dart';
 import '/features/favorites/presentation/pages/favorites_page.dart';
 import '/features/shell/main_shell.dart';
+import '/features/web_browser/presentation/pages/web_browser_page.dart';
 // import '/features/tv/presentation/pages/tv_groups_page.dart';
 import '../features/rooms/domain/entities/room.dart';
 import '../features/rooms/presentation/pages/create_room_page.dart';
@@ -148,6 +149,12 @@ final router = GoRouter(
         id: state.pathParameters['id'] ?? '',
         initial: state.extra is CinemaItem ? state.extra as CinemaItem : null,
       ),
+    ),
+    GoRoute(
+      name: RoutesNames.webBrowser,
+      path: '/web',
+      parentNavigatorKey: _rootNavigatorKey,
+      builder: (_, _) => const WebBrowserPage(),
     ),
   ],
 );
