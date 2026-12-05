@@ -26,6 +26,21 @@ class IdentityCubit extends Cubit<String> {
     push();
   }
 
+  /// After Google sign-in: use the account name as the display name unless the
+  /// user already chose one (changeable later in Settings).
+  Future<void> useAccountName(String name) async {
+    if (hasName) return;
+    final trimmed = name.trim();
+    if (trimmed.isEmpty) return;
+    await setName(trimmed.length > 30 ? trimmed.substring(0, 30) : trimmed);
+  }
+
+  /// Sign-out: forget the name so the next account starts from its own.
+  Future<void> clear() async {
+    await _storage.remove(StorageKeys.displayName);
+    emit('');
+  }
+
   /// (Re)announce the current name to the socket. Called on connect and after
   /// a name change. No-op when the socket isn't up yet — `join_room` re-sends.
   void push() {

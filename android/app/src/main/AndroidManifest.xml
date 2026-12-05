@@ -59,6 +59,8 @@
                 <data android:scheme="http" />
                 <data android:host="telecinema.runasp.net" />
                 <data android:pathPrefix="/room" />
+                <!-- Group invite links: /join/<code> -->
+                <data android:pathPrefix="/join" />
             </intent-filter>
         </activity>
         <!-- flutter_foreground_task service. Name is fixed by the plugin — don't

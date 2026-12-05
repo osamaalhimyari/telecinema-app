@@ -1,5 +1,6 @@
 import 'package:dio/dio.dart';
 
+import '/core/auth/auth_session.dart';
 import '/core/config/app_config.dart';
 import '/core/errors/exceptions.dart';
 import '/core/network/api_client.dart';
@@ -86,10 +87,13 @@ class MemeRemoteDataSourceImpl implements MemeRemoteDataSource {
   @override
   Future<void> download(SoundMeme meme, String savePath) async {
     try {
+      final url = AppConfig.memeUrl(meme.downloadPath);
       await _fileDio.download(
-        AppConfig.memeUrl(meme.downloadPath),
+        url,
         savePath,
         deleteOnError: true,
+        // The clip route sits behind the API token like the rest of /api.
+        options: Options(headers: AuthSession.headersFor(url)),
       );
     } on DioException catch (e) {
       throw ServerException('meme_download_failed', cause: e);

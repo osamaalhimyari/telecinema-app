@@ -9,4 +9,7 @@ abstract class KeyValueStorage {
   List<String>? getStringList(String key);
   Future<void> setStringList(String key, List<String> value);
   Future<void> remove(String key);
+
+  /// Every stored key — used to wipe per-user keys on sign-out.
+  Set<String> keys();
 }

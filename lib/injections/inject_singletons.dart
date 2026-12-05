@@ -17,12 +17,22 @@ import '/features/iwaatch/injections/iwaatch_injection.dart';
 import '/features/memes/injections/meme_injection.dart';
 import '/features/imdb/injections/imdb_injection.dart';
 import '/features/app_update/injections/app_update_injection.dart';
+import '/features/auth/injections/auth_injection.dart';
+import '/features/groups/injections/groups_injection.dart';
 import '/features/operations/injections/operations_injection.dart';
 import '/features/rooms/injections/rooms_injection.dart';
 import '/features/topcinema/injections/topcinema_injection.dart';
 import '/features/tv/injections/tv_injection.dart';
 import '/features/subtitles/injections/subtitles_injection.dart';
 import '/features/watch/injections/watch_injection.dart';
+import '/features/emojis/presentation/bloc/emoji_catalog_cubit.dart';
+import '/features/favorites/presentation/bloc/catalog_favorites_cubit.dart';
+import '/features/groups/presentation/bloc/groups_cubit.dart';
+import '/features/memes/presentation/bloc/meme_library_cubit.dart';
+import '/features/operations/presentation/bloc/operations_cubit.dart';
+import '/features/cache/data/cache_manager.dart';
+import '/logic/auth/auth_cubit.dart';
+import '/logic/auth/session_coordinator.dart';
 import '/logic/favorites/favorites_cubit.dart';
 import '/logic/identity/identity_cubit.dart';
 import '/logic/localization/locale_cubit.dart';
@@ -69,6 +79,11 @@ Future<void> injectSingletons(GetIt sl) async {
   // ===== Network =====
   sl.registerLazySingleton<ApiClient>(() => DioApiClient());
 
+  // ===== Account session (Google sign-in → API token) =====
+  // Right after the network layer: AuthCubit installs the 401/blocked hooks the
+  // API client reports to.
+  await injectAuthSingletons(sl);
+
   // ===== Identity (display name → set_name) =====
   sl.registerSingleton<IdentityCubit>(
     IdentityCubit(sl<KeyValueStorage>(), sl<SocketCubit>()),
@@ -82,6 +97,8 @@ Future<void> injectSingletons(GetIt sl) async {
   // Registered before rooms/watch, which both read it: the create-room palette
   // and every room's reaction bar and haptics.
   await injectEmojiSingletons(sl);
+  // The signed-in user's groups (first tab, create-room picker, favorites).
+  await injectGroupsSingletons(sl);
   // Shared soundboard (clip library + on-device audio cache + player).
   await injectMemeSingletons(sl);
   await injectRoomsSingletons(sl);
@@ -109,4 +126,22 @@ Future<void> injectSingletons(GetIt sl) async {
   // alive while backgrounded. Must run last — it binds to the cache + operations
   // singletons registered above. No-op off Android.
   wireForegroundService(sl);
+
+  // Starts/stops the per-user features on sign-in/out. Registered last: it
+  // needs every feature singleton above.
+  sl.registerSingleton<SessionCoordinator>(
+    SessionCoordinator(
+      auth: sl<AuthCubit>(),
+      socket: sl<SocketCubit>(),
+      identity: sl<IdentityCubit>(),
+      groups: sl<GroupsCubit>(),
+      catalogFavorites: sl<CatalogFavoritesCubit>(),
+      operations: sl<OperationsCubit>(),
+      emojis: sl<EmojiCatalogCubit>(),
+      memes: sl<MemeLibraryCubit>(),
+      roomStars: sl<FavoritesCubit>(),
+      cache: sl<CacheManager>(),
+      storage: sl<KeyValueStorage>(),
+    )..start(),
+  );
 }

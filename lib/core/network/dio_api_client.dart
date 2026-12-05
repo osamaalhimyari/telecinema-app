@@ -1,20 +1,22 @@
 import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart';
 
+import '/core/auth/auth_session.dart';
 import '/core/config/app_config.dart';
 import '/core/device/device_identity.dart';
 import '../errors/exceptions.dart';
 import 'api_client.dart';
 import 'api_response.dart';
 
-/// Dio-backed [ApiClient]. There is no auth token in the watch-party app —
-/// rooms are public and password gating is verified per-request — so unlike
-/// the rider reference there is no auth interceptor here, just error mapping.
+/// Dio-backed [ApiClient]. Stamps every request with the device id and the
+/// signed-in user's Bearer token ([AuthSession]); a `401` / `403
+/// account_blocked` answer is reported back to the auth layer.
 class DioApiClient implements ApiClient {
   final Dio _dio;
 
   DioApiClient({Dio? dio}) : _dio = dio ?? _buildDio() {
     _dio.interceptors.add(_deviceIdInterceptor());
+    _dio.interceptors.add(_authInterceptor());
     if (kDebugMode) _dio.interceptors.add(_loggingInterceptor());
   }
 
@@ -28,6 +30,42 @@ class DioApiClient implements ApiClient {
       h.next(o);
     },
   );
+
+  /// Adds `Authorization: Bearer <token>` and reports auth failures. The
+  /// sign-in route itself (`/auth/*`) never triggers the re-auth hook, so a
+  /// rejected Google token can't loop.
+  Interceptor _authInterceptor() => InterceptorsWrapper(
+    onRequest: (o, h) {
+      o.headers.addAll(AuthSession.headers);
+      h.next(o);
+    },
+    onError: (e, h) {
+      final code = e.response?.statusCode;
+      final isAuthRoute = e.requestOptions.path.startsWith('/auth/');
+      if (code == 401 && !isAuthRoute) {
+        AuthSession.onUnauthorized?.call();
+      } else if (code == 403 && _serverMessage(e) == 'account_blocked') {
+        AuthSession.onBlocked?.call();
+      }
+      h.next(e);
+    },
+  );
+
+  static String? _serverMessage(DioException e) {
+    final body = e.response?.data;
+    return body is Map ? body['message']?.toString() : null;
+  }
+
+  /// Server error keys passed straight through as the exception message, so
+  /// the UI can show a specific translated text instead of a generic one.
+  static const _passThroughKeys = {
+    'unauthenticated',
+    'account_blocked',
+    'group_not_found',
+    'group_not_empty',
+    'invalid_invite',
+    'room_not_found',
+  };
 
   static Dio _buildDio() => Dio(
     BaseOptions(
@@ -73,6 +111,13 @@ class DioApiClient implements ApiClient {
     Map<String, dynamic>? data,
     Map<String, dynamic>? queryParameters,
   }) => _send(() => _dio.put(path, data: data, queryParameters: queryParameters));
+
+  @override
+  Future<ApiResponse> patch(
+    String path, {
+    Map<String, dynamic>? data,
+    Map<String, dynamic>? queryParameters,
+  }) => _send(() => _dio.patch(path, data: data, queryParameters: queryParameters));
 
   @override
   Future<ApiResponse> delete(
@@ -134,6 +179,12 @@ class DioApiClient implements ApiClient {
         final code = e.response?.statusCode ?? 0;
         final body = e.response?.data;
         final serverMsg = (body is Map<String, dynamic>) ? body['message']?.toString() : null;
+        if (serverMsg != null && _passThroughKeys.contains(serverMsg)) {
+          return ServerException(serverMsg, statusCode: code, serverMessage: serverMsg);
+        }
+        if (code == 401) {
+          return ServerException('unauthenticated', statusCode: code, serverMessage: serverMsg);
+        }
         if (code == 404) {
           return ServerException('error_not_found', statusCode: code, serverMessage: serverMsg);
         }

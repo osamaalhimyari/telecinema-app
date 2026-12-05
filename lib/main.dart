@@ -18,6 +18,8 @@ import 'features/app_update/presentation/widgets/update_gate.dart';
 import 'features/emojis/presentation/bloc/emoji_catalog_cubit.dart';
 import 'features/memes/presentation/bloc/meme_library_cubit.dart';
 import 'features/favorites/presentation/bloc/catalog_favorites_cubit.dart';
+import 'features/groups/presentation/bloc/groups_cubit.dart';
+import 'logic/auth/auth_cubit.dart';
 import 'features/operations/presentation/bloc/operations_cubit.dart';
 import 'injections/injection.dart';
 import 'logic/favorites/favorites_cubit.dart';
@@ -62,6 +64,9 @@ Future<void> main() async {
     runApp(_StartupErrorApp(error: '$e'));
     return;
   }
+
+  // Restore the account session; the router shows a splash until it settles.
+  sl<AuthCubit>().restore();
 
   runApp(const App());
 }
@@ -119,28 +124,22 @@ class App extends StatelessWidget {
         BlocProvider<SocketCubit>.value(value: sl<SocketCubit>()),
         BlocProvider<IdentityCubit>.value(value: sl<IdentityCubit>()),
         BlocProvider<FavoritesCubit>.value(value: sl<FavoritesCubit>()),
+        BlocProvider<AuthCubit>.value(value: sl<AuthCubit>()),
+        // Per-user cubits below are started by SessionCoordinator on sign-in
+        // (they call the private API) and reset on sign-out.
+        BlocProvider<GroupsCubit>.value(value: sl<GroupsCubit>()),
         BlocProvider<CatalogFavoritesCubit>.value(
-          value: sl<CatalogFavoritesCubit>()..load(),
+          value: sl<CatalogFavoritesCubit>(),
         ),
-        BlocProvider<OperationsCubit>.value(
-          value: sl<OperationsCubit>()..start(),
-        ),
+        BlocProvider<OperationsCubit>.value(value: sl<OperationsCubit>()),
         // App-lifetime updater — checks for a newer build on launch.
         BlocProvider<AppUpdateCubit>.value(
           value: sl<AppUpdateCubit>()..check(),
         ),
-        // Reaction catalogue — reads its disk cache, then refreshes from the
-        // server. Never blocks the UI: the bundled palette draws immediately and
-        // a failed fetch is retried when a room opens.
-        BlocProvider<EmojiCatalogCubit>.value(
-          value: sl<EmojiCatalogCubit>()..load(),
-        ),
-        // Shared soundboard — reads its cached clip list, refreshes from the
-        // server, then prefetches the audio in the background so a press fires
-        // instantly on every device instead of waiting on a download.
-        BlocProvider<MemeLibraryCubit>.value(
-          value: sl<MemeLibraryCubit>()..load(),
-        ),
+        // Reaction catalogue + shared soundboard: loaded on sign-in (their
+        // routes need the token). The bundled palette draws until then.
+        BlocProvider<EmojiCatalogCubit>.value(value: sl<EmojiCatalogCubit>()),
+        BlocProvider<MemeLibraryCubit>.value(value: sl<MemeLibraryCubit>()),
       ],
       child: BlocBuilder<LocaleCubit, LocaleState>(
         builder: (context, localeState) {
