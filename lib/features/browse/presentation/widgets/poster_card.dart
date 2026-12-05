@@ -3,8 +3,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '/core/extensions/context_extensions.dart';
-import '/core/localization/translation_keys.dart';
 import '/features/favorites/presentation/bloc/catalog_favorites_cubit.dart';
+import '/features/favorites/presentation/widgets/favorite_groups_sheet.dart';
 import '/features/favorites/presentation/bloc/catalog_favorites_state.dart';
 import '../../domain/entities/catalog_item.dart';
 import 'source_badge.dart';
@@ -113,23 +113,16 @@ class PosterCard extends StatelessWidget {
   }
 }
 
-/// Heart overlay on a poster that saves / removes the title from the global
-/// server favorites. Reads the app-wide [CatalogFavoritesCubit] directly so it
+/// Heart overlay on a poster that saves / removes the title in the user's
+/// groups' favorites. Filled when it is saved in at least one group. Reads the app-wide [CatalogFavoritesCubit] directly so it
 /// works in both the Browse grid and the Favorites tab without extra wiring.
 class _FavoriteHeart extends StatelessWidget {
   const _FavoriteHeart({required this.item});
 
   final CatalogItem item;
 
-  Future<void> _toggle(BuildContext context) async {
-    try {
-      await context.read<CatalogFavoritesCubit>().toggle(item);
-    } catch (_) {
-      if (context.mounted) {
-        context.showSnack(context.tr(TranslationKeys.errorRequestFailed));
-      }
-    }
-  }
+  /// One group → toggle there; several → pick the groups in a sheet.
+  Future<void> _toggle(BuildContext context) => toggleFavorite(context, item);
 
   @override
   Widget build(BuildContext context) {
