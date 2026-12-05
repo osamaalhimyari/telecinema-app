@@ -17,7 +17,11 @@ class TvLaunchCubit extends Cubit<TvLaunchState> {
 
   final CreateRoomUseCase _createRoom;
 
-  Future<Room?> launch({required TvChannel channel, required List<String> path}) async {
+  Future<Room?> launch({
+    required TvChannel channel,
+    required List<String> path,
+    required int groupId,
+  }) async {
     if (state.busy) return null;
     emit(const TvLaunchState(busy: true));
 
@@ -25,6 +29,7 @@ class TvLaunchCubit extends Cubit<TvLaunchState> {
     final params = CreateRoomParams(
       name: channel.name,
       type: RoomType.tv,
+      groupId: groupId,
       // The packed string (stream URL + headers + channel path) is stored as the
       // room's externalUrl; clients unpack it to play and to refresh the token.
       videoUrl: LiveStreamCodec.pack(

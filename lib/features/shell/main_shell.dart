@@ -66,9 +66,9 @@ class MainShell extends StatelessWidget {
           onDestinationSelected: _onTap,
           destinations: [
             NavigationDestination(
-              icon: const Icon(Icons.meeting_room_outlined),
-              selectedIcon: const Icon(Icons.meeting_room_rounded),
-              label: context.tr(TranslationKeys.roomsTab),
+              icon: const Icon(Icons.groups_2_outlined),
+              selectedIcon: const Icon(Icons.groups_2_rounded),
+              label: context.tr(TranslationKeys.groupsTab),
             ),
             //  NavigationDestination(
             //   icon: const Icon(Icons.play_circle_outline_rounded),

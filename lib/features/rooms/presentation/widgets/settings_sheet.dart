@@ -6,7 +6,11 @@ import '/core/config/app_config.dart';
 import '/core/extensions/context_extensions.dart';
 import '/core/localization/translation_keys.dart';
 import '/features/memes/presentation/pages/meme_library_page.dart';
+import '/features/groups/presentation/widgets/group_dialogs.dart';
+import '/features/groups/presentation/widgets/person_avatar.dart';
 import '/injections/injection.dart';
+import '/logic/auth/auth_cubit.dart';
+import '/logic/auth/auth_state.dart';
 import '/logic/identity/identity_cubit.dart';
 import '/logic/localization/locale_cubit.dart';
 import '/logic/storage/key_value_storage.dart';
@@ -15,8 +19,8 @@ import '/logic/theme/theme_state.dart';
 import '../bloc/settings_sheet/settings_sheet_cubit.dart';
 import '../bloc/settings_sheet/settings_sheet_state.dart';
 
-/// Bottom sheet for the lightweight, account-less settings: display name,
-/// theme and language.
+/// Bottom sheet for settings: the signed-in Google account (sign out), the
+/// display name, theme and language.
 class SettingsSheet extends StatelessWidget {
   const SettingsSheet({super.key});
 
@@ -79,7 +83,9 @@ class _SettingsSheetView extends StatelessWidget {
             context.tr(TranslationKeys.settings),
             style: context.text.titleLarge,
           ),
-          const SizedBox(height: 20),
+          const SizedBox(height: 12),
+          const _AccountRow(),
+          const Divider(height: 24),
 
           Text(
             context.tr(TranslationKeys.yourName),
@@ -225,6 +231,53 @@ class _RowTile extends StatelessWidget {
           trailing,
         ],
       ),
+    );
+  }
+}
+
+/// The signed-in Google account with a Sign out button (confirmed first).
+class _AccountRow extends StatelessWidget {
+  const _AccountRow();
+
+  @override
+  Widget build(BuildContext context) {
+    return BlocBuilder<AuthCubit, AuthState>(
+      builder: (context, state) {
+        final user = state.user;
+        if (user == null) return const SizedBox.shrink();
+        return Row(
+          children: [
+            PersonAvatar(name: user.name, url: user.avatarUrl, size: 40),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(user.name, style: context.text.titleSmall, maxLines: 1, overflow: TextOverflow.ellipsis),
+                  Text(user.email, style: context.text.bodySmall, maxLines: 1, overflow: TextOverflow.ellipsis),
+                ],
+              ),
+            ),
+            TextButton.icon(
+              onPressed: () async {
+                final ok = await confirmDialog(
+                  context,
+                  title: context.tr(TranslationKeys.signOut),
+                  message: context.tr(TranslationKeys.signOutConfirm),
+                  confirmLabel: context.tr(TranslationKeys.signOut),
+                  destructive: true,
+                );
+                if (!ok || !context.mounted) return;
+                final auth = context.read<AuthCubit>();
+                Navigator.of(context).pop();
+                await auth.signOut();
+              },
+              icon: const Icon(Icons.logout_rounded, size: 18),
+              label: Text(context.tr(TranslationKeys.signOut)),
+            ),
+          ],
+        );
+      },
     );
   }
 }

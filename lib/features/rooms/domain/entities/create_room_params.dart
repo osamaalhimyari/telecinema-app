@@ -13,6 +13,7 @@ class CreateRoomParams {
   const CreateRoomParams({
     required this.name,
     required this.type,
+    required this.groupId,
     this.password,
     this.externalUrl,
     this.videoUrl,
@@ -29,6 +30,9 @@ class CreateRoomParams {
 
   final String name;
   final RoomType type;
+
+  /// The group the room is created in — required; only its members see it.
+  final int groupId;
   final String? password;
   final String? externalUrl;
   final String? videoUrl;

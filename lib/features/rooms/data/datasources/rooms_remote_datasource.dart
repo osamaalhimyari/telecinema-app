@@ -10,7 +10,8 @@ import '../models/room_model.dart';
 /// Reads/writes the room catalogue over the JSON API (`/api/rooms…`).
 /// Throws [ServerException]; the repository turns those into [Failure]s.
 abstract class RoomsRemoteDataSource {
-  Future<List<RoomModel>> fetchRooms();
+  Future<List<RoomModel>> fetchRooms({int? groupId});
+  Future<void> moveRoom(String slug, int groupId);
   Future<RoomModel> fetchRoom(String slug);
 
   /// Returns `true` when the password matches. Throws for transport errors.
@@ -46,8 +47,11 @@ class RoomsRemoteDataSourceImpl implements RoomsRemoteDataSource {
   final ApiClient _client;
 
   @override
-  Future<List<RoomModel>> fetchRooms() async {
-    final res = await _client.get('/rooms');
+  Future<List<RoomModel>> fetchRooms({int? groupId}) async {
+    final res = await _client.get(
+      '/rooms',
+      queryParameters: groupId == null ? null : {'groupId': groupId},
+    );
     if (!res.success) throw ServerException(res.message ?? 'rooms_fetch_failed');
     final data = res.data;
     final list = data is Map<String, dynamic> ? data['rooms'] : data;
@@ -56,6 +60,12 @@ class RoomsRemoteDataSourceImpl implements RoomsRemoteDataSource {
         .whereType<Map>()
         .map((m) => RoomModel.fromJson(Map<String, dynamic>.from(m)))
         .toList(growable: false);
+  }
+
+  @override
+  Future<void> moveRoom(String slug, int groupId) async {
+    final res = await _client.patch('/rooms/$slug', data: {'groupId': groupId});
+    if (!res.success) throw ServerException(res.message ?? 'error_request_failed');
   }
 
   @override
@@ -114,6 +124,7 @@ class RoomsRemoteDataSourceImpl implements RoomsRemoteDataSource {
       final form = FormData.fromMap({
         'name': params.name,
         'roomType': type,
+        'groupId': params.groupId,
         if (params.password != null && params.password!.isNotEmpty) 'password': params.password,
         if (params.category != null && params.category!.isNotEmpty) 'category': params.category,
         if (params.imdbId != null && params.imdbId!.isNotEmpty) 'imdbId': params.imdbId,
@@ -134,6 +145,7 @@ class RoomsRemoteDataSourceImpl implements RoomsRemoteDataSource {
     final res = await _client.post('/rooms', data: {
       'name': params.name,
       'roomType': type,
+      'groupId': params.groupId,
       if (params.password != null && params.password!.isNotEmpty) 'password': params.password,
       if (params.externalUrl != null) 'externalUrl': params.externalUrl,
       if (params.videoUrl != null) 'videoUrl': params.videoUrl,

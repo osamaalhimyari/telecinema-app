@@ -7,7 +7,7 @@ import '../entities/download_progress.dart';
 import '../entities/room.dart';
 
 abstract class RoomsRepository {
-  Future<Either<Failure, List<Room>>> getRooms();
+  Future<Either<Failure, List<Room>>> getRooms({int? groupId});
 
   Future<Either<Failure, Room>> getRoom(String slug);
 
@@ -24,6 +24,9 @@ abstract class RoomsRepository {
   Future<Either<Failure, DownloadProgress>> downloadProgress(String jobId);
 
   Future<Either<Failure, Unit>> deleteRoom(String slug, {String? password});
+
+  /// Moves the room to another group the user belongs to.
+  Future<Either<Failure, Unit>> moveRoom(String slug, int groupId);
 
   /// Upload an SRT/VTT subtitle for an external room; returns the stored
   /// filename. The server also broadcasts `subtitle_changed` over the socket.

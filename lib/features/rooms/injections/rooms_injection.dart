@@ -14,6 +14,7 @@ import '../domain/usecases/delete_room_usecase.dart';
 import '../domain/usecases/download_progress_usecase.dart';
 import '../domain/usecases/get_room_usecase.dart';
 import '../domain/usecases/get_rooms_usecase.dart';
+import '../domain/usecases/move_room_usecase.dart';
 import '../domain/usecases/unlock_room_usecase.dart';
 import '../domain/usecases/upload_subtitle_usecase.dart';
 import '../domain/usecases/upload_voice_usecase.dart';
@@ -39,6 +40,7 @@ Future<void> injectRoomsSingletons(GetIt sl) async {
   sl.registerLazySingleton<DownloadProgressUseCase>(
     () => DownloadProgressUseCase(sl<RoomsRepository>()),
   );
+  sl.registerLazySingleton<MoveRoomUseCase>(() => MoveRoomUseCase(sl<RoomsRepository>()));
   sl.registerLazySingleton<DeleteRoomUseCase>(() => DeleteRoomUseCase(sl<RoomsRepository>()));
   sl.registerLazySingleton<UploadSubtitleUseCase>(
     () => UploadSubtitleUseCase(sl<RoomsRepository>()),
@@ -52,8 +54,13 @@ Future<void> injectRoomsSingletons(GetIt sl) async {
 
 /// Page-scoped BLoCs — fresh each time the page opens.
 Future<void> injectRoomsFactories(GetIt sl) async {
-  sl.registerFactory<RoomsListCubit>(
-    () => RoomsListCubit(sl<GetRoomsUseCase>(), sl<HomeSocketDataSource>()),
+  // param1 = group id (null → every group of the user).
+  sl.registerFactoryParam<RoomsListCubit, int?, void>(
+    (groupId, _) => RoomsListCubit(
+      sl<GetRoomsUseCase>(),
+      sl<HomeSocketDataSource>(),
+      groupId: groupId,
+    ),
   );
   sl.registerFactory<CreateRoomCubit>(
     () => CreateRoomCubit(

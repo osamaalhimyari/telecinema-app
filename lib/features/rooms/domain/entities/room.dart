@@ -27,6 +27,8 @@ class Room extends Equatable {
     this.category,
     this.magnet,
     this.imdbId,
+    this.groupId,
+    this.createdBy,
   });
 
   final int id;
@@ -59,6 +61,12 @@ class Room extends Equatable {
   /// was created from the Browse catalogue. Drives the in-room "Download
   /// subtitle" search; null for manually created rooms (title search fallback).
   final String? imdbId;
+
+  /// The group this room belongs to (only its members can see it).
+  final int? groupId;
+
+  /// User id of the creator; null for legacy rooms made before accounts.
+  final int? createdBy;
 
   bool get isExternal => roomType.isExternal;
 
@@ -122,7 +130,12 @@ class Room extends Equatable {
 
   String? get subtitleUrl => AppConfig.subtitleUrl(subtitleFilename);
 
-  Room copyWith({int? viewerCount, String? externalUrl, String? subtitleFilename}) => Room(
+  Room copyWith({
+    int? viewerCount,
+    String? externalUrl,
+    String? subtitleFilename,
+    int? groupId,
+  }) => Room(
     id: id,
     name: name,
     slug: slug,
@@ -141,6 +154,8 @@ class Room extends Equatable {
     category: category,
     magnet: magnet,
     imdbId: imdbId,
+    groupId: groupId ?? this.groupId,
+    createdBy: createdBy,
   );
 
   @override
@@ -154,5 +169,6 @@ class Room extends Equatable {
     externalUrl,
     subtitleFilename,
     reactions,
+    groupId,
   ];
 }

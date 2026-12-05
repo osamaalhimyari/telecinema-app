@@ -2,7 +2,6 @@ import 'dart:async';
 
 import 'package:flutter_bloc/flutter_bloc.dart';
 
-import '/core/UseCase/usecase.dart';
 import '../../../data/datasources/home_socket_datasource.dart';
 import '../../../domain/usecases/get_rooms_usecase.dart';
 import 'rooms_list_state.dart';
@@ -11,9 +10,13 @@ import 'rooms_list_state.dart';
 /// live viewer counts from the `home` socket channel, so a card's "watching"
 /// badge updates in real time without a refresh.
 class RoomsListCubit extends Cubit<RoomsListState> {
-  RoomsListCubit(this._getRooms, this._home) : super(const RoomsListState());
+  RoomsListCubit(this._getRooms, this._home, {this.groupId})
+    : super(const RoomsListState());
 
   final GetRoomsUseCase _getRooms;
+
+  /// Only this group's rooms; null = every group the user belongs to.
+  final int? groupId;
   final HomeSocketDataSource _home;
 
   StreamSubscription<Map<String, int>>? _countsSub;
@@ -22,7 +25,7 @@ class RoomsListCubit extends Cubit<RoomsListState> {
     if (state.isLoading) return;
     emit(state.copyWith(status: RoomsListStatus.loading, clearError: true));
 
-    final result = await _getRooms(const NoParams());
+    final result = await _getRooms(GetRoomsParams(groupId: groupId));
     result.fold(
       (failure) => emit(
         state.copyWith(status: RoomsListStatus.failure, errorKey: failure.message),

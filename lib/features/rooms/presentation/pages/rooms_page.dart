@@ -7,11 +7,6 @@ import '/core/extensions/context_extensions.dart';
 import '/core/localization/translation_keys.dart';
 import '/core/shared/status_view.dart';
 import '/injections/injection.dart';
-import '/features/app_update/presentation/widgets/update_button.dart';
-import '/features/operations/presentation/widgets/operations_button.dart';
-import '/features/cache/data/cache_manager.dart';
-import '/features/cache/domain/entities/cached_video.dart';
-import '/features/tv/presentation/pages/tv_groups_page.dart';
 import '/logic/favorites/favorites_cubit.dart';
 import '/logic/favorites/favorites_state.dart';
 import '/routes/routes_names.dart';
@@ -21,30 +16,34 @@ import '../bloc/rooms_list/rooms_list_state.dart';
 import '../bloc/rooms_view/rooms_view_cubit.dart';
 import '../bloc/rooms_view/rooms_view_state.dart';
 import '../widgets/room_card.dart';
-import '../widgets/settings_sheet.dart';
 
-/// Home — the grid of every available room, with live viewer counts.
+/// The rooms of one group (the "Rooms" tab of the group page), with live
+/// viewer counts, search, category chips and the starred/recent filters.
 class RoomsPage extends StatelessWidget {
-  const RoomsPage({super.key});
+  const RoomsPage({super.key, required this.groupId});
+
+  final int groupId;
 
   @override
   Widget build(BuildContext context) {
     return MultiBlocProvider(
       providers: [
         BlocProvider<RoomsListCubit>(
-          create: (_) => sl<RoomsListCubit>()..load(),
+          create: (_) => sl<RoomsListCubit>(param1: groupId)..load(),
         ),
         BlocProvider<RoomsViewCubit>(
           create: (_) => RoomsViewCubit(),
         ),
       ],
-      child: const _RoomsView(),
+      child: _RoomsView(groupId: groupId),
     );
   }
 }
 
 class _RoomsView extends StatelessWidget {
-  const _RoomsView();
+  const _RoomsView({required this.groupId});
+
+  final int groupId;
 
   /// Applies the favorites/recent collection on top of the cubit's already
   /// search- and category-filtered [RoomsListState.visibleRooms].
@@ -71,43 +70,12 @@ class _RoomsView extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(
-        title: Text(context.tr(TranslationKeys.roomsTitle)),
-        actions: [
-          const UpdateButton(),
-          const OperationsButton(),
-          // Live TV — browse channels, preview one, then create a watch room.
-          IconButton(
-            tooltip: context.tr(TranslationKeys.tvTitle),
-            icon: const Icon(Icons.live_tv_rounded),
-            onPressed: () => Navigator.of(context, rootNavigator: true).push(
-              MaterialPageRoute(builder: (_) => const TvGroupsPage()),
-            ),
-          ),
-          // Only surfaced once something is cached on this device; hidden while
-          // the on-device library is empty.
-          StreamBuilder<List<CachedVideo>>(
-            stream: sl<CacheManager>().changes,
-            initialData: sl<CacheManager>().list(),
-            builder: (context, snapshot) {
-              final items = snapshot.data ?? const <CachedVideo>[];
-              if (items.isEmpty) return const SizedBox.shrink();
-              return IconButton(
-                tooltip: context.tr(TranslationKeys.cachedVideos),
-                icon: const Icon(Icons.download_for_offline_outlined),
-                onPressed: () => context.pushNamed(RoutesNames.cached),
-              );
-            },
-          ),
-          IconButton(
-            icon: const Icon(Icons.settings_outlined),
-            onPressed: () => SettingsSheet.show(context),
-          ),
-        ],
-      ),
       floatingActionButton: FloatingActionButton.extended(
         onPressed: () async {
-          await context.pushNamed(RoutesNames.createRoom);
+          await context.pushNamed(
+            RoutesNames.createRoom,
+            extra: {'groupId': groupId},
+          );
           if (context.mounted) context.read<RoomsListCubit>().refresh();
         },
         icon: const Icon(Icons.add_rounded),

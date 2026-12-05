@@ -1,5 +1,16 @@
+import 'dart:async';
+
 import 'package:flutter/widgets.dart';
 import 'package:go_router/go_router.dart';
+
+import '/features/auth/presentation/pages/login_page.dart';
+import '/features/auth/presentation/pages/splash_page.dart';
+import '/features/groups/presentation/pages/group_page.dart';
+import '/features/groups/presentation/pages/groups_page.dart';
+import '/features/groups/presentation/pages/join_group_page.dart';
+import '/injections/injection.dart';
+import '/logic/auth/auth_cubit.dart';
+import '/logic/auth/auth_state.dart';
 
 import '/features/browse/domain/entities/catalog_item.dart';
 import '/features/browse/presentation/pages/detail_page.dart';
@@ -13,34 +24,88 @@ import '/features/web_browser/presentation/pages/web_browser_page.dart';
 // import '/features/tv/presentation/pages/tv_groups_page.dart';
 import '../features/rooms/domain/entities/room.dart';
 import '../features/rooms/presentation/pages/create_room_page.dart';
-import '../features/rooms/presentation/pages/rooms_page.dart';
 import '../features/subtitles/presentation/pages/subtitles_page.dart';
 import '../features/watch/presentation/pages/room_page.dart';
 import 'routes_names.dart';
 
 final _rootNavigatorKey = GlobalKey<NavigatorState>();
 
-/// Single [GoRouter] for the app. The three tabs (Rooms / Browse / Favorites)
-/// live inside a [StatefulShellRoute] under [MainShell]; create-room, the player
-/// and title details are pushed on the root navigator, above the bottom bar.
-/// No auth gate — every room is public, and password rooms use an in-page
-/// unlock overlay.
+/// Re-runs the router's redirect whenever the auth state changes.
+class _AuthRefresh extends ChangeNotifier {
+  _AuthRefresh(Stream<AuthState> stream) {
+    _sub = stream.listen((_) => notifyListeners());
+  }
+
+  late final StreamSubscription<AuthState> _sub;
+
+  @override
+  void dispose() {
+    _sub.cancel();
+    super.dispose();
+  }
+}
+
+/// A deep link opened while signed out (a room or invite link), replayed once
+/// the user signs in.
+String? _pendingLocation;
+
+/// Auth gate: splash while the session is restored, the login page while
+/// signed out, everything else only when signed in.
+String? _authRedirect(BuildContext context, GoRouterState state) {
+  final status = sl<AuthCubit>().state.status;
+  final loc = state.matchedLocation;
+  final atGate = loc == '/login' || loc == '/splash';
+
+  switch (status) {
+    case AuthStatus.unknown:
+      if (!atGate && loc != '/') _pendingLocation ??= state.uri.toString();
+      return loc == '/splash' ? null : '/splash';
+    case AuthStatus.signedOut:
+      if (!atGate && loc != '/') _pendingLocation = state.uri.toString();
+      return loc == '/login' ? null : '/login';
+    case AuthStatus.signedIn:
+      if (!atGate) return null;
+      final next = _pendingLocation ?? '/';
+      _pendingLocation = null;
+      return next;
+  }
+}
+
+/// Single [GoRouter] for the app. The three tabs (Groups / Browse / Favorites)
+/// live inside a [StatefulShellRoute] under [MainShell]; a group, create-room,
+/// the player and title details are pushed on the root navigator, above the
+/// bottom bar. Every route except splash/login requires a signed-in account
+/// ([_authRedirect]); password rooms still use the in-page unlock overlay.
 final router = GoRouter(
   navigatorKey: _rootNavigatorKey,
   initialLocation: '/',
+  refreshListenable: _AuthRefresh(sl<AuthCubit>().stream),
+  redirect: _authRedirect,
   routes: [
+    GoRoute(
+      name: RoutesNames.splash,
+      path: '/splash',
+      parentNavigatorKey: _rootNavigatorKey,
+      builder: (_, _) => const SplashPage(),
+    ),
+    GoRoute(
+      name: RoutesNames.login,
+      path: '/login',
+      parentNavigatorKey: _rootNavigatorKey,
+      builder: (_, _) => const LoginPage(),
+    ),
     StatefulShellRoute.indexedStack(
       builder: (_, _, navigationShell) =>
           MainShell(navigationShell: navigationShell),
       branches: [
         // Branch order MUST match the destination order in [MainShell]:
-        // Rooms · Live TV · Browse · Favorites.
+        // Groups · Browse · Favorites.
         StatefulShellBranch(
           routes: [
             GoRoute(
-              name: RoutesNames.rooms,
+              name: RoutesNames.groups,
               path: '/',
-              builder: (_, _) => const RoomsPage(),
+              builder: (_, _) => const GroupsPage(),
             ),
           ],
         ),
@@ -82,6 +147,20 @@ final router = GoRouter(
 
     // ----- Full-screen routes (root navigator, above the shell) -----
     GoRoute(
+      name: RoutesNames.group,
+      path: '/group/:id',
+      parentNavigatorKey: _rootNavigatorKey,
+      builder: (_, state) =>
+          GroupPage(groupId: int.tryParse(state.pathParameters['id'] ?? '') ?? 0),
+    ),
+    // Invite link (`https://<host>/join/<code>`, also opened via app links).
+    GoRoute(
+      name: RoutesNames.joinGroup,
+      path: '/join/:code',
+      parentNavigatorKey: _rootNavigatorKey,
+      builder: (_, state) => JoinGroupPage(code: state.pathParameters['code'] ?? ''),
+    ),
+    GoRoute(
       name: RoutesNames.createRoom,
       path: '/create',
       parentNavigatorKey: _rootNavigatorKey,
@@ -97,6 +176,7 @@ final router = GoRouter(
           initialImdbId: prefill['imdbId'] as String?,
           initialMaxHeight: prefill['maxHeight'] as int?,
           initialThumbnail: prefill['thumbnail'] as String?,
+          initialGroupId: prefill['groupId'] as int?,
         );
       },
     ),

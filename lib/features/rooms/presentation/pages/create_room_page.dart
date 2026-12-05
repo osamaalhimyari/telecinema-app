@@ -11,7 +11,11 @@ import '/core/extensions/context_extensions.dart';
 import '/core/localization/translation_keys.dart';
 import '/features/emojis/presentation/bloc/emoji_catalog_cubit.dart';
 import '/features/emojis/presentation/bloc/emoji_catalog_state.dart';
+import '/features/groups/presentation/bloc/groups_cubit.dart';
+import '/features/groups/presentation/bloc/groups_state.dart';
 import '/injections/injection.dart';
+import '/logic/storage/key_value_storage.dart';
+import '/logic/storage/shared_prefs_storage.dart';
 import '/routes/routes_names.dart';
 import '../../domain/entities/create_room_params.dart';
 import '../../domain/entities/room_type.dart';
@@ -31,6 +35,7 @@ class CreateRoomPage extends StatelessWidget {
     this.initialImdbId,
     this.initialMaxHeight,
     this.initialThumbnail,
+    this.initialGroupId,
   });
 
   /// Optional pre-fill (e.g. opened from the Browse catalogue with a chosen
@@ -50,6 +55,9 @@ class CreateRoomPage extends StatelessWidget {
   final int? initialMaxHeight;
   final String? initialThumbnail;
 
+  /// The group the form was opened from (preselected in the group picker).
+  final int? initialGroupId;
+
   @override
   Widget build(BuildContext context) {
     return BlocProvider<CreateRoomCubit>(
@@ -63,6 +71,7 @@ class CreateRoomPage extends StatelessWidget {
         initialImdbId: initialImdbId,
         initialMaxHeight: initialMaxHeight,
         initialThumbnail: initialThumbnail,
+        initialGroupId: initialGroupId,
       ),
     );
   }
@@ -78,6 +87,7 @@ class _CreateRoomView extends StatelessWidget {
     this.initialImdbId,
     this.initialMaxHeight,
     this.initialThumbnail,
+    this.initialGroupId,
   });
 
   final String? initialName;
@@ -88,6 +98,9 @@ class _CreateRoomView extends StatelessWidget {
   final String? initialImdbId;
   final int? initialMaxHeight;
   final String? initialThumbnail;
+
+  /// The group the form was opened from (preselected in the group picker).
+  final int? initialGroupId;
 
   @override
   Widget build(BuildContext context) {
@@ -100,6 +113,9 @@ class _CreateRoomView extends StatelessWidget {
         initialCategory: initialCategory,
         // Pre-selection comes from the catalogue the admin curates.
         defaultReactions: sl<EmojiCatalogCubit>().state.catalog.defaults,
+        initialGroupId: initialGroupId,
+        lastGroupId: int.tryParse(sl<KeyValueStorage>().getString(StorageKeys.lastGroupId) ?? ''),
+        myGroupIds: [for (final g in sl<GroupsCubit>().state.groups) g.id],
       ),
       child: _CreateRoomForm(
         initialImdbId: initialImdbId,
@@ -143,6 +159,12 @@ class _CreateRoomForm extends StatelessWidget {
     final form = context.read<CreateRoomFormCubit>();
     final state = form.state;
     if (!form.formKey.currentState!.validate()) return;
+    final groupId = state.groupId;
+    if (groupId == null) {
+      context.showSnack(context.tr(TranslationKeys.chooseGroup));
+      return;
+    }
+    sl<KeyValueStorage>().setString(StorageKeys.lastGroupId, '$groupId');
     final needsLocalFile =
         state.type == RoomType.upload || state.type == RoomType.local;
     if (needsLocalFile && state.videoPath == null) {
@@ -198,6 +220,7 @@ class _CreateRoomForm extends StatelessWidget {
       CreateRoomParams(
         name: form.name.text.trim(),
         type: submitType,
+        groupId: groupId,
         password: form.password.text.trim().isEmpty
             ? null
             : form.password.text.trim(),
@@ -269,6 +292,10 @@ class _CreateRoomForm extends StatelessWidget {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
+                          _label(context, TranslationKeys.group),
+                          _groupSelector(context),
+                          const SizedBox(height: 20),
+
                           _label(context, TranslationKeys.roomName),
                           TextFormField(
                             controller: form.name,
@@ -325,6 +352,32 @@ class _CreateRoomForm extends StatelessWidget {
           );
         },
       ),
+    );
+  }
+
+  /// Required group dropdown — the room is visible only to that group.
+  Widget _groupSelector(BuildContext context) {
+    return BlocBuilder<GroupsCubit, GroupsState>(
+      builder: (context, groups) {
+        final selected = context.select<CreateRoomFormCubit, int?>((c) => c.state.groupId);
+        final valid = groups.byId(selected) != null ? selected : null;
+        return DropdownButtonFormField<int>(
+          initialValue: valid,
+          isExpanded: true,
+          decoration: InputDecoration(
+            hintText: context.tr(TranslationKeys.chooseGroup),
+            prefixIcon: const Icon(Icons.groups_2_outlined),
+          ),
+          items: [
+            for (final g in groups.groups)
+              DropdownMenuItem(value: g.id, child: Text(g.name, overflow: TextOverflow.ellipsis)),
+          ],
+          validator: (v) => v == null ? context.tr(TranslationKeys.chooseGroup) : null,
+          onChanged: (v) {
+            if (v != null) context.read<CreateRoomFormCubit>().setGroup(v);
+          },
+        );
+      },
     );
   }
 

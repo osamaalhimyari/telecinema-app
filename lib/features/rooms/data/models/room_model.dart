@@ -33,6 +33,8 @@ class RoomModel {
         category: _nullableString(json['category']),
         magnet: _nullableString(json['magnetUri']),
         imdbId: _nullableString(json['imdbId']),
+        groupId: _nullableInt(json['groupId']),
+        createdBy: _nullableInt(json['createdBy']),
       ),
     );
   }
@@ -45,6 +47,12 @@ class RoomModel {
     if (v is int) return v;
     if (v is num) return v.toInt();
     return int.tryParse(v?.toString() ?? '') ?? 0;
+  }
+
+  static int? _nullableInt(dynamic v) {
+    if (v == null) return null;
+    if (v is num) return v.toInt();
+    return int.tryParse(v.toString());
   }
 
   static String? _nullableString(dynamic v) {
