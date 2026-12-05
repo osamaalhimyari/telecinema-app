@@ -3,11 +3,12 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import '/core/errors/exceptions.dart';
 import '../../../browse/domain/entities/catalog_item.dart';
 import '../../data/datasources/favorites_remote_datasource.dart';
+import '../../domain/entities/favorite_entry.dart';
 import 'catalog_favorites_state.dart';
 
-/// Drives the server-backed catalogue favorites — a single account-less global
-/// list of saved movies/series. Registered as an app-global singleton so the
-/// Browse poster hearts and the Favorites tab share one source of truth.
+/// Drives the server-backed favorites of every group the user belongs to.
+/// Registered as an app-global singleton so the Browse poster hearts, the
+/// Favorites tab and each group's Favorites tab share one source of truth.
 ///
 /// Toggling is optimistic: the UI updates immediately and the change is sent to
 /// the server in the background; a failed call is rolled back so the heart
@@ -17,16 +18,16 @@ class CatalogFavoritesCubit extends Cubit<CatalogFavoritesState> {
 
   final FavoritesRemoteDataSource _remote;
 
-  /// Loads the saved list from the server. Called once at startup and on
-  /// pull-to-refresh in the Favorites tab.
+  /// Loads the saved list from the server. Called on sign-in and on
+  /// pull-to-refresh.
   Future<void> load() async {
     emit(state.copyWith(status: CatalogFavoritesStatus.loading, clearError: true));
     try {
-      final items = await _remote.list();
+      final entries = await _remote.list();
       emit(
         state.copyWith(
           status: CatalogFavoritesStatus.success,
-          items: items,
+          entries: entries,
           clearError: true,
         ),
       );
@@ -39,27 +40,33 @@ class CatalogFavoritesCubit extends Cubit<CatalogFavoritesState> {
 
   bool isFavorite(String id) => state.isFavorite(id);
 
-  /// Stars or un-stars [item] optimistically, then syncs the server. On failure
-  /// the local change is reverted.
-  Future<void> toggle(CatalogItem item) async {
-    if (item.id.isEmpty) return;
-    final wasFavorite = state.isFavorite(item.id);
-    final previous = state.items;
+  /// Sign-out: drop the previous account's list.
+  void reset() => emit(const CatalogFavoritesState());
 
-    final next = wasFavorite
-        ? previous.where((i) => i.id != item.id).toList()
-        : [item, ...previous.where((i) => i.id != item.id)];
-    emit(state.copyWith(status: CatalogFavoritesStatus.success, items: next));
+  /// Saves or removes [item] in one group, optimistically; on failure the
+  /// local change is reverted and the error rethrown.
+  Future<void> toggle(CatalogItem item, int groupId) =>
+      setInGroup(item, groupId, !state.isFavoriteIn(item.id, groupId));
+
+  Future<void> setInGroup(CatalogItem item, int groupId, bool saved) async {
+    if (item.id.isEmpty) return;
+    if (state.isFavoriteIn(item.id, groupId) == saved) return;
+    final previous = state.entries;
+
+    final next = saved
+        ? [FavoriteEntry(item: item, groupId: groupId), ...previous]
+        : previous.where((e) => !(e.item.id == item.id && e.groupId == groupId)).toList();
+    emit(state.copyWith(status: CatalogFavoritesStatus.success, entries: next));
 
     try {
-      if (wasFavorite) {
-        await _remote.remove(item.id);
+      if (saved) {
+        await _remote.add(item, groupId);
       } else {
-        await _remote.add(item);
+        await _remote.remove(item.id, groupId);
       }
     } catch (_) {
       // Roll back to what the server still holds.
-      emit(state.copyWith(items: previous));
+      emit(state.copyWith(entries: previous));
       rethrow;
     }
   }
