@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import '/core/auth/auth_session.dart';
 import '/core/config/app_config.dart';
 import '/logic/identity/identity_cubit.dart';
 import '/logic/socket/socket_cubit.dart';
@@ -22,7 +23,7 @@ class HomeSocketDataSource {
   Stream<Map<String, int>> get viewerCounts => _controller.stream;
 
   void start() {
-    _socket.connect(url: AppConfig.socketBaseUrl);
+    _socket.connect(url: AppConfig.socketBaseUrl, auth: AuthSession.socketAuth);
 
     _snapshotSub ??= _socket.on('viewer_counts').listen(_onSnapshot);
     _singleSub ??= _socket.on('viewer_count').listen(_onSingle);

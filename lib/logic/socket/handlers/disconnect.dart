@@ -13,3 +13,15 @@ extension SocketDisconnect on SocketCubit {
     _set(state.copyWith(status: SocketStatus.disconnected, clearError: true));
   }
 }
+
+extension SocketCloseConnection on SocketCubit {
+  /// Drops the live connection but KEEPS the per-event stream controllers, so
+  /// features that subscribed via [on] keep their streams; the next [connect]
+  /// opens a fresh socket (with fresh handshake auth) and re-binds them. Used on
+  /// sign-out / account switch, where the old token must stop being used.
+  void closeConnection() {
+    _socket?.dispose();
+    _socket = null;
+    _set(state.copyWith(status: SocketStatus.disconnected, clearError: true));
+  }
+}

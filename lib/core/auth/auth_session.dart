@@ -1,0 +1,46 @@
+import '/core/config/app_config.dart';
+
+/// Process-wide holder for the signed-in user's API token, mirroring
+/// [DeviceIdHolder]. The network interceptor, the socket handshake and the
+/// media player read it from here, so none of them need a constructor
+/// dependency on the auth feature. Written only by `AuthCubit`.
+class AuthSession {
+  AuthSession._();
+
+  /// The current Bearer token, or null when signed out.
+  static String? token;
+
+  /// Called by the API client when the server answers `401` to an
+  /// authenticated request (token expired or revoked). `AuthCubit` wires this
+  /// to a single silent re-auth attempt, then sign-out.
+  static void Function()? onUnauthorized;
+
+  /// Called when the server answers `403 account_blocked`.
+  static void Function()? onBlocked;
+
+  /// `Authorization` header for our own server, or empty when signed out.
+  static Map<String, String> get headers {
+    final t = token;
+    return (t == null || t.isEmpty) ? const {} : {'Authorization': 'Bearer $t'};
+  }
+
+  /// Socket.IO handshake payload (`socket.handshake.auth` on the server).
+  static Map<String, dynamic> get socketAuth {
+    final t = token;
+    return (t == null || t.isEmpty) ? const {} : {'token': t};
+  }
+
+  /// Headers for a media/download request to [url]: the Bearer token only when
+  /// [url] points at our own server. Third-party origins (live-TV, the local
+  /// torrent engine, `file://`) never receive the token.
+  static Map<String, String>? headersFor(String url) {
+    if (!isOwnServer(url)) return null;
+    final h = headers;
+    return h.isEmpty ? null : h;
+  }
+
+  static bool isOwnServer(String url) {
+    final base = AppConfig.baseUrl;
+    return base.isNotEmpty && url.startsWith(base);
+  }
+}

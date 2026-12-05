@@ -20,6 +20,12 @@ abstract class ApiClient {
     Map<String, dynamic>? queryParameters,
   });
 
+  Future<ApiResponse> patch(
+    String path, {
+    Map<String, dynamic>? data,
+    Map<String, dynamic>? queryParameters,
+  });
+
   Future<ApiResponse> delete(
     String path, {
     Map<String, dynamic>? data,

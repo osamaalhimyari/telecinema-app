@@ -29,6 +29,16 @@ class Endpoints {
     // 'udp://tracker.example.org:1337/announce',
   ];
 
+  /// Google sign-in — the **Web** OAuth client ID from Google Cloud Console
+  /// (APIs & Services → Credentials). Passed as `serverClientId` so the ID
+  /// token's audience is this client; the server must list it in its allowed
+  /// client IDs (admin panel → Settings → Google sign-in). Required on Android.
+  static const String googleServerClientId = '';
+
+  /// Google sign-in — the **iOS** OAuth client ID. Also add its reversed form
+  /// as a URL scheme in ios/Runner/Info.plist. Empty is fine for Android-only.
+  static const String googleIosClientId = '';
+
   /// In-app browser proxy key — must equal BROWSE_PROXY_KEY in the server's
   /// .env. Empty hides nothing but shows "not configured" on the Browser page.
   static const String browseKey = '';

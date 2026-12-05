@@ -55,6 +55,16 @@ class OperationsCubit extends Cubit<OperationsState> {
     _poll();
   }
 
+  /// Stops polling and forgets the server list — on sign-out, so the next
+  /// account never sees the previous account's transfers. [start] resumes.
+  void stop() {
+    _timer?.cancel();
+    _started = false;
+    _server = const [];
+    _dismissed.clear();
+    if (!isClosed) _emitMerged();
+  }
+
   Duration get _interval => state.hasActive ? _fastInterval : _idleInterval;
 
   void _schedule() {

@@ -2,6 +2,8 @@ import 'dart:io';
 
 import 'package:dio/dio.dart';
 
+import '/core/auth/auth_session.dart';
+
 /// Streams an HTTP(S) resource to [savePath] with resume support.
 ///
 /// Resume is driven by [startOffset]: when it is > 0 a `Range: bytes=<offset>-`
@@ -32,7 +34,11 @@ class FileDownloader {
         followRedirects: true,
         // A healthy but slow transfer of a multi-GB file must not time out.
         receiveTimeout: Duration.zero,
-        headers: startOffset > 0 ? {'range': 'bytes=$startOffset-'} : null,
+        headers: {
+          // Room media on our server is private to group members.
+          ...?AuthSession.headersFor(url),
+          if (startOffset > 0) 'range': 'bytes=$startOffset-',
+        },
         validateStatus: (s) => s != null && s >= 200 && s < 400,
       ),
     );

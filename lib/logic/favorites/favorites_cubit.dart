@@ -33,6 +33,9 @@ class FavoritesCubit extends Cubit<FavoritesState> {
     await _storage.setStringList(StorageKeys.favorites, next.toList());
   }
 
+  /// Forgets every star and recent (sign-out). Storage is wiped separately.
+  void clear() => emit(state.copyWith(favorites: <String>{}, recents: const []));
+
   /// Records a room as recently watched: most-recent first, de-duplicated and
   /// capped at [_maxRecents]. A no-op when the room is already at the front.
   Future<void> recordRecent(String slug) async {
