@@ -1,0 +1,219 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:go_router/go_router.dart';
+
+import '/core/errors/exceptions.dart';
+import '/core/extensions/context_extensions.dart';
+import '/core/localization/translation_keys.dart';
+import '/core/shared/status_view.dart';
+import '/features/app_update/presentation/widgets/update_button.dart';
+import '/features/cache/data/cache_manager.dart';
+import '/features/cache/domain/entities/cached_video.dart';
+import '/features/operations/presentation/widgets/operations_button.dart';
+import '/features/rooms/presentation/widgets/settings_sheet.dart';
+import '/features/tv/presentation/pages/tv_groups_page.dart';
+import '/injections/injection.dart';
+import '/routes/routes_names.dart';
+import '../../domain/entities/group.dart';
+import '../bloc/groups_cubit.dart';
+import '../bloc/groups_state.dart';
+import '../widgets/group_dialogs.dart';
+import '../widgets/person_avatar.dart';
+
+/// First tab: the signed-in user's groups. Nobody sees a group they were not
+/// invited to. A group with one member is a "watch alone" group.
+class GroupsPage extends StatelessWidget {
+  const GroupsPage({super.key});
+
+  Future<void> _create(BuildContext context) async {
+    final name = await showGroupNameDialog(
+      context,
+      title: context.tr(TranslationKeys.newGroup),
+    );
+    if (name == null || !context.mounted) return;
+    try {
+      final group = await context.read<GroupsCubit>().create(name);
+      if (context.mounted) {
+        context.pushNamed(RoutesNames.group, pathParameters: {'id': '${group.id}'});
+      }
+    } on ServerException catch (e) {
+      if (context.mounted) context.showSnack(context.tr(e.message));
+    }
+  }
+
+  Future<void> _join(BuildContext context) async {
+    final code = await showJoinGroupDialog(context);
+    if (code == null || !context.mounted) return;
+    try {
+      final id = await context.read<GroupsCubit>().join(code);
+      if (context.mounted) {
+        context.pushNamed(RoutesNames.group, pathParameters: {'id': '$id'});
+      }
+    } on ServerException catch (e) {
+      if (context.mounted) context.showSnack(context.tr(e.message));
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(
+        title: Text(context.tr(TranslationKeys.groupsTitle)),
+        actions: [
+          const UpdateButton(),
+          const OperationsButton(),
+          // Live TV — browse channels, preview one, then create a watch room.
+          IconButton(
+            tooltip: context.tr(TranslationKeys.tvTitle),
+            icon: const Icon(Icons.live_tv_rounded),
+            onPressed: () => Navigator.of(context, rootNavigator: true).push(
+              MaterialPageRoute(builder: (_) => const TvGroupsPage()),
+            ),
+          ),
+          // Only surfaced once something is cached on this device.
+          StreamBuilder<List<CachedVideo>>(
+            stream: sl<CacheManager>().changes,
+            initialData: sl<CacheManager>().list(),
+            builder: (context, snapshot) {
+              final items = snapshot.data ?? const <CachedVideo>[];
+              if (items.isEmpty) return const SizedBox.shrink();
+              return IconButton(
+                tooltip: context.tr(TranslationKeys.cachedVideos),
+                icon: const Icon(Icons.download_for_offline_outlined),
+                onPressed: () => context.pushNamed(RoutesNames.cached),
+              );
+            },
+          ),
+          IconButton(
+            tooltip: context.tr(TranslationKeys.joinGroup),
+            icon: const Icon(Icons.group_add_outlined),
+            onPressed: () => _join(context),
+          ),
+          IconButton(
+            tooltip: context.tr(TranslationKeys.settings),
+            icon: const Icon(Icons.settings_outlined),
+            onPressed: () => SettingsSheet.show(context),
+          ),
+        ],
+      ),
+      floatingActionButton: FloatingActionButton.extended(
+        onPressed: () => _create(context),
+        icon: const Icon(Icons.add_rounded),
+        label: Text(context.tr(TranslationKeys.newGroup)),
+      ),
+      body: BlocBuilder<GroupsCubit, GroupsState>(
+        builder: (context, state) {
+          final cubit = context.read<GroupsCubit>();
+          if (state.groups.isEmpty) {
+            return switch (state.status) {
+              GroupsStatus.initial || GroupsStatus.loading =>
+                const Center(child: CircularProgressIndicator()),
+              GroupsStatus.failure => StatusView(
+                icon: Icons.cloud_off_rounded,
+                title: context.tr(TranslationKeys.errorUnknown),
+                message: context.tr(state.errorKey ?? TranslationKeys.errorUnknown),
+                actionLabel: context.tr(TranslationKeys.retry),
+                onAction: cubit.load,
+              ),
+              GroupsStatus.success => RefreshIndicator(
+                onRefresh: cubit.load,
+                child: ListView(
+                  children: [
+                    SizedBox(height: MediaQuery.sizeOf(context).height * 0.18),
+                    StatusView(
+                      icon: Icons.groups_2_outlined,
+                      title: context.tr(TranslationKeys.groupsEmpty),
+                      message: context.tr(TranslationKeys.groupsEmptyHint),
+                    ),
+                  ],
+                ),
+              ),
+            };
+          }
+          return RefreshIndicator(
+            onRefresh: cubit.load,
+            child: ListView.separated(
+              padding: const EdgeInsets.fromLTRB(16, 12, 16, 96),
+              itemCount: state.groups.length,
+              separatorBuilder: (_, _) => const SizedBox(height: 10),
+              itemBuilder: (context, i) => _GroupTile(group: state.groups[i]),
+            ),
+          );
+        },
+      ),
+    );
+  }
+}
+
+class _GroupTile extends StatelessWidget {
+  const _GroupTile({required this.group});
+
+  final Group group;
+
+  @override
+  Widget build(BuildContext context) {
+    final subtitle = [
+      group.isSolo
+          ? context.tr(TranslationKeys.justMe)
+          : '${group.memberCount} ${context.tr(TranslationKeys.membersCount)}',
+      '${group.roomCount} ${context.tr(TranslationKeys.roomsCount)}',
+    ].join(' · ');
+    return Card(
+      margin: EdgeInsets.zero,
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: () async {
+          await context.pushNamed(RoutesNames.group, pathParameters: {'id': '${group.id}'});
+          if (context.mounted) context.read<GroupsCubit>().load();
+        },
+        child: Padding(
+          padding: const EdgeInsets.all(14),
+          child: Row(
+            children: [
+              CircleAvatar(
+                radius: 22,
+                backgroundColor: context.colors.primaryContainer,
+                child: Icon(
+                  group.isSolo ? Icons.person_rounded : Icons.groups_2_rounded,
+                  color: context.colors.onPrimaryContainer,
+                ),
+              ),
+              const SizedBox(width: 14),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        Flexible(
+                          child: Text(
+                            group.name,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: context.text.titleMedium,
+                          ),
+                        ),
+                        if (group.isOwner) ...[
+                          const SizedBox(width: 6),
+                          Icon(Icons.star_rounded, size: 16, color: context.colors.primary),
+                        ],
+                      ],
+                    ),
+                    const SizedBox(height: 4),
+                    Text(subtitle, style: context.text.bodySmall),
+                  ],
+                ),
+              ),
+              if (!group.isSolo)
+                AvatarStack(
+                  people: [for (final m in group.members) (name: m.name, url: m.avatarUrl)],
+                  size: 26,
+                ),
+              const Icon(Icons.chevron_right_rounded),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}

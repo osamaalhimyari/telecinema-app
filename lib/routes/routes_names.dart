@@ -1,8 +1,20 @@
 class RoutesNames {
   RoutesNames._();
 
-  /// Home — the grid of rooms (first bottom-nav tab).
-  static const rooms = 'rooms';
+  /// Startup splash while the stored session is checked.
+  static const splash = 'splash';
+
+  /// Google sign-in page (signed-out users only).
+  static const login = 'login';
+
+  /// Home — the signed-in user's groups (first bottom-nav tab).
+  static const groups = 'groups';
+
+  /// One group: members, its rooms and its favorites (`/group/:id`).
+  static const group = 'group';
+
+  /// Invite link handler (`/join/:code`).
+  static const joinGroup = 'join-group';
 
   /// Cinema catalogue (EgyBest) — its own bottom-nav tab, beside Browse.
   static const cinema = 'cinema';

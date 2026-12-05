@@ -18,9 +18,15 @@ class RoomsRepositoryImpl implements RoomsRepository {
   final RoomsRemoteDataSource _remote;
 
   @override
-  Future<Either<Failure, List<Room>>> getRooms() => _guard(() async {
-    final models = await _remote.fetchRooms();
+  Future<Either<Failure, List<Room>>> getRooms({int? groupId}) => _guard(() async {
+    final models = await _remote.fetchRooms(groupId: groupId);
     return models.map((m) => m.toEntity()).toList(growable: false);
+  });
+
+  @override
+  Future<Either<Failure, Unit>> moveRoom(String slug, int groupId) => _guard(() async {
+    await _remote.moveRoom(slug, groupId);
+    return unit;
   });
 
   @override

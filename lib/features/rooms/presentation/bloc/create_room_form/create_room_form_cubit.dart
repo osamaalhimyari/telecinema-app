@@ -26,6 +26,9 @@ class CreateRoomFormCubit extends Cubit<CreateRoomFormState> {
     String? initialYoutubeUrl,
     String? initialCategory,
     List<String> defaultReactions = const <String>[],
+    int? initialGroupId,
+    int? lastGroupId,
+    List<int> myGroupIds = const <int>[],
   }) : super(const CreateRoomFormState()) {
     var type = RoomType.torrent;
     String? category;
@@ -53,9 +56,21 @@ class CreateRoomFormCubit extends Cubit<CreateRoomFormState> {
     // to the built-in set only when the catalogue offers none.
     final picked = defaultReactions.isEmpty ? fallbackReactions : defaultReactions;
 
+    // Group preselection: the group the form was opened from, else the last
+    // one used, else the only group. Only ids the user still belongs to count.
+    int? group;
+    for (final candidate in [initialGroupId, lastGroupId]) {
+      if (candidate != null && myGroupIds.contains(candidate)) {
+        group = candidate;
+        break;
+      }
+    }
+    if (group == null && myGroupIds.length == 1) group = myGroupIds.first;
+
     emit(
       state.copyWith(
         type: type,
+        groupId: group,
         category: category,
         reactions: picked.take(maxReactions).toList(),
       ),
@@ -72,6 +87,8 @@ class CreateRoomFormCubit extends Cubit<CreateRoomFormState> {
   final password = TextEditingController();
 
   void setType(RoomType type) => emit(state.copyWith(type: type));
+
+  void setGroup(int groupId) => emit(state.copyWith(groupId: groupId));
 
   void toggleReactionsExpanded() =>
       emit(state.copyWith(reactionsExpanded: !state.reactionsExpanded));

@@ -5,6 +5,8 @@ import 'package:media_kit_video/media_kit_video.dart';
 
 import '/core/extensions/context_extensions.dart';
 import '/core/localization/translation_keys.dart';
+import '/features/groups/presentation/bloc/groups_cubit.dart';
+import '/features/groups/presentation/widgets/group_dialogs.dart';
 import '/features/watch/presentation/pages/room_page.dart';
 import '/injections/injection.dart';
 import '../../domain/entities/tv_channel.dart';
@@ -77,7 +79,22 @@ class _PreviewViewState extends State<_PreviewView> {
 
   Future<void> _createRoom(BuildContext context) async {
     final cubit = context.read<TvLaunchCubit>();
-    final room = await cubit.launch(channel: widget.channel, path: widget.path);
+    // The room is created in one of the user's groups: the only one, or the
+    // one picked in a sheet.
+    final groups = sl<GroupsCubit>().state.groups;
+    if (groups.isEmpty) {
+      context.showSnack(context.tr(TranslationKeys.createGroupFirst));
+      return;
+    }
+    final groupId = groups.length == 1
+        ? groups.first.id
+        : await showGroupPickerSheet(
+            context,
+            title: context.tr(TranslationKeys.chooseGroup),
+            groups: groups,
+          );
+    if (groupId == null || !context.mounted) return;
+    final room = await cubit.launch(channel: widget.channel, path: widget.path, groupId: groupId);
     if (room == null || !context.mounted) return;
     // Hand off to the room (which opens its own player), replacing the preview
     // so its player is torn down and we don't double-play the stream.

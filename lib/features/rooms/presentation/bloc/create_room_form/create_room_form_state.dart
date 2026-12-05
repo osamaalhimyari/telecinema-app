@@ -11,9 +11,13 @@ class CreateRoomFormState extends Equatable {
     this.reactions = const <String>[],
     this.reactionsExpanded = false,
     this.uploadToServer = false,
+    this.groupId,
   });
 
   final RoomType type;
+
+  /// The group the room is created in (required to submit).
+  final int? groupId;
   final String? videoPath;
   final String? videoName;
   final String? category;
@@ -36,6 +40,7 @@ class CreateRoomFormState extends Equatable {
     List<String>? reactions,
     bool? reactionsExpanded,
     bool? uploadToServer,
+    int? groupId,
     bool clearVideo = false,
     bool clearCategory = false,
   }) {
@@ -47,6 +52,7 @@ class CreateRoomFormState extends Equatable {
       reactions: reactions ?? this.reactions,
       reactionsExpanded: reactionsExpanded ?? this.reactionsExpanded,
       uploadToServer: uploadToServer ?? this.uploadToServer,
+      groupId: groupId ?? this.groupId,
     );
   }
 
@@ -59,5 +65,6 @@ class CreateRoomFormState extends Equatable {
     reactions,
     reactionsExpanded,
     uploadToServer,
+    groupId,
   ];
 }
