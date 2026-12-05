@@ -5,6 +5,7 @@ import '/core/errors/failures.dart';
 import '../entities/create_room_params.dart';
 import '../entities/download_progress.dart';
 import '../entities/room.dart';
+import '../entities/room_share.dart';
 
 abstract class RoomsRepository {
   Future<Either<Failure, List<Room>>> getRooms({int? groupId});
@@ -27,6 +28,15 @@ abstract class RoomsRepository {
 
   /// Moves the room to another group the user belongs to.
   Future<Either<Failure, Unit>> moveRoom(String slug, int groupId);
+
+  /// Creates a "share a copy" link (`<host>/r/<token>`) for the room.
+  Future<Either<Failure, RoomShareLink>> createShareLink(String slug);
+
+  /// The room preview behind a copy-room link.
+  Future<Either<Failure, SharedRoomPreview>> getSharedRoom(String token);
+
+  /// Copies the shared room into one of the user's groups; returns the copy.
+  Future<Either<Failure, Room>> copySharedRoom(String token, int groupId);
 
   /// Upload an SRT/VTT subtitle for an external room; returns the stored
   /// filename. The server also broadcasts `subtitle_changed` over the socket.

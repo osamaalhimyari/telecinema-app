@@ -65,6 +65,9 @@ class DioApiClient implements ApiClient {
     'group_not_empty',
     'invalid_invite',
     'room_not_found',
+    'not_group_owner',
+    'share_link_invalid',
+    'legacy_group_cannot_be_public',
   };
 
   static Dio _buildDio() => Dio(

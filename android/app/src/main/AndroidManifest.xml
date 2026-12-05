@@ -61,6 +61,9 @@
                 <data android:pathPrefix="/room" />
                 <!-- Group invite links: /join/<code> -->
                 <data android:pathPrefix="/join" />
+                <!-- Copy-room share links: /r/<token> (trailing slash so other
+                     paths starting with "r" stay in the browser). -->
+                <data android:pathPrefix="/r/" />
             </intent-filter>
         </activity>
         <!-- flutter_foreground_task service. Name is fixed by the plugin — don't

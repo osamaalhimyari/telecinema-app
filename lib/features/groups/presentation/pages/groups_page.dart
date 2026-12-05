@@ -19,9 +19,11 @@ import '../bloc/groups_cubit.dart';
 import '../bloc/groups_state.dart';
 import '../widgets/group_dialogs.dart';
 import '../widgets/person_avatar.dart';
+import '../widgets/public_badge.dart';
 
-/// First tab: the signed-in user's groups. Nobody sees a group they were not
-/// invited to. A group with one member is a "watch alone" group.
+/// First tab: the signed-in user's groups. Nobody sees a private group they
+/// were not invited to; public groups are listed under "Public groups". A
+/// group with one member is a "watch alone" group.
 class GroupsPage extends StatelessWidget {
   const GroupsPage({super.key});
 
@@ -83,6 +85,12 @@ class GroupsPage extends StatelessWidget {
                 onPressed: () => context.pushNamed(RoutesNames.cached),
               );
             },
+          ),
+          // Public groups anyone can join.
+          IconButton(
+            tooltip: context.tr(TranslationKeys.publicGroups),
+            icon: const Icon(Icons.public_rounded),
+            onPressed: () => context.pushNamed(RoutesNames.publicGroups),
           ),
           IconButton(
             tooltip: context.tr(TranslationKeys.joinGroup),
@@ -196,6 +204,10 @@ class _GroupTile extends StatelessWidget {
                         if (group.isOwner) ...[
                           const SizedBox(width: 6),
                           Icon(Icons.star_rounded, size: 16, color: context.colors.primary),
+                        ],
+                        if (group.isPublic) ...[
+                          const SizedBox(width: 6),
+                          const PublicBadge(),
                         ],
                       ],
                     ),

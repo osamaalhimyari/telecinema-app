@@ -4,6 +4,7 @@ import '/core/errors/exceptions.dart';
 import '/core/network/api_client.dart';
 import '../../domain/entities/create_room_params.dart';
 import '../../domain/entities/download_progress.dart';
+import '../../domain/entities/room_share.dart';
 import '../../domain/entities/room_type.dart';
 import '../models/room_model.dart';
 
@@ -13,6 +14,16 @@ abstract class RoomsRemoteDataSource {
   Future<List<RoomModel>> fetchRooms({int? groupId});
   Future<void> moveRoom(String slug, int groupId);
   Future<RoomModel> fetchRoom(String slug);
+
+  /// Creates a "share a copy" link for the room.
+  Future<RoomShareLink> createShareLink(String slug);
+
+  /// The preview behind a copy-room link. Throws `share_link_invalid`.
+  Future<SharedRoomPreview> fetchSharedRoom(String token);
+
+  /// Copies the shared room into [groupId] (one of the user's groups) and
+  /// returns the new room.
+  Future<RoomModel> copySharedRoom(String token, int groupId);
 
   /// Returns `true` when the password matches. Throws for transport errors.
   Future<bool> unlock(String slug, String password);
@@ -77,6 +88,47 @@ class RoomsRemoteDataSourceImpl implements RoomsRemoteDataSource {
         ? Map<String, dynamic>.from(data['room'] as Map)
         : Map<String, dynamic>.from(data as Map);
     return RoomModel.fromJson(map);
+  }
+
+  @override
+  Future<RoomShareLink> createShareLink(String slug) async {
+    final res = await _client.post('/rooms/$slug/share-link');
+    if (!res.success) throw ServerException(res.message ?? 'error_request_failed');
+    final data = res.data is Map ? res.data as Map : const {};
+    final token = data['token']?.toString() ?? '';
+    final url = data['url']?.toString() ?? '';
+    if (token.isEmpty || url.isEmpty) throw const ServerException('error_request_failed');
+    return RoomShareLink(token: token, url: url);
+  }
+
+  @override
+  Future<SharedRoomPreview> fetchSharedRoom(String token) async {
+    final res = await _client.get('/rooms/shared/${Uri.encodeComponent(token)}');
+    if (!res.success) throw ServerException(res.message ?? 'share_link_invalid');
+    final data = res.data;
+    final raw = data is Map && data['room'] is Map ? data['room'] : data;
+    if (raw is! Map) throw const ServerException('share_link_invalid');
+    String? str(dynamic v) {
+      final s = v?.toString() ?? '';
+      return s.isEmpty ? null : s;
+    }
+
+    return SharedRoomPreview(
+      name: (raw['name'] ?? '').toString(),
+      roomType: RoomType.fromString(raw['roomType']?.toString()),
+      thumbnailFilename: str(raw['thumbnailFilename']),
+      category: str(raw['category']),
+    );
+  }
+
+  @override
+  Future<RoomModel> copySharedRoom(String token, int groupId) async {
+    final res = await _client.post(
+      '/rooms/shared/${Uri.encodeComponent(token)}/copy',
+      data: {'groupId': groupId},
+    );
+    if (!res.success) throw ServerException(res.message ?? 'error_request_failed');
+    return _roomFrom(res.data);
   }
 
   @override

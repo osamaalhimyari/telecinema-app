@@ -17,6 +17,14 @@ abstract class BrowseRepository {
     int skip = 0,
   });
 
+  /// A page of the `year` ("New") catalogue for [type] and [year], offset by
+  /// [skip].
+  Future<Either<Failure, List<CatalogItem>>> newReleases({
+    required String type,
+    required int year,
+    int skip = 0,
+  });
+
   /// Title search within [type]'s catalogue.
   Future<Either<Failure, List<CatalogItem>>> search({
     required String type,

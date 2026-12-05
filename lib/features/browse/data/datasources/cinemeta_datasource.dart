@@ -18,6 +18,13 @@ import '../json_parse.dart';
 /// into [Failure]s.
 abstract class CinemetaDataSource {
   Future<List<CatalogItem>> catalog({required String type, int skip = 0});
+
+  /// A page of the `year` ("New") catalogue for [year], offset by [skip].
+  Future<List<CatalogItem>> newReleases({
+    required String type,
+    required int year,
+    int skip = 0,
+  });
   Future<List<CatalogItem>> search({
     required String type,
     required String query,
@@ -44,6 +51,18 @@ class CinemetaDataSourceImpl implements CinemetaDataSource {
         ? '/catalog/$type/top/skip=$skip.json'
         : '/catalog/$type/top.json';
     return _metas('$_base$path', type);
+  }
+
+  @override
+  Future<List<CatalogItem>> newReleases({
+    required String type,
+    required int year,
+    int skip = 0,
+  }) {
+    // `year` requires the year as its `genre` extra:
+    // `year/genre=2026.json`, then `year/genre=2026&skip=N.json`.
+    final extra = skip > 0 ? 'genre=$year&skip=$skip' : 'genre=$year';
+    return _metas('$_base/catalog/$type/year/$extra.json', type);
   }
 
   @override
@@ -126,6 +145,7 @@ class CinemetaDataSourceImpl implements CinemetaDataSource {
     imdbRating: asString(m['imdbRating']),
     releaseInfo: asString(m['releaseInfo'] ?? m['year']),
     genres: asStringList(m['genres'] ?? m['genre']),
+    released: DateTime.tryParse(asString(m['released']) ?? ''),
   );
 
   Future<Map<String, dynamic>> _getJson(String url) async {

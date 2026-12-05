@@ -16,6 +16,15 @@ class RoutesNames {
   /// Invite link handler (`/join/:code`).
   static const joinGroup = 'join-group';
 
+  /// Public groups anyone can join (`/groups/public`).
+  static const publicGroups = 'public-groups';
+
+  /// Copy-room share link handler (`/r/:token`).
+  static const copyRoom = 'copy-room';
+
+  /// Recently released movies and series (Cinemeta), newest first.
+  static const recentReleases = 'recent-releases';
+
   /// Cinema catalogue (EgyBest) — its own bottom-nav tab, beside Browse.
   static const cinema = 'cinema';
 

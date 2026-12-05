@@ -458,4 +458,23 @@ const Map<String, String> enUs = {
   TranslationKeys.downloadFromServer: 'Download from server',
   TranslationKeys.attachLocalCopy: 'Attach my copy of the file',
   TranslationKeys.attachHint: 'Pick the same video file you already have',
+
+  // Public groups, recent releases, copy-room links
+  TranslationKeys.publicGroups: 'Public groups',
+  TranslationKeys.publicGroupsEmpty: 'No public groups yet',
+  TranslationKeys.publicGroupsEmptyHint: 'A group owner can make their group public from the members sheet.',
+  TranslationKeys.publicBadge: 'Public',
+  TranslationKeys.openGroup: 'Open',
+  TranslationKeys.makePublic: 'Public group',
+  TranslationKeys.makePublicHint: 'Anyone can find this group in Public groups and join it.',
+  TranslationKeys.groupPublicHint: 'This group is public: anyone can join it and see its rooms and favorites.',
+  TranslationKeys.notGroupOwner: 'Only the group owner can do this.',
+  TranslationKeys.recentReleases: 'Recent releases',
+  TranslationKeys.recentReleasesEmpty: 'No recent releases found.',
+  TranslationKeys.shareCopy: 'Share a copy',
+  TranslationKeys.shareCopyHint: 'Anyone with this link can copy the room into one of their groups.',
+  TranslationKeys.copyRoomTitle: 'Copy room',
+  TranslationKeys.copyToGroup: 'Copy to this group',
+  TranslationKeys.shareLinkInvalid: 'This share link is invalid or has expired.',
+  TranslationKeys.legacyGroupCannotBePublic: "This group can't be made public.",
 };

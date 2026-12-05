@@ -29,6 +29,7 @@ import '/features/memes/presentation/bloc/meme_board_cubit.dart';
 import '/features/memes/presentation/bloc/meme_library_cubit.dart';
 import '/features/memes/presentation/widgets/meme_board_button.dart';
 import '/features/rooms/domain/entities/room.dart';
+import '/features/rooms/presentation/widgets/share_copy_sheet.dart';
 import '/injections/injection.dart';
 import '/logic/auth/auth_cubit.dart';
 import '/logic/identity/identity_cubit.dart';
@@ -708,8 +709,10 @@ class _RoomMenu extends StatelessWidget {
     await showModalBottomSheet<void>(
       context: context,
       showDragHandle: true,
+      // Taller than the default 9/16 cap with the "Share a copy" row.
+      isScrollControlled: true,
       builder: (ctx) => SafeArea(
-        child: Padding(
+        child: SingleChildScrollView(
           padding: const EdgeInsets.fromLTRB(20, 0, 20, 16),
           child: Column(
             mainAxisSize: MainAxisSize.min,
@@ -768,6 +771,20 @@ class _RoomMenu extends StatelessWidget {
                     label: Text(ctx.tr(TranslationKeys.share)),
                   ),
                 ],
+              ),
+              const Divider(height: 20),
+              // A link that lets someone copy this room into their own group.
+              ListTile(
+                contentPadding: EdgeInsets.zero,
+                leading: const Icon(Icons.copy_all_rounded),
+                title: Text(ctx.tr(TranslationKeys.shareCopy)),
+                subtitle: Text(ctx.tr(TranslationKeys.shareCopyHint)),
+                onTap: () {
+                  Navigator.of(ctx).pop();
+                  if (context.mounted) {
+                    ShareCopySheet.show(context, slug: slug, roomName: room?.name);
+                  }
+                },
               ),
             ],
           ),
