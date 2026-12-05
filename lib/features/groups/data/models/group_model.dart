@@ -21,7 +21,10 @@ class GroupModel {
           : _int(json['memberCount']),
       roomCount: _int(json['roomCount']),
       members: members,
-      inviteCode: _str(json['inviteCode']),
+      // Backend sends `invite: {code, url}` to the owner only.
+      inviteCode: _str(
+        json['invite'] is Map ? (json['invite'] as Map)['code'] : json['inviteCode'],
+      ),
     );
   }
 
