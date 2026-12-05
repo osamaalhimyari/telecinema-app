@@ -25,6 +25,11 @@ class GroupModel {
       inviteCode: _str(
         json['invite'] is Map ? (json['invite'] as Map)['code'] : json['inviteCode'],
       ),
+      isPublic: json['isPublic'] == true,
+      // Only the public-groups list sends `isMember`; every other response is
+      // a group the user already belongs to.
+      isMember: json['isMember'] is bool ? json['isMember'] as bool : true,
+      isLegacy: json['isLegacy'] == true,
     );
   }
 

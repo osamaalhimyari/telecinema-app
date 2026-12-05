@@ -28,8 +28,9 @@ class GroupMember extends Equatable {
   List<Object?> get props => [id, name, avatarUrl, role];
 }
 
-/// A private group: its rooms and favorites are visible only to its members.
-/// A group with one member is a "watch alone" group.
+/// A group: its rooms and favorites are visible only to its members. A group
+/// with one member is a "watch alone" group. The owner can make it public so
+/// anyone can find and join it.
 class Group extends Equatable {
   const Group({
     required this.id,
@@ -39,6 +40,9 @@ class Group extends Equatable {
     this.roomCount = 0,
     this.members = const [],
     this.inviteCode,
+    this.isPublic = false,
+    this.isMember = true,
+    this.isLegacy = false,
   });
 
   final int id;
@@ -55,10 +59,22 @@ class Group extends Equatable {
   /// Current invite code (owner only, detail response). Null = invites off.
   final String? inviteCode;
 
+  /// Public groups are listed for everyone and anyone signed in can join.
+  final bool isPublic;
+
+  /// False only for a row of the public-groups list the user has not joined.
+  /// Decide Join vs Open from this, never from [role] (a non-member's role is
+  /// null on the wire, which parses as [GroupRole.member]).
+  final bool isMember;
+
+  /// The pre-groups legacy group (only if the server sends `isLegacy`). It
+  /// cannot be made public.
+  final bool isLegacy;
+
   bool get isOwner => role == GroupRole.owner;
   bool get isSolo => memberCount <= 1;
 
-  Group copyWith({String? name, int? roomCount}) => Group(
+  Group copyWith({String? name, int? roomCount, bool? isPublic}) => Group(
     id: id,
     name: name ?? this.name,
     role: role,
@@ -66,6 +82,9 @@ class Group extends Equatable {
     roomCount: roomCount ?? this.roomCount,
     members: members,
     inviteCode: inviteCode,
+    isPublic: isPublic ?? this.isPublic,
+    isMember: isMember,
+    isLegacy: isLegacy,
   );
 
   @override
@@ -77,6 +96,9 @@ class Group extends Equatable {
     roomCount,
     members,
     inviteCode,
+    isPublic,
+    isMember,
+    isLegacy,
   ];
 }
 

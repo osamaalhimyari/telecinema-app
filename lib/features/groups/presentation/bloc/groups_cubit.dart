@@ -41,6 +41,19 @@ class GroupsCubit extends Cubit<GroupsState> {
     return id;
   }
 
+  /// Joins a public group (no invite code). Returns the joined group.
+  Future<Group> joinPublic(int id) async {
+    final group = await _remote.joinPublic(id);
+    await load();
+    return state.byId(group.id) ?? group;
+  }
+
+  /// Owner only: switches the group between public and private.
+  Future<void> setPublic(int id, {required bool isPublic}) async {
+    await _remote.setPublic(id, isPublic: isPublic);
+    await load();
+  }
+
   Future<void> rename(int id, String name) async {
     await _remote.rename(id, name.trim());
     await load();
@@ -57,6 +70,7 @@ class GroupsCubit extends Cubit<GroupsState> {
   }
 
   Future<Group> detail(int id) => _remote.get(id);
+  Future<List<Group>> publicGroups() => _remote.listPublic();
   Future<GroupInvite> createInvite(int id) => _remote.createInvite(id);
   Future<void> disableInvite(int id) => _remote.disableInvite(id);
 

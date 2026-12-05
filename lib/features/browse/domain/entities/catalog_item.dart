@@ -14,6 +14,7 @@ class CatalogItem extends Equatable {
     this.releaseInfo,
     this.genres = const [],
     this.source = 'cinemeta',
+    this.released,
   });
 
   final String id;
@@ -34,6 +35,11 @@ class CatalogItem extends Equatable {
   /// Favorites tab uses it to open the right detail page and to separate the two
   /// lists. Stored inside the favorite JSON, so no backend change is needed.
   final String source;
+
+  /// Exact release date when the catalogue sends one (Cinemeta `released`).
+  /// Only used to order Recent releases: not saved in [toJson] and not part of
+  /// equality, so favorites are unaffected.
+  final DateTime? released;
 
   bool get isSeries => type == 'series';
 

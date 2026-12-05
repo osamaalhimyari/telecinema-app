@@ -449,4 +449,23 @@ const Map<String, String> arAr = {
   TranslationKeys.downloadFromServer: 'تحميل من السيرفر',
   TranslationKeys.attachLocalCopy: 'إرفاق نسختي من الملف',
   TranslationKeys.attachHint: 'اختار نفس ملف الفيديو اللي عندك',
+
+  // Public groups, recent releases, copy-room links
+  TranslationKeys.publicGroups: 'الـ groups العامة',
+  TranslationKeys.publicGroupsEmpty: 'مفيش groups عامة لسه',
+  TranslationKeys.publicGroupsEmptyHint: 'صاحب الـ group يقدر يخليه عام من شاشة الأعضاء.',
+  TranslationKeys.publicBadge: 'عام',
+  TranslationKeys.openGroup: 'فتح',
+  TranslationKeys.makePublic: 'group عام',
+  TranslationKeys.makePublicHint: 'أي حد يقدر يلاقي الـ group ده في الـ groups العامة ويدخله.',
+  TranslationKeys.groupPublicHint: 'الـ group ده عام: أي حد يقدر يدخله ويشوف غرفه والمفضلة بتاعته.',
+  TranslationKeys.notGroupOwner: 'صاحب الـ group بس اللي يقدر يعمل كده.',
+  TranslationKeys.recentReleases: 'أحدث الإصدارات',
+  TranslationKeys.recentReleasesEmpty: 'مفيش إصدارات جديدة دلوقتي.',
+  TranslationKeys.shareCopy: 'مشاركة نسخة',
+  TranslationKeys.shareCopyHint: 'أي حد معاه اللينك ده يقدر ياخد نسخة من الغرفة في group من بتوعه.',
+  TranslationKeys.copyRoomTitle: 'نسخ الغرفة',
+  TranslationKeys.copyToGroup: 'انسخها للـ group ده',
+  TranslationKeys.shareLinkInvalid: 'اللينك ده مش صالح أو انتهى.',
+  TranslationKeys.legacyGroupCannotBePublic: 'الـ group ده مينفعش يبقى عام.',
 };

@@ -38,7 +38,22 @@ class _DiscoverView extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: Text(context.tr(TranslationKeys.browseTitle))),
+      appBar: AppBar(
+        title: Text(context.tr(TranslationKeys.browseTitle)),
+        actions: [
+          IconButton(
+            tooltip: context.tr(TranslationKeys.recentReleases),
+            icon: const Icon(Icons.new_releases_outlined),
+            onPressed: () => context.pushNamed(RoutesNames.recentReleases),
+          ),
+          // In-app browser (was the fourth category segment).
+          IconButton(
+            tooltip: context.tr(TranslationKeys.browserTitle),
+            icon: const Icon(Icons.public_rounded),
+            onPressed: () => context.pushNamed(RoutesNames.webBrowser),
+          ),
+        ],
+      ),
       body: Column(
         children: [
           _searchField(context),
@@ -112,14 +127,11 @@ class _DiscoverView extends StatelessWidget {
       child: BlocBuilder<DiscoverCubit, DiscoverState>(
         buildWhen: (a, b) => a.category != b.category,
         builder: (context, state) {
-          // Four segments share the width: drop the icons on narrow phones so
-          // the labels are not cut off.
+          // Drop the icons on narrow phones so the labels are not cut off.
           final icons = MediaQuery.sizeOf(context).width >= 400;
           return SizedBox(
             width: double.infinity,
-            // `null` is the Browser option: it opens the in-app browser
-            // instead of filtering the catalogue.
-            child: SegmentedButton<BrowseCategory?>(
+            child: SegmentedButton<BrowseCategory>(
               segments: [
                 ButtonSegment(
                   value: BrowseCategory.all,
@@ -135,21 +147,9 @@ class _DiscoverView extends StatelessWidget {
                   icon: icons ? const Icon(Icons.live_tv_outlined, size: 18) : null,
                   label: Text(context.tr(TranslationKeys.categorySeries)),
                 ),
-                ButtonSegment(
-                  value: null,
-                  icon: icons ? const Icon(Icons.public_rounded, size: 18) : null,
-                  label: Text(context.tr(TranslationKeys.browserTitle)),
-                ),
               ],
               selected: {state.category},
-              onSelectionChanged: (s) {
-                final picked = s.first;
-                if (picked == null) {
-                  context.pushNamed(RoutesNames.webBrowser);
-                } else {
-                  context.read<DiscoverCubit>().setCategory(picked);
-                }
-              },
+              onSelectionChanged: (s) => context.read<DiscoverCubit>().setCategory(s.first),
               showSelectedIcon: false,
             ),
           );

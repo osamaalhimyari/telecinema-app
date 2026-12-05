@@ -14,8 +14,9 @@ import '../bloc/group_detail_cubit.dart';
 import 'group_dialogs.dart';
 import 'person_avatar.dart';
 
-/// Members of the open group plus the owner's tools: invite link/QR, remove a
-/// member, rename, delete. A member can leave. The owner cannot leave.
+/// Members of the open group plus the owner's tools: invite link/QR, the
+/// public switch, remove a member, rename, delete. A member can leave. The
+/// owner cannot leave.
 class MembersSheet extends StatelessWidget {
   const MembersSheet({super.key});
 
@@ -64,11 +65,24 @@ class MembersSheet extends StatelessWidget {
               Text(group.name, style: context.text.titleLarge),
               const SizedBox(height: 4),
               Text(
-                context.tr(TranslationKeys.groupPrivateHint),
+                context.tr(
+                  group.isPublic ? TranslationKeys.groupPublicHint : TranslationKeys.groupPrivateHint,
+                ),
                 style: context.text.bodySmall,
               ),
               const SizedBox(height: 16),
               if (group.isOwner) _InviteCard(group: group, state: state),
+              // Owner only: list the group in "Public groups" so anyone can
+              // join. The legacy (pre-groups) group stays private.
+              if (group.isOwner && !group.isLegacy)
+                SwitchListTile(
+                  contentPadding: EdgeInsets.zero,
+                  secondary: const Icon(Icons.public_rounded),
+                  title: Text(context.tr(TranslationKeys.makePublic)),
+                  subtitle: Text(context.tr(TranslationKeys.makePublicHint)),
+                  value: group.isPublic,
+                  onChanged: state.busy ? null : (v) => _run(context, () => cubit.setPublic(v)),
+                ),
               const SizedBox(height: 8),
               Text(context.tr(TranslationKeys.members), style: context.text.titleSmall),
               for (final m in group.members)

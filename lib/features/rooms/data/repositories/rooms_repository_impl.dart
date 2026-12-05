@@ -7,6 +7,7 @@ import '/core/localization/translation_keys.dart';
 import '../../domain/entities/create_room_params.dart';
 import '../../domain/entities/download_progress.dart';
 import '../../domain/entities/room.dart';
+import '../../domain/entities/room_share.dart';
 import '../../domain/repositories/rooms_repository.dart';
 import '../datasources/rooms_remote_datasource.dart';
 
@@ -28,6 +29,18 @@ class RoomsRepositoryImpl implements RoomsRepository {
     await _remote.moveRoom(slug, groupId);
     return unit;
   });
+
+  @override
+  Future<Either<Failure, RoomShareLink>> createShareLink(String slug) =>
+      _guard(() => _remote.createShareLink(slug));
+
+  @override
+  Future<Either<Failure, SharedRoomPreview>> getSharedRoom(String token) =>
+      _guard(() => _remote.fetchSharedRoom(token));
+
+  @override
+  Future<Either<Failure, Room>> copySharedRoom(String token, int groupId) =>
+      _guard(() async => (await _remote.copySharedRoom(token, groupId)).toEntity());
 
   @override
   Future<Either<Failure, Room>> getRoom(String slug) =>
@@ -101,6 +114,10 @@ class RoomsRepositoryImpl implements RoomsRepository {
         return const ServerFailure(TranslationKeys.roomNotEmpty);
       case 'room_not_found':
         return const NotFoundFailure(TranslationKeys.errorNotFound);
+      case 'share_link_invalid':
+        return const NotFoundFailure(TranslationKeys.shareLinkInvalid);
+      case 'group_not_found':
+        return const NotFoundFailure(TranslationKeys.groupNotFound);
     }
     if (e.statusCode == 404) return const NotFoundFailure(TranslationKeys.errorNotFound);
     // Otherwise `message` is already a stable transport key (error_timeout…).

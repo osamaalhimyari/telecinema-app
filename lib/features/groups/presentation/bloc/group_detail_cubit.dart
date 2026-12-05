@@ -86,6 +86,12 @@ class GroupDetailCubit extends Cubit<GroupDetailState> {
     await load();
   });
 
+  /// Owner only: makes the group public or private again.
+  Future<void> setPublic(bool isPublic) => _busy(() async {
+    await _groups.setPublic(groupId, isPublic: isPublic);
+    await load();
+  });
+
   Future<void> delete() => _busy(() => _groups.delete(groupId));
 
   Future<void> removeMember(int userId) => _busy(() async {

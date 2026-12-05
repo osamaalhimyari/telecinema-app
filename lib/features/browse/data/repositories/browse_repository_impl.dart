@@ -25,6 +25,13 @@ class BrowseRepositoryImpl implements BrowseRepository {
   }) => _guard(() => _cinemeta.catalog(type: type, skip: skip));
 
   @override
+  Future<Either<Failure, List<CatalogItem>>> newReleases({
+    required String type,
+    required int year,
+    int skip = 0,
+  }) => _guard(() => _cinemeta.newReleases(type: type, year: year, skip: skip));
+
+  @override
   Future<Either<Failure, List<CatalogItem>>> search({
     required String type,
     required String query,

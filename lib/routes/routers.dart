@@ -8,6 +8,7 @@ import '/features/auth/presentation/pages/splash_page.dart';
 import '/features/groups/presentation/pages/group_page.dart';
 import '/features/groups/presentation/pages/groups_page.dart';
 import '/features/groups/presentation/pages/join_group_page.dart';
+import '/features/groups/presentation/pages/public_groups_page.dart';
 import '/injections/injection.dart';
 import '/logic/auth/auth_cubit.dart';
 import '/logic/auth/auth_state.dart';
@@ -18,11 +19,13 @@ import '/features/cache/presentation/pages/cached_videos_page.dart';
 import '/features/cinema/domain/entities/cinema_item.dart';
 import '/features/cinema/presentation/pages/cinema_detail_page.dart';
 import '/features/discover/presentation/pages/discover_page.dart';
+import '/features/discover/presentation/pages/recent_releases_page.dart';
 import '/features/favorites/presentation/pages/favorites_page.dart';
 import '/features/shell/main_shell.dart';
 import '/features/web_browser/presentation/pages/web_browser_page.dart';
 // import '/features/tv/presentation/pages/tv_groups_page.dart';
 import '../features/rooms/domain/entities/room.dart';
+import '../features/rooms/presentation/pages/copy_room_page.dart';
 import '../features/rooms/presentation/pages/create_room_page.dart';
 import '../features/subtitles/presentation/pages/subtitles_page.dart';
 import '../features/watch/presentation/pages/room_page.dart';
@@ -161,6 +164,20 @@ final router = GoRouter(
       builder: (_, state) => JoinGroupPage(code: state.pathParameters['code'] ?? ''),
     ),
     GoRoute(
+      name: RoutesNames.publicGroups,
+      path: '/groups/public',
+      parentNavigatorKey: _rootNavigatorKey,
+      builder: (_, _) => const PublicGroupsPage(),
+    ),
+    // Copy-room share link (`https://<host>/r/<token>`, also opened via app
+    // links). Signed out, it is replayed after sign-in like `/join/:code`.
+    GoRoute(
+      name: RoutesNames.copyRoom,
+      path: '/r/:token',
+      parentNavigatorKey: _rootNavigatorKey,
+      builder: (_, state) => CopyRoomPage(token: state.pathParameters['token'] ?? ''),
+    ),
+    GoRoute(
       name: RoutesNames.createRoom,
       path: '/create',
       parentNavigatorKey: _rootNavigatorKey,
@@ -235,6 +252,12 @@ final router = GoRouter(
       path: '/web',
       parentNavigatorKey: _rootNavigatorKey,
       builder: (_, _) => const WebBrowserPage(),
+    ),
+    GoRoute(
+      name: RoutesNames.recentReleases,
+      path: '/recent-releases',
+      parentNavigatorKey: _rootNavigatorKey,
+      builder: (_, _) => const RecentReleasesPage(),
     ),
   ],
 );

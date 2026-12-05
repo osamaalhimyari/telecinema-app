@@ -477,4 +477,23 @@ class TranslationKeys {
   static const downloadFromServer = 'download_from_server';
   static const attachLocalCopy = 'attach_local_copy';
   static const attachHint = 'attach_hint';
+
+  // Public groups, recent releases, copy-room links
+  static const publicGroups = 'public_groups';
+  static const publicGroupsEmpty = 'public_groups_empty';
+  static const publicGroupsEmptyHint = 'public_groups_empty_hint';
+  static const publicBadge = 'public_badge';
+  static const openGroup = 'open_group';
+  static const makePublic = 'make_public';
+  static const makePublicHint = 'make_public_hint';
+  static const groupPublicHint = 'group_public_hint';
+  static const notGroupOwner = 'not_group_owner';
+  static const recentReleases = 'recent_releases';
+  static const recentReleasesEmpty = 'recent_releases_empty';
+  static const shareCopy = 'share_copy';
+  static const shareCopyHint = 'share_copy_hint';
+  static const copyRoomTitle = 'copy_room_title';
+  static const copyToGroup = 'copy_to_group';
+  static const shareLinkInvalid = 'share_link_invalid';
+  static const legacyGroupCannotBePublic = 'legacy_group_cannot_be_public';
 }

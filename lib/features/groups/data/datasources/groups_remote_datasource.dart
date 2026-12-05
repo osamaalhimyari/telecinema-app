@@ -4,12 +4,23 @@ import '../../domain/entities/group.dart';
 import '../models/group_model.dart';
 
 /// `/api/groups*` over the app's [ApiClient]. Throws [ServerException] with a
-/// stable key (`group_not_found`, `group_not_empty`, `invalid_invite`, …).
+/// stable key (`group_not_found`, `group_not_empty`, `invalid_invite`,
+/// `not_group_owner`, …).
 abstract class GroupsRemoteDataSource {
   Future<List<Group>> list();
   Future<Group> create(String name);
   Future<Group> get(int id);
   Future<void> rename(int id, String name);
+
+  /// Owner only: makes the group public (anyone can find and join it) or
+  /// private again.
+  Future<void> setPublic(int id, {required bool isPublic});
+
+  /// Every public group, each flagged with whether the user is a member.
+  Future<List<Group>> listPublic();
+
+  /// Joins a public group directly (no invite code).
+  Future<Group> joinPublic(int id);
   Future<void> delete(int id);
   Future<GroupInvite> createInvite(int id);
   Future<void> disableInvite(int id);
@@ -55,6 +66,32 @@ class GroupsRemoteDataSourceImpl implements GroupsRemoteDataSource {
   Future<void> rename(int id, String name) async {
     final res = await _client.patch('/groups/$id', data: {'name': name});
     _check(res.success, res.message);
+  }
+
+  @override
+  Future<void> setPublic(int id, {required bool isPublic}) async {
+    final res = await _client.patch('/groups/$id', data: {'isPublic': isPublic});
+    _check(res.success, res.message);
+  }
+
+  @override
+  Future<List<Group>> listPublic() async {
+    final res = await _client.get('/groups/public');
+    _check(res.success, res.message);
+    final data = res.data;
+    final raw = data is Map ? data['groups'] : data;
+    if (raw is! List) return const [];
+    return raw
+        .whereType<Map>()
+        .map((m) => GroupModel.fromJson(Map<String, dynamic>.from(m)))
+        .toList(growable: false);
+  }
+
+  @override
+  Future<Group> joinPublic(int id) async {
+    final res = await _client.post('/groups/$id/join');
+    _check(res.success, res.message);
+    return _group(res.data);
   }
 
   @override

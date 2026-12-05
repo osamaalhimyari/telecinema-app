@@ -7,6 +7,7 @@ import '../domain/repositories/browse_repository.dart';
 import '../domain/usecases/find_torrents_usecase.dart';
 import '../domain/usecases/get_catalog_usecase.dart';
 import '../domain/usecases/get_meta_detail_usecase.dart';
+import '../domain/usecases/get_new_releases_usecase.dart';
 import '../domain/usecases/search_catalog_usecase.dart';
 import '../domain/usecases/search_torrents_usecase.dart';
 import '../presentation/bloc/browse/browse_cubit.dart';
@@ -25,6 +26,9 @@ Future<void> injectBrowseSingletons(GetIt sl) async {
   // Use cases
   sl.registerLazySingleton<GetCatalogUseCase>(
     () => GetCatalogUseCase(sl<BrowseRepository>()),
+  );
+  sl.registerLazySingleton<GetNewReleasesUseCase>(
+    () => GetNewReleasesUseCase(sl<BrowseRepository>()),
   );
   sl.registerLazySingleton<SearchCatalogUseCase>(
     () => SearchCatalogUseCase(sl<BrowseRepository>()),
