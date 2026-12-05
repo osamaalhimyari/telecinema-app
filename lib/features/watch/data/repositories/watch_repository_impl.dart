@@ -52,6 +52,10 @@ class WatchRepositoryImpl implements WatchRepository {
   @override
   Stream<void> get roomDeleted => _ds.roomDeleted;
   @override
+  Stream<int> get roomMoved => _ds.roomMoved;
+  @override
+  Stream<void> get accessRevoked => _ds.accessRevoked;
+  @override
   Stream<VoiceEvent> get voice => _ds.voice;
 
   @override

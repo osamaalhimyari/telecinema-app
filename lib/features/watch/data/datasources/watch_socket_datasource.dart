@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:typed_data';
 
+import '/core/auth/auth_session.dart';
 import '/core/config/app_config.dart';
 import '/logic/identity/identity_cubit.dart';
 import '/logic/socket/socket_cubit.dart';
@@ -42,6 +43,8 @@ class WatchSocketDataSource {
   final _draw = StreamController<DrawEvent>.broadcast();
   final _typing = StreamController<TypingEvent>.broadcast();
   final _roomDeleted = StreamController<void>.broadcast();
+  final _roomMoved = StreamController<int>.broadcast();
+  final _accessRevoked = StreamController<void>.broadcast();
   final _voice = StreamController<VoiceEvent>.broadcast();
 
   Stream<PlaybackSync> get sync => _sync.stream;
@@ -66,6 +69,14 @@ class WatchSocketDataSource {
   Stream<DrawEvent> get draw => _draw.stream;
   Stream<TypingEvent> get typing => _typing.stream;
   Stream<void> get roomDeleted => _roomDeleted.stream;
+
+  /// Emits the new group id when the room is moved to another group
+  /// (`room_moved`). Payloads naming a different slug are ignored.
+  Stream<int> get roomMoved => _roomMoved.stream;
+
+  /// Fires when this socket lost (or never had) access to the room — the
+  /// server's `room_access_revoked` / `room_access_denied`.
+  Stream<void> get accessRevoked => _accessRevoked.stream;
   Stream<VoiceEvent> get voice => _voice.stream;
 
   final List<StreamSubscription<dynamic>> _subs = [];
@@ -75,7 +86,7 @@ class WatchSocketDataSource {
   /// every room event, and (re)emits `join_room` on each (re)connection.
   void join(String slug) {
     _slug = slug;
-    _socket.connect(url: AppConfig.socketBaseUrl);
+    _socket.connect(url: AppConfig.socketBaseUrl, auth: AuthSession.socketAuth);
     _bind();
 
     _statusSub ??= _socket.stream.listen((s) {
@@ -108,6 +119,9 @@ class WatchSocketDataSource {
       _socket.on('draw').listen(_onDraw),
       _socket.on('typing').listen(_onTyping),
       _socket.on('room_deleted').listen((_) => _add(_roomDeleted, null)),
+      _socket.on('room_moved').listen(_onRoomMoved),
+      _socket.on('room_access_revoked').listen((_) => _add(_accessRevoked, null)),
+      _socket.on('room_access_denied').listen((_) => _add(_accessRevoked, null)),
       _socket.on('voice_start').listen((d) => _onVoice(VoicePhase.start, d)),
       _socket.on('voice_chunk').listen((d) => _onVoice(VoicePhase.chunk, d)),
       _socket.on('voice_end').listen((d) => _onVoice(VoicePhase.end, d)),
@@ -239,6 +253,15 @@ class WatchSocketDataSource {
     if (d is Map) _add(_typing, TypingEvent.fromJson(Map<String, dynamic>.from(d)));
   }
 
+  void _onRoomMoved(dynamic d) {
+    if (d is! Map) return;
+    final slug = d['slug']?.toString();
+    if (slug != null && slug.isNotEmpty && slug != _slug) return;
+    final raw = d['groupId'];
+    final groupId = raw is num ? raw.toInt() : int.tryParse('$raw');
+    if (groupId != null) _add(_roomMoved, groupId);
+  }
+
   void _onVoice(VoicePhase phase, dynamic d) {
     if (d is! Map) return;
     _add(
@@ -288,6 +311,8 @@ class WatchSocketDataSource {
     await _draw.close();
     await _typing.close();
     await _roomDeleted.close();
+    await _roomMoved.close();
+    await _accessRevoked.close();
     await _voice.close();
   }
 }

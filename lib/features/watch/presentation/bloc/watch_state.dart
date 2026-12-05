@@ -7,7 +7,9 @@ import '../../domain/entities/playback_sync.dart';
 import '../../domain/entities/presence_user.dart';
 import '../../domain/entities/subtitle_settings.dart';
 
-enum WatchPhase { initializing, locked, ready, deleted, error }
+/// `noAccess`: the room doesn't exist for this user, or they aren't (or are no
+/// longer) a member of its group.
+enum WatchPhase { initializing, locked, ready, deleted, noAccess, error }
 
 class WatchState extends Equatable {
   const WatchState({

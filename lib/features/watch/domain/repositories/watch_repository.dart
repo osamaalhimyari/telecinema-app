@@ -33,6 +33,12 @@ abstract class WatchRepository {
   Stream<DrawEvent> get draw;
   Stream<TypingEvent> get typing;
   Stream<void> get roomDeleted;
+
+  /// The room was moved to another group — emits the new group id.
+  Stream<int> get roomMoved;
+
+  /// This client lost (or never had) access to the room.
+  Stream<void> get accessRevoked;
   Stream<VoiceEvent> get voice;
 
   void sendControl({required String action, double? currentTime, double? rate});
