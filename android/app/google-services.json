@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "1036270453795",
+    "project_id": "telecinema-179999",
+    "storage_bucket": "telecinema-179999.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:1036270453795:android:2afbc57df4a036df895d96",
+        "android_client_info": {
+          "package_name": "com.example.watch_aprty_app"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyCeNZ4TmbCdfsaVQSDLzd2Hloz3Fd_iylA"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
