@@ -22,11 +22,15 @@ import '/core/shared/name_dialog.dart';
 import '/core/shared/status_view.dart';
 import '/features/cache/presentation/widgets/download_button.dart';
 import '/features/emojis/presentation/bloc/emoji_catalog_cubit.dart';
+import '/features/groups/domain/entities/group.dart';
+import '/features/groups/presentation/bloc/groups_cubit.dart';
+import '/features/groups/presentation/widgets/group_dialogs.dart';
 import '/features/memes/presentation/bloc/meme_board_cubit.dart';
 import '/features/memes/presentation/bloc/meme_library_cubit.dart';
 import '/features/memes/presentation/widgets/meme_board_button.dart';
 import '/features/rooms/domain/entities/room.dart';
 import '/injections/injection.dart';
+import '/logic/auth/auth_cubit.dart';
 import '/logic/identity/identity_cubit.dart';
 import '/logic/socket/socket_status_indicator.dart';
 import '/routes/routes_names.dart';
@@ -212,6 +216,7 @@ class _RoomViewState extends State<_RoomView> {
               appBar: AppBar(title: Text(state.room?.name ?? '')),
               body: const UnlockOverlay(),
             ),
+            WatchPhase.noAccess => const _NoAccessView(),
             WatchPhase.deleted || WatchPhase.ready => const _RoomScaffold(),
           };
         },
@@ -233,6 +238,60 @@ class _RoomViewState extends State<_RoomView> {
         ),
         pipChild: const _PipVideoView(),
         child: content,
+      ),
+    );
+  }
+}
+
+/// Shown when the room doesn't exist for this user, or they aren't (or are no
+/// longer) a member of its private group: a lock, an explanation, and a way back.
+class _NoAccessView extends StatelessWidget {
+  const _NoAccessView();
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(),
+      body: Center(
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.all(24),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(
+                Icons.lock_outline_rounded,
+                size: 56,
+                color: context.colors.onSurfaceVariant,
+              ),
+              const SizedBox(height: 16),
+              Text(
+                context.tr(TranslationKeys.noAccessTitle),
+                textAlign: TextAlign.center,
+                style: context.text.titleMedium,
+              ),
+              const SizedBox(height: 8),
+              Text(
+                context.tr(TranslationKeys.noAccessMessage),
+                textAlign: TextAlign.center,
+                style: context.text.bodyMedium?.copyWith(
+                  color: context.colors.onSurfaceVariant,
+                ),
+              ),
+              const SizedBox(height: 20),
+              FilledButton.icon(
+                onPressed: () {
+                  if (context.canPop()) {
+                    context.pop();
+                  } else {
+                    context.goNamed(RoutesNames.groups);
+                  }
+                },
+                icon: const Icon(Icons.arrow_back_rounded),
+                label: Text(context.tr(TranslationKeys.goBack)),
+              ),
+            ],
+          ),
+        ),
       ),
     );
   }
@@ -485,6 +544,7 @@ class _RoomMenu extends StatelessWidget {
   Widget build(BuildContext context) {
     final cubit = context.read<WatchCubit>();
     final room = state.room;
+    final canMove = _moveTargets(room).isNotEmpty;
     return PopupMenuButton<String>(
       onSelected: (value) => _handle(context, cubit, value),
       itemBuilder: (context) => [
@@ -537,6 +597,15 @@ class _RoomMenu extends StatelessWidget {
             child: _item(
               Icons.file_upload_outlined,
               context.tr(TranslationKeys.replaceLocalFile),
+            ),
+          ),
+        // Room creator or the group's owner: move the room to another group.
+        if (canMove)
+          PopupMenuItem(
+            value: 'move',
+            child: _item(
+              Icons.drive_file_move_outline,
+              context.tr(TranslationKeys.moveToGroup),
             ),
           ),
         if ((room?.slug ?? '').isNotEmpty)
@@ -592,9 +661,41 @@ class _RoomMenu extends StatelessWidget {
         await _share(context, state.room);
       case 'replace_local':
         await cubit.replaceLocalFile();
+      case 'move':
+        await _move(context, cubit);
       case 'delete':
         await _delete(context, cubit);
     }
+  }
+
+  /// The groups [room] can be moved to — the user's other groups — or empty
+  /// when the user may not move it (only the room's creator or the owner of its
+  /// current group can).
+  List<Group> _moveTargets(Room? room) {
+    if (room == null || room.slug.isEmpty) return const [];
+    final myId = sl<AuthCubit>().state.user?.id;
+    final groups = sl<GroupsCubit>().state;
+    final isCreator = myId != null && room.createdBy == myId;
+    final ownsGroup = groups.byId(room.groupId)?.isOwner ?? false;
+    if (!isCreator && !ownsGroup) return const [];
+    return groups.groups.where((g) => g.id != room.groupId).toList();
+  }
+
+  /// Picks one of the user's other groups and moves the room there.
+  Future<void> _move(BuildContext context, WatchCubit cubit) async {
+    final targets = _moveTargets(state.room);
+    if (targets.isEmpty) return;
+    final groupId = await showGroupPickerSheet(
+      context,
+      title: context.tr(TranslationKeys.moveToGroup),
+      groups: targets,
+    );
+    if (groupId == null) return;
+    final error = await cubit.moveToGroup(groupId);
+    if (!context.mounted) return;
+    context.showSnack(
+      context.tr(error ?? TranslationKeys.roomMoved),
+    );
   }
 
   /// Opens a share sheet for the room's deep link: a QR to scan, plus copy and

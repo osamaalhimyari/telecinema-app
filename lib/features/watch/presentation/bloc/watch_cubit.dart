@@ -8,8 +8,10 @@ import 'package:http/http.dart' as http;
 import 'package:media_kit/media_kit.dart';
 import 'package:media_kit_video/media_kit_video.dart';
 
+import '/core/auth/auth_session.dart';
 import '/core/config/app_config.dart';
 import '/core/constants/app_constants.dart';
+import '/core/errors/failures.dart';
 import '/core/livetv/live_stream.dart';
 import '/core/livetv/live_stream_resolver.dart';
 import '/core/localization/translation_keys.dart';
@@ -17,10 +19,12 @@ import '/features/cache/data/cache_manager.dart';
 import '/features/emojis/domain/services/reaction_haptics.dart';
 import '/features/rooms/domain/usecases/delete_room_usecase.dart';
 import '/features/rooms/domain/usecases/get_room_usecase.dart';
+import '/features/rooms/domain/usecases/move_room_usecase.dart';
 import '/features/rooms/domain/usecases/unlock_room_usecase.dart';
 import '/features/rooms/domain/usecases/upload_subtitle_usecase.dart';
 import '/features/rooms/domain/usecases/upload_voice_usecase.dart';
 import '/features/rooms/domain/entities/room.dart';
+import '/injections/injection.dart';
 import '/logic/favorites/favorites_cubit.dart';
 import '/logic/identity/identity_cubit.dart';
 import '/logic/storage/key_value_storage.dart';
@@ -221,7 +225,18 @@ class WatchCubit extends Cubit<WatchState> {
     if (r == null) {
       final res = await _getRoom(slug);
       r = res.fold((f) {
-        emit(state.copyWith(phase: WatchPhase.error, errorKey: f.message));
+        // A private-group room the user can't see comes back as "not found"
+        // (the server hides its existence) — show the no-access view instead
+        // of a generic error.
+        final noAccess =
+            f is NotFoundFailure ||
+            f.message == 'room_not_found' ||
+            f.message == TranslationKeys.errorNotFound;
+        emit(
+          noAccess
+              ? state.copyWith(phase: WatchPhase.noAccess)
+              : state.copyWith(phase: WatchPhase.error, errorKey: f.message),
+        );
         return null;
       }, (room) => room);
       if (r == null) return;
@@ -487,6 +502,26 @@ class WatchCubit extends Cubit<WatchState> {
     _startVideoSource();
   }
 
+  /// Re-picks the video source after the on-device copy changed (e.g. the
+  /// cached download was deleted): pauses the current player and re-runs source
+  /// selection, so playback falls back to streaming. Resumes at this device's
+  /// current position (snapshotted like [setQuality]). No-op for embed rooms.
+  Future<void> reloadSource() async {
+    if (state.room == null || state.isExternal) return;
+    final p = _player;
+    // Resume where (and as) this device was, so the swap is seamless.
+    _pendingSync = PlaybackSync(
+      isPlaying: p?.state.playing ?? state.isPlaying,
+      currentTime: _canonicalSeconds,
+      playbackRate: state.playbackRate,
+      serverTime: DateTime.now().millisecondsSinceEpoch,
+    );
+    await p?.pause();
+    if (isClosed) return;
+    emit(state.copyWith(videoError: false, videoReady: false));
+    _startVideoSource();
+  }
+
   /// Switches the video quality for THIS client only (a quality choice is never
   /// synced to the room). Re-opens the player at the room's current position
   /// with the chosen source — the HLS master ("Auto"), a pinned variant
@@ -528,7 +563,10 @@ class WatchCubit extends Cubit<WatchState> {
   /// set. Best-effort: on any failure the menu simply keeps "Auto" + "Original".
   Future<void> _loadHlsQualities(String masterUrl) async {
     try {
-      final res = await http.get(Uri.parse(masterUrl));
+      final res = await http.get(
+        Uri.parse(masterUrl),
+        headers: AuthSession.headersFor(masterUrl),
+      );
       if (isClosed || res.statusCode != 200) return;
       final qualities = _parseMasterPlaylist(res.body, Uri.parse(masterUrl));
       if (qualities.isEmpty || isClosed) return;
@@ -606,6 +644,14 @@ class WatchCubit extends Cubit<WatchState> {
       _repo.roomDeleted.listen(
         (_) => emit(state.copyWith(phase: WatchPhase.deleted)),
       ),
+      _repo.roomMoved.listen((groupId) {
+        final room = state.room;
+        if (room != null) emit(state.copyWith(room: room.copyWith(groupId: groupId)));
+      }),
+      _repo.accessRevoked.listen((_) {
+        _player?.pause();
+        emit(state.copyWith(phase: WatchPhase.noAccess, isPlaying: false));
+      }),
     ]);
   }
 
@@ -717,7 +763,11 @@ class WatchCubit extends Cubit<WatchState> {
     ]);
 
     try {
-      await player.open(Media(url, httpHeaders: httpHeaders), play: autoplay);
+      // Our own server's media routes are private to group members, so they
+      // need the Bearer token; other origins keep their own headers (live TV)
+      // or none (file://, the local torrent engine).
+      final headers = httpHeaders ?? AuthSession.headersFor(url);
+      await player.open(Media(url, httpHeaders: headers), play: autoplay);
       emit(state.copyWith(videoReady: true, videoError: false));
       if (_pendingSync != null) {
         await _applyToVideo(_pendingSync!);
@@ -1491,6 +1541,24 @@ class WatchCubit extends Cubit<WatchState> {
     );
     return res.fold((f) => f.message, (_) {
       emit(state.copyWith(phase: WatchPhase.deleted));
+      return null;
+    });
+  }
+
+  /// Moves the room to another of the user's groups. Returns null on success
+  /// (and updates [WatchState.room]'s group), or a translation key on failure.
+  Future<String?> moveToGroup(int groupId) async {
+    final room = state.room;
+    if (room == null) return TranslationKeys.errorUnknown;
+    final res = await sl<MoveRoomUseCase>()(
+      MoveRoomParams(slug: room.slug, groupId: groupId),
+    );
+    if (isClosed) return null;
+    return res.fold((f) => f.message, (_) {
+      final current = state.room;
+      if (current != null) {
+        emit(state.copyWith(room: current.copyWith(groupId: groupId)));
+      }
       return null;
     });
   }
