@@ -11,7 +11,7 @@ const Map<String, String> arAr = {
   TranslationKeys.save: 'حفظ',
   TranslationKeys.ok: 'حسناً',
   TranslationKeys.exitAppTitle: 'الخروج من التطبيق؟',
-  TranslationKeys.exitAppMessage: 'هل أنت متأكد أنك تريد إغلاق Watch Party؟',
+  TranslationKeys.exitAppMessage: 'هل أنت متأكد أنك تريد إغلاق TeleCinema؟',
   TranslationKeys.exitApp: 'خروج',
 
   TranslationKeys.errorTimeout: 'استغرق الخادم وقتاً طويلاً للرد.',

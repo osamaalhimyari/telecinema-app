@@ -11,7 +11,7 @@ const Map<String, String> enUs = {
   TranslationKeys.save: 'Save',
   TranslationKeys.ok: 'OK',
   TranslationKeys.exitAppTitle: 'Exit app?',
-  TranslationKeys.exitAppMessage: 'Are you sure you want to close Watch Party?',
+  TranslationKeys.exitAppMessage: 'Are you sure you want to close TeleCinema?',
   TranslationKeys.exitApp: 'Exit',
 
   TranslationKeys.errorTimeout: 'The server took too long to respond.',
