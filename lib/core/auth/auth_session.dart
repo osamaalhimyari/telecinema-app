@@ -15,6 +15,10 @@ class AuthSession {
   /// to a single silent re-auth attempt, then sign-out.
   static void Function()? onUnauthorized;
 
+  /// Awaited by `AuthCubit.signOut` while the token is still valid (the push
+  /// service unregisters this device here).
+  static Future<void> Function()? beforeSignOut;
+
   /// Called when the server answers `403 account_blocked`.
   static void Function()? onBlocked;
 

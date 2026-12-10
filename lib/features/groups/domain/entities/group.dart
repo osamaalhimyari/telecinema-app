@@ -43,6 +43,7 @@ class Group extends Equatable {
     this.isPublic = false,
     this.isMember = true,
     this.isLegacy = false,
+    this.muted = false,
   });
 
   final int id;
@@ -71,10 +72,14 @@ class Group extends Equatable {
   /// cannot be made public.
   final bool isLegacy;
 
+  /// The signed-in member muted this group: no group-wide pushes (new room,
+  /// reminders, "invite everyone"). Direct invites still arrive.
+  final bool muted;
+
   bool get isOwner => role == GroupRole.owner;
   bool get isSolo => memberCount <= 1;
 
-  Group copyWith({String? name, int? roomCount, bool? isPublic}) => Group(
+  Group copyWith({String? name, int? roomCount, bool? isPublic, bool? muted}) => Group(
     id: id,
     name: name ?? this.name,
     role: role,
@@ -85,6 +90,7 @@ class Group extends Equatable {
     isPublic: isPublic ?? this.isPublic,
     isMember: isMember,
     isLegacy: isLegacy,
+    muted: muted ?? this.muted,
   );
 
   @override
@@ -99,6 +105,7 @@ class Group extends Equatable {
     isPublic,
     isMember,
     isLegacy,
+    muted,
   ];
 }
 

@@ -4,6 +4,10 @@
     <uses-permission android:name="android.permission.RECORD_AUDIO"/>
     <!-- In-app updates: let the app launch the system installer for the downloaded APK. -->
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES"/>
+    <!-- "Save to device" (cached videos list) on Android 9 and older, which
+         write straight into the shared Download folder. Android 10+ goes
+         through MediaStore and needs no permission. -->
+    <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" android:maxSdkVersion="28"/>
     <!-- Foreground service: keep room-creation transfers (upload / server download)
          and on-device cache downloads running while the app is backgrounded, with a
          progress notification. dataSync is the correct Android 14+ service type for
@@ -44,14 +48,14 @@
                  which already has a matching `/room/:slug` route. -->
             <meta-data android:name="flutter_deeplinking_enabled" android:value="true" />
 
-            <!-- Verified Android App Links: a shared https room link
-                 (https://telecinema.runasp.net/room/<slug>) opens this app
-                 directly instead of the browser. `autoVerify` makes Android
-                 check /.well-known/assetlinks.json on the domain; if the app
-                 isn't installed the same link just opens the website as before.
-                 Scoped to /room so other pages (home, create, video streams)
-                 stay in the browser. -->
-            <intent-filter android:autoVerify="true">
+            <!-- Shared https links (https://telecinema.runasp.net/room/<slug>):
+                 the app can open them, but never takes them over by itself —
+                 no `autoVerify`, so a pressed link opens the website, which
+                 asks "Open in the app / Continue in browser" and hands the
+                 link to this filter by package (public/js/app_prompt.js).
+                 Scoped to /room, /join and /r/ so other pages stay in the
+                 browser. -->
+            <intent-filter>
                 <action android:name="android.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />
                 <category android:name="android.intent.category.BROWSABLE" />
@@ -66,6 +70,11 @@
                 <data android:pathPrefix="/r/" />
             </intent-filter>
         </activity>
+        <!-- Push notifications land in the "rooms" channel (created in
+             MainActivity with high importance, so they pop up as an alert). -->
+        <meta-data
+            android:name="com.google.firebase.messaging.default_notification_channel_id"
+            android:value="rooms" />
         <!-- flutter_foreground_task service. Name is fixed by the plugin — don't
              rename. dataSync matches the FOREGROUND_SERVICE_DATA_SYNC permission
              above; the service keeps the process alive during transfers/downloads. -->

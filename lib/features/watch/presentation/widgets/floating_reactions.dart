@@ -39,6 +39,7 @@ class _FloatingReactionsState extends State<FloatingReactions> {
       emoji: e.emoji,
       name: e.name,
       showAvatar: showAvatar,
+      replay: e.replay,
       startDx: 0.1 + _rand.nextDouble() * 0.8,
       onDone: (key) => setState(() => _items.removeWhere((f) => f.key == key)),
     );
@@ -63,6 +64,7 @@ class _Floater extends StatefulWidget {
     required this.emoji,
     required this.name,
     required this.showAvatar,
+    this.replay = false,
     required this.startDx,
     required this.onDone,
   });
@@ -70,6 +72,9 @@ class _Floater extends StatefulWidget {
   final String emoji;
   final String name;
   final bool showAvatar;
+
+  /// A recorded reaction replayed at its moment: dimmed, with a replay mark.
+  final bool replay;
   final double startDx;
   final void Function(Key key) onDone;
 
@@ -111,6 +116,8 @@ class _FloaterState extends State<_Floater> with SingleTickerProviderStateMixin 
           mainAxisSize: MainAxisSize.min,
           children: [
             Text(widget.emoji, style: const TextStyle(fontSize: 30)),
+            if (widget.replay)
+              const Icon(Icons.replay_rounded, size: 12, color: Colors.white70),
             if (widget.showAvatar) ...[
               const SizedBox(height: 2),
               UserAvatar(name: widget.name, size: 20),
@@ -124,7 +131,10 @@ class _FloaterState extends State<_Floater> with SingleTickerProviderStateMixin 
             alignment: Alignment(widget.startDx * 2 - 1, 1 - 2 * yFromBottom),
             child: Transform.translate(
               offset: Offset(sin(t * pi * 2) * 14, 0), // gentle horizontal sway
-              child: Opacity(opacity: (1 - t).clamp(0.0, 1.0), child: child),
+              child: Opacity(
+                opacity: ((1 - t) * (widget.replay ? 0.55 : 1)).clamp(0.0, 1.0),
+                child: child,
+              ),
             ),
           );
         },

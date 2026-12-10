@@ -9,18 +9,22 @@ import '../bloc/watch_cubit.dart';
 ///  * `1`..`9` send the Nth emoji of the reaction strip (1 = first).
 ///  * `Enter` calls [onEnter], which opens the chat and focuses its input;
 ///    `Enter` inside the input then sends (the field's own `onSubmitted`).
+///  * `Esc` calls [onEscape] (when given), which closes the chat again — also
+///    while its input has focus. It returns whether it handled the key.
 ///
-/// Keys are ignored while a text field has focus (so digits type normally),
+/// Other keys are ignored while a text field has focus (so digits type normally),
 /// while a modifier is held, and when this screen's route is not the top one
 /// (a dialog/sheet or the fullscreen page above it).
 class RoomKeyShortcuts extends StatefulWidget {
   const RoomKeyShortcuts({
     super.key,
     required this.onEnter,
+    this.onEscape,
     required this.child,
   });
 
   final void Function(BuildContext context) onEnter;
+  final bool Function(BuildContext context)? onEscape;
   final Widget child;
 
   @override
@@ -70,6 +74,9 @@ class _RoomKeyShortcutsState extends State<RoomKeyShortcuts> {
     }
 
     final focus = FocusManager.instance.primaryFocus;
+    if (event.logicalKey == LogicalKeyboardKey.escape) {
+      return widget.onEscape?.call(context) ?? false;
+    }
     final focusCtx = focus?.context;
     final typing =
         focusCtx != null &&

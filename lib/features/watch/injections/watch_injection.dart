@@ -1,6 +1,7 @@
 import 'package:get_it/get_it.dart';
 
 import '/core/livetv/live_stream_resolver.dart';
+import '/core/network/api_client.dart';
 import '/features/rooms/domain/usecases/delete_room_usecase.dart';
 import '/features/rooms/domain/usecases/get_room_usecase.dart';
 import '/features/rooms/domain/usecases/unlock_room_usecase.dart';
@@ -12,6 +13,7 @@ import '/logic/favorites/favorites_cubit.dart';
 import '/logic/identity/identity_cubit.dart';
 import '/logic/socket/socket_cubit.dart';
 import '/logic/storage/key_value_storage.dart';
+import '../data/datasources/room_extras_remote_datasource.dart';
 import '../data/datasources/torrent_engine.dart';
 import '../data/datasources/watch_socket_datasource.dart';
 import '../data/repositories/watch_repository_impl.dart';
@@ -29,6 +31,9 @@ Future<void> injectWatchSingletons(GetIt sl) async {
   );
   sl.registerLazySingleton<WatchRepository>(
     () => WatchRepositoryImpl(sl<WatchSocketDataSource>()),
+  );
+  sl.registerLazySingleton<RoomExtrasRemoteDataSource>(
+    () => RoomExtrasRemoteDataSource(sl<ApiClient>()),
   );
   // Process-wide embedded torrent engine (librqbit). One instance for the app:
   // the Rust engine is a global, started lazily on the first torrent room.

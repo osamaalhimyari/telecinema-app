@@ -16,7 +16,12 @@ class ChatMessage extends Equatable {
     this.status = ChatStatus.sent,
     this.audioUrl,
     this.durationMs,
+    this.replay = false,
   });
+
+  /// A recorded message replayed at its video time (flyover only, shown
+  /// dimmed; never added to the chat list).
+  final bool replay;
 
   final String id;
   final String name;

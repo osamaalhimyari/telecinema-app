@@ -16,6 +16,10 @@ abstract class GroupsRemoteDataSource {
   /// private again.
   Future<void> setPublic(int id, {required bool isPublic});
 
+  /// Mutes / unmutes the group's notifications for the signed-in member.
+  /// Returns the server's resulting state.
+  Future<bool> setMuted(int id, {required bool muted});
+
   /// Every public group, each flagged with whether the user is a member.
   Future<List<Group>> listPublic();
 
@@ -72,6 +76,14 @@ class GroupsRemoteDataSourceImpl implements GroupsRemoteDataSource {
   Future<void> setPublic(int id, {required bool isPublic}) async {
     final res = await _client.patch('/groups/$id', data: {'isPublic': isPublic});
     _check(res.success, res.message);
+  }
+
+  @override
+  Future<bool> setMuted(int id, {required bool muted}) async {
+    final res = await _client.patch('/groups/$id/mute', data: {'muted': muted});
+    _check(res.success, res.message);
+    final data = res.data;
+    return data is Map && data['muted'] is bool ? data['muted'] as bool : muted;
   }
 
   @override

@@ -54,6 +54,28 @@ class GroupsCubit extends Cubit<GroupsState> {
     await load();
   }
 
+  /// Mutes / unmutes a group for the signed-in member. Optimistic: the list
+  /// flips at once and rolls back (rethrowing) if the server refuses.
+  Future<bool> setMuted(int id, {required bool muted}) async {
+    final before = state.byId(id)?.muted;
+    _patchMuted(id, muted);
+    try {
+      final result = await _remote.setMuted(id, muted: muted);
+      if (result != muted) _patchMuted(id, result);
+      return result;
+    } catch (_) {
+      if (before != null) _patchMuted(id, before);
+      rethrow;
+    }
+  }
+
+  void _patchMuted(int id, bool muted) {
+    if (state.byId(id) == null) return;
+    emit(state.copyWith(groups: [
+      for (final g in state.groups) g.id == id ? g.copyWith(muted: muted) : g,
+    ]));
+  }
+
   Future<void> rename(int id, String name) async {
     await _remote.rename(id, name.trim());
     await load();

@@ -92,6 +92,27 @@ class GroupDetailCubit extends Cubit<GroupDetailState> {
     await load();
   });
 
+  /// Mutes / unmutes the group for me. Optimistic (not [busy]): the bell
+  /// flips at once and flips back before rethrowing if the request fails.
+  Future<bool> setMuted(bool muted) async {
+    final before = state.group;
+    if (before != null) emit(state.copyWith(group: before.copyWith(muted: muted)));
+    try {
+      final result = await _groups.setMuted(groupId, muted: muted);
+      final g = state.group;
+      if (!isClosed && g != null && g.muted != result) {
+        emit(state.copyWith(group: g.copyWith(muted: result)));
+      }
+      return result;
+    } catch (_) {
+      final g = state.group;
+      if (!isClosed && before != null && g != null) {
+        emit(state.copyWith(group: g.copyWith(muted: before.muted)));
+      }
+      rethrow;
+    }
+  }
+
   Future<void> delete() => _busy(() => _groups.delete(groupId));
 
   Future<void> removeMember(int userId) => _busy(() async {

@@ -11,16 +11,26 @@ import '../../domain/entities/chat_message.dart';
 /// at the bottom-left, lingers, then fades out — so viewers can follow the chat
 /// without the (hidden) messages panel. Fed by `WatchCubit.incomingChat`.
 class FloatingChatOverlay extends StatefulWidget {
-  const FloatingChatOverlay({super.key, required this.stream});
+  const FloatingChatOverlay({
+    super.key,
+    required this.stream,
+    this.maxVisible = 5,
+    this.bottomPadding = 72,
+  });
 
   final Stream<ChatMessage> stream;
+
+  /// Bubbles shown at once (fewer on the short portrait player).
+  final int maxVisible;
+
+  /// Space kept free above the player controls.
+  final double bottomPadding;
 
   @override
   State<FloatingChatOverlay> createState() => _FloatingChatOverlayState();
 }
 
 class _FloatingChatOverlayState extends State<FloatingChatOverlay> {
-  static const _maxVisible = 5;
   final _items = <_ChatBubble>[];
   StreamSubscription<ChatMessage>? _sub;
 
@@ -36,7 +46,7 @@ class _FloatingChatOverlayState extends State<FloatingChatOverlay> {
     if (!mounted || (m.text.isEmpty && !m.isVoice)) return;
     setState(() {
       _items.add(_ChatBubble(key: UniqueKey(), message: m, onDone: _remove));
-      if (_items.length > _maxVisible) _items.removeAt(0);
+      if (_items.length > widget.maxVisible) _items.removeAt(0);
     });
   }
 
@@ -58,7 +68,7 @@ class _FloatingChatOverlayState extends State<FloatingChatOverlay> {
           alignment: Alignment.bottomLeft,
           child: Padding(
             // Sit above the player controls / progress bar.
-            padding: const EdgeInsets.only(left: 12, right: 12, bottom: 72),
+            padding: EdgeInsets.only(left: 12, right: 12, bottom: widget.bottomPadding),
             child: Column(
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -110,9 +120,12 @@ class _ChatBubbleState extends State<_ChatBubble> with SingleTickerProviderState
 
   @override
   Widget build(BuildContext context) {
+    // A replayed (recorded) message is dimmed and marked with a replay icon.
+    final replay = widget.message.replay;
     return AnimatedBuilder(
       animation: _c,
-      builder: (context, child) => Opacity(opacity: _opacity.clamp(0.0, 1.0), child: child),
+      builder: (context, child) =>
+          Opacity(opacity: (_opacity * (replay ? 0.6 : 1)).clamp(0.0, 1.0), child: child),
       child: Container(
         margin: const EdgeInsets.only(top: 5),
         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
@@ -124,6 +137,14 @@ class _ChatBubbleState extends State<_ChatBubble> with SingleTickerProviderState
         child: Text.rich(
           TextSpan(
             children: [
+              if (replay)
+                const WidgetSpan(
+                  alignment: PlaceholderAlignment.middle,
+                  child: Padding(
+                    padding: EdgeInsetsDirectional.only(end: 4),
+                    child: Icon(Icons.replay_rounded, size: 13, color: Colors.white70),
+                  ),
+                ),
               TextSpan(
                 text: '${widget.message.name}  ',
                 style: TextStyle(

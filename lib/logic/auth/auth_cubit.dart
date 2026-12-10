@@ -74,6 +74,9 @@ class AuthCubit extends Cubit<AuthState> {
   }
 
   Future<void> signOut({String? reasonKey}) async {
+    try {
+      await AuthSession.beforeSignOut?.call();
+    } catch (_) {}
     await _repo.signOut();
     AuthSession.token = null;
     _signedOut(reasonKey: reasonKey);

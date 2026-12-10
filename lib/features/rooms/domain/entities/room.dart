@@ -29,6 +29,11 @@ class Room extends Equatable {
     this.imdbId,
     this.groupId,
     this.createdBy,
+    this.hostOnly = false,
+    this.startsAt,
+    this.lastPosition,
+    this.currentEpisodeId,
+    this.videoSize,
   });
 
   final int id;
@@ -67,6 +72,23 @@ class Room extends Equatable {
 
   /// User id of the creator; null for legacy rooms made before accounts.
   final int? createdBy;
+
+  /// Only the creator and the group owner may play / pause / seek.
+  final bool hostOnly;
+
+  /// Scheduled watch time (local time), or null.
+  final DateTime? startsAt;
+
+  /// Where the group stopped last time (seconds), or null.
+  final double? lastPosition;
+
+  /// The episode now playing in a series room; null for a plain room.
+  final int? currentEpisodeId;
+
+  /// Size in bytes of the room's (current episode's) server file, or null.
+  final int? videoSize;
+
+  bool get isSeries => currentEpisodeId != null;
 
   bool get isExternal => roomType.isExternal;
 
@@ -135,6 +157,15 @@ class Room extends Equatable {
     String? externalUrl,
     String? subtitleFilename,
     int? groupId,
+    bool? hostOnly,
+    DateTime? startsAt,
+    bool clearStartsAt = false,
+    int? currentEpisodeId,
+    String? videoFilename,
+    bool clearVideoFilename = false,
+    double? lastPosition,
+    int? videoSize,
+    bool clearVideoSize = false,
   }) => Room(
     id: id,
     name: name,
@@ -146,7 +177,7 @@ class Room extends Equatable {
     viewerCount: viewerCount ?? this.viewerCount,
     reactions: reactions,
     externalUrl: externalUrl ?? this.externalUrl,
-    videoFilename: videoFilename,
+    videoFilename: clearVideoFilename ? null : (videoFilename ?? this.videoFilename),
     thumbnailFilename: thumbnailFilename,
     subtitleFilename: subtitleFilename ?? this.subtitleFilename,
     viewCountLabel: viewCountLabel,
@@ -156,6 +187,11 @@ class Room extends Equatable {
     imdbId: imdbId,
     groupId: groupId ?? this.groupId,
     createdBy: createdBy,
+    hostOnly: hostOnly ?? this.hostOnly,
+    startsAt: clearStartsAt ? null : (startsAt ?? this.startsAt),
+    lastPosition: lastPosition ?? this.lastPosition,
+    currentEpisodeId: currentEpisodeId ?? this.currentEpisodeId,
+    videoSize: clearVideoSize ? null : (videoSize ?? this.videoSize),
   );
 
   @override
@@ -170,5 +206,10 @@ class Room extends Equatable {
     subtitleFilename,
     reactions,
     groupId,
+    hostOnly,
+    startsAt,
+    currentEpisodeId,
+    videoFilename,
+    videoSize,
   ];
 }

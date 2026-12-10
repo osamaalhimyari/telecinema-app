@@ -12,6 +12,7 @@ class DownloadProgress extends Equatable {
     this.totalBytes,
     this.error,
     this.slug,
+    this.episodeId,
   });
 
   final DownloadStatus status;
@@ -25,6 +26,9 @@ class DownloadProgress extends Equatable {
   /// Slug of the finished room — only set when [status] is [DownloadStatus.done].
   final String? slug;
 
+  /// For an "add episode by link" job: the new episode's id once done.
+  final int? episodeId;
+
   bool get isDone => status == DownloadStatus.done;
   bool get isError => status == DownloadStatus.error;
 
@@ -35,5 +39,5 @@ class DownloadProgress extends Equatable {
   };
 
   @override
-  List<Object?> get props => [status, percent, bytesDownloaded, totalBytes, error, slug];
+  List<Object?> get props => [status, percent, bytesDownloaded, totalBytes, error, slug, episodeId];
 }

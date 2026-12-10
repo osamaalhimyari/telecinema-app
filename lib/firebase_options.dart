@@ -51,7 +51,7 @@ class DefaultFirebaseOptions {
 
   static const FirebaseOptions android = FirebaseOptions(
     apiKey: 'AIzaSyCeNZ4TmbCdfsaVQSDLzd2Hloz3Fd_iylA',
-    appId: '1:1036270453795:android:2afbc57df4a036df895d96',
+    appId: '1:1036270453795:android:ff3a715f5db5cd24895d96',
     messagingSenderId: '1036270453795',
     projectId: 'telecinema-179999',
     storageBucket: 'telecinema-179999.firebasestorage.app',

@@ -227,6 +227,12 @@ class TranslationKeys {
   // Drawing on video
   static const draw = 'draw';
 
+  // Raise hand
+  static const raiseHand = 'raise_hand';
+  static const lowerHand = 'lower_hand';
+  static const handRaised = 'hand_raised';
+  static const handsUp = 'hands_up';
+
   // Reactions
   static const reactions = 'reactions';
   static const chooseReactions = 'choose_reactions';
@@ -477,6 +483,21 @@ class TranslationKeys {
   static const downloadFromServer = 'download_from_server';
   static const attachLocalCopy = 'attach_local_copy';
   static const attachHint = 'attach_hint';
+  static const edit = 'edit';
+  static const add = 'add';
+  static const notifications = 'notifications';
+  static const notificationsUnavailable = 'notifications_unavailable';
+  static const inviteToWatch = 'invite_to_watch';
+  static const inviteAll = 'invite_all';
+  static const inviteSent = 'invite_sent';
+  static const inviteNoDevices = 'invite_no_devices';
+  static const open = 'open';
+  static const quickMessages = 'quick_messages';
+  static const quickNew = 'quick_new';
+  static const quickEmpty = 'quick_empty';
+  static const saveToDevice = 'save_to_device';
+  static const savedToDevice = 'saved_to_device';
+  static const saveToDeviceFailed = 'save_to_device_failed';
 
   // Public groups, recent releases, copy-room links
   static const publicGroups = 'public_groups';
@@ -496,4 +517,74 @@ class TranslationKeys {
   static const copyToGroup = 'copy_to_group';
   static const shareLinkInvalid = 'share_link_invalid';
   static const legacyGroupCannotBePublic = 'legacy_group_cannot_be_public';
+  // [app-room keys]
+  static const roomEpisodes = 'room_episodes';
+  static const roomEpisodeIsCurrent = 'room_episode_is_current';
+  static const roomEpisodesNotSupported = 'room_episodes_not_supported';
+  static const roomEpisodeLinkUnsupported = 'room_episode_link_unsupported';
+  static const roomEpisodeNotFound = 'room_episode_not_found';
+  static const roomEpisodeTitleRequired = 'room_episode_title_required';
+  static const roomEpisodeNeedsSource = 'room_episode_needs_source';
+  static const roomEpisodeBusy = 'room_episode_busy';
+  static const roomEpisodeAdded = 'room_episode_added';
+  static const roomEpisodeAddFailed = 'room_episode_add_failed';
+  static const roomEpisodeAddFile = 'room_episode_add_file';
+  static const roomEpisodeAddLink = 'room_episode_add_link';
+  static const roomEpisodeTitleHint = 'room_episode_title_hint';
+  static const roomEpisodeLinkHint = 'room_episode_link_hint';
+  static const roomEpisodeAddConfirm = 'room_episode_add_confirm';
+  static const roomEpisodeRename = 'room_episode_rename';
+  static const roomEpisodeDelete = 'room_episode_delete';
+  static const roomEpisodeDeleteConfirm = 'room_episode_delete_confirm';
+  static const roomEpisodeNow = 'room_episode_now';
+  static const roomEpisodeLastAt = 'room_episode_last_at';
+  static const roomEpisodePrev = 'room_episode_prev';
+  static const roomEpisodeNext = 'room_episode_next';
+  static const roomEpisodesEmpty = 'room_episodes_empty';
+  static const roomEpisodeAdding = 'room_episode_adding';
+  static const roomReplayReactions = 'room_replay_reactions';
+  static const roomReplayOn = 'room_replay_on';
+  static const roomReplayOff = 'room_replay_off';
+  static const roomCopyFound = 'room_copy_found';
+  static const roomCopyFoundHint = 'room_copy_found_hint';
+  static const roomUseDeviceCopy = 'room_use_device_copy';
+  static const roomOtherOptions = 'room_other_options';
+  static const roomSizeMismatch = 'room_size_mismatch';
+  static const roomSizeMismatchHint = 'room_size_mismatch_hint';
+  static const roomUseAnyway = 'room_use_anyway';
+  static const roomNotManager = 'room_not_manager';
+  static const roomScheduleOutOfRange = 'room_schedule_out_of_range';
+  static const roomHostOnly = 'room_host_only';
+  static const roomHostOnlyLocked = 'room_host_only_locked';
+  static const roomHostOnlyOn = 'room_host_only_on';
+  static const roomHostOnlyOff = 'room_host_only_off';
+  static const roomReadyCheck = 'room_ready_check';
+  static const roomReadyAsk = 'room_ready_ask';
+  static const roomImReady = 'room_im_ready';
+  static const roomNotYet = 'room_not_yet';
+  static const roomStartAnyway = 'room_start_anyway';
+  static const roomReadyStarted = 'room_ready_started';
+  static const roomReadyEnded = 'room_ready_ended';
+  static const roomResumeTitle = 'room_resume_title';
+  static const roomResumeFrom = 'room_resume_from';
+  static const roomStartOver = 'room_start_over';
+  static const roomSchedule = 'room_schedule';
+  static const roomScheduleSet = 'room_schedule_set';
+  static const roomScheduleClear = 'room_schedule_clear';
+  static const roomScheduleSaved = 'room_schedule_saved';
+  static const roomScheduleCleared = 'room_schedule_cleared';
+  static const roomScheduleNone = 'room_schedule_none';
+  static const roomRsvpComing = 'room_rsvp_coming';
+  static const roomRsvpLater = 'room_rsvp_later';
+  static const roomRsvpNobody = 'room_rsvp_nobody';
+
+  // [app-groups keys]
+  static const muteGroup = 'mute_group';
+  static const unmuteGroup = 'unmute_group';
+  static const groupMuted = 'group_muted';
+  static const groupUnmuted = 'group_unmuted';
+  /// `{time}` = local time (today) or short date + time.
+  static const roomStartsAt = 'room_starts_at';
+  /// `{min}` = whole minutes left (under an hour).
+  static const roomStartsIn = 'room_starts_in';
 }

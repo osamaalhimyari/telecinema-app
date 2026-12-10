@@ -37,6 +37,8 @@ import '/logic/favorites/favorites_cubit.dart';
 import '/logic/identity/identity_cubit.dart';
 import '/logic/localization/locale_cubit.dart';
 import '/logic/socket/socket_cubit.dart';
+import '/features/quick_messages/data/quick_messages_store.dart';
+import '/features/push/data/push_service.dart';
 import '/logic/storage/key_value_storage.dart';
 import '/logic/storage/shared_prefs_storage.dart';
 import '/logic/theme/theme_cubit.dart';
@@ -60,6 +62,16 @@ Future<void> injectSingletons(GetIt sl) async {
   // ===== Storage =====
   final prefs = await SharedPreferences.getInstance();
   sl.registerLazySingleton<KeyValueStorage>(() => SharedPrefsStorage(prefs));
+  // Push notifications (Firebase Cloud Messaging).
+  sl.registerLazySingleton<PushService>(
+    () => PushService(sl<ApiClient>(), sl<KeyValueStorage>()),
+  );
+
+  // Quick messages: the user's saved one-press chat texts (same in every room),
+  // synced with the account; started / cleared by the SessionCoordinator.
+  sl.registerLazySingleton<QuickMessagesStore>(
+    () => QuickMessagesStore(sl<KeyValueStorage>(), sl<ApiClient>()),
+  );
 
   // ===== Device identity (stable per-install id → X-Device-Id header) =====
   // Built and its id published to the holder *before* the network layer, so the
@@ -142,6 +154,8 @@ Future<void> injectSingletons(GetIt sl) async {
       roomStars: sl<FavoritesCubit>(),
       cache: sl<CacheManager>(),
       storage: sl<KeyValueStorage>(),
+      push: sl<PushService>(),
+      quickMessages: sl<QuickMessagesStore>(),
     )..start(),
   );
 }

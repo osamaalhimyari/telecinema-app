@@ -6,8 +6,8 @@ import '/core/localization/translation_keys.dart';
 import '../bloc/voice/voice_cubit.dart';
 import '../bloc/voice/voice_state.dart';
 
-/// Tap-to-talk control. Tap once to open the mic and start transmitting; tap
-/// again to close it and send the burst to the room.
+/// Tap-to-talk control. Tap once to open the mic — the room hears you live as
+/// you speak (live talk); tap again to close it.
 class VoiceButton extends StatelessWidget {
   const VoiceButton({super.key});
 

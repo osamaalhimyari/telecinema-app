@@ -165,6 +165,11 @@ class _VideoSurfaceState extends State<VideoSurface> {
   Widget _controls(BuildContext context, WatchState state, WatchCubit cubit) {
     final pos = state.position;
     final dur = state.duration;
+    // Host-only room and I'm not a host: playback controls show as disabled.
+    // Taps still reach the cubit, which refuses them with a toast, so the
+    // viewer learns why. Personal sync offset / PiP / fullscreen keep working.
+    final locked = !state.canControl;
+    final ctrlColor = locked ? Colors.white38 : Colors.white;
     return Container(
       decoration: const BoxDecoration(
         gradient: LinearGradient(
@@ -185,7 +190,7 @@ class _VideoSurfaceState extends State<VideoSurface> {
                 if (!state.isLive) ...[
                   IconButton(
                     iconSize: 32,
-                    color: Colors.white,
+                    color: ctrlColor,
                     tooltip: '-10s',
                     icon: const Icon(Icons.replay_10_rounded),
                     onPressed: () {
@@ -197,13 +202,16 @@ class _VideoSurfaceState extends State<VideoSurface> {
                 ],
                 IconButton.filled(
                   iconSize: 36,
-                  style: IconButton.styleFrom(backgroundColor: Colors.white24),
+                  style: IconButton.styleFrom(
+                    backgroundColor: locked ? Colors.white10 : Colors.white24,
+                  ),
+                  tooltip: locked ? context.tr(TranslationKeys.roomHostOnlyLocked) : null,
                   icon: Icon(
                     state.isPlaying
                         ? Icons.pause_rounded
                         : Icons.play_arrow_rounded,
                   ),
-                  color: Colors.white,
+                  color: ctrlColor,
                   onPressed: () {
                     cubit.togglePlay();
                     _restartHideTimer();
@@ -213,7 +221,7 @@ class _VideoSurfaceState extends State<VideoSurface> {
                   const SizedBox(width: 20),
                   IconButton(
                     iconSize: 32,
-                    color: Colors.white,
+                    color: ctrlColor,
                     tooltip: '+10s',
                     icon: const Icon(Icons.forward_10_rounded),
                     onPressed: () {
@@ -236,6 +244,14 @@ class _VideoSurfaceState extends State<VideoSurface> {
                   _liveLabel(context),
                   const Spacer(),
                 ] else ...[
+                  if (locked)
+                    Padding(
+                      padding: const EdgeInsetsDirectional.only(end: 6),
+                      child: Tooltip(
+                        message: context.tr(TranslationKeys.roomHostOnlyLocked),
+                        child: const Icon(Icons.lock_rounded, color: Colors.white70, size: 15),
+                      ),
+                    ),
                   Text(
                     _fmt(pos),
                     style: const TextStyle(color: Colors.white, fontSize: 12),
@@ -266,15 +282,18 @@ class _VideoSurfaceState extends State<VideoSurface> {
                               ),
                               activeColor: context.colors.primary,
                               inactiveColor: Colors.white30,
-                              onChanged: (v) {
+                              // Disabled for non-hosts in a host-only room.
+                              onChanged: locked ? null : (v) {
                                 cubit.emitLocalSeekPreview(
                                   Duration(milliseconds: v.toInt()),
                                 );
                                 _restartHideTimer();
                               },
-                              onChangeEnd: (v) => cubit.seekTo(
-                                Duration(milliseconds: v.toInt()),
-                              ),
+                              onChangeEnd: locked
+                                  ? null
+                                  : (v) => cubit.seekTo(
+                                      Duration(milliseconds: v.toInt()),
+                                    ),
                             ),
                           ),
                           IgnorePointer(child: _bookmarkTicks(context, dur)),
@@ -342,8 +361,12 @@ class _VideoSurfaceState extends State<VideoSurface> {
   }
 
   Widget _speedMenu(BuildContext context, WatchState state, WatchCubit cubit) {
+    final locked = !state.canControl;
     return PopupMenuButton<double>(
-      tooltip: context.tr(TranslationKeys.playbackSpeed),
+      enabled: !locked,
+      tooltip: context.tr(
+        locked ? TranslationKeys.roomHostOnlyLocked : TranslationKeys.playbackSpeed,
+      ),
       initialValue: state.playbackRate,
       onSelected: cubit.setRate,
       itemBuilder: (_) => [
@@ -358,8 +381,8 @@ class _VideoSurfaceState extends State<VideoSurface> {
         padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
         child: Text(
           '${state.playbackRate}x',
-          style: const TextStyle(
-            color: Colors.white,
+          style: TextStyle(
+            color: locked ? Colors.white38 : Colors.white,
             fontWeight: FontWeight.w700,
           ),
         ),
@@ -367,8 +390,9 @@ class _VideoSurfaceState extends State<VideoSurface> {
     );
   }
 
-  /// Per-viewer sync nudge — only for `local` rooms, where each viewer plays
-  /// their own (possibly slightly different) file. Opens a small panel to shift
+  /// Per-viewer sync nudge — for `local` rooms, where each viewer plays their
+  /// own (possibly slightly different) file, and for `download` rooms while
+  /// this viewer plays a copy they attached. Opens a small panel to shift
   /// THIS device's timeline ± seconds so the picture lines up with the room;
   /// never synced to anyone else.
   Widget _syncOffsetButton(
@@ -376,7 +400,7 @@ class _VideoSurfaceState extends State<VideoSurface> {
     WatchState state,
     WatchCubit cubit,
   ) {
-    if (!(state.room?.roomType.isLocal ?? false)) {
+    if (!cubit.canOffsetSync) {
       return const SizedBox.shrink();
     }
     return IconButton(

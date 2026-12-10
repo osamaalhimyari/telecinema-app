@@ -3,12 +3,14 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '/core/extensions/context_extensions.dart';
 import '/core/localization/translation_keys.dart';
+import '/features/quick_messages/presentation/quick_messages_ui.dart';
 import '../bloc/voice_message/voice_message_cubit.dart';
 import '../bloc/voice_message/voice_message_state.dart';
 import '../bloc/watch_cubit.dart';
 
-/// The chat composer's trailing area. Normally it's the text [field] plus a
-/// send button (or a mic button when the field is empty). **Tap the mic** to
+/// The chat composer's trailing area. Normally it's the text [field], the
+/// quick-messages button (saved texts sent with one press) and a send button
+/// (or a mic button when the field is empty). **Tap the mic** to
 /// start recording a voice message — the whole row then becomes a recording bar
 /// (cancel · live timer · send). Tap send to send it, cancel to discard.
 ///
@@ -47,7 +49,12 @@ class VoiceComposer extends StatelessWidget {
           return Row(
             children: [
               Expanded(child: field),
-              const SizedBox(width: 8),
+              const SizedBox(width: 4),
+              QuickMessagesButton(
+                dark: dark,
+                onSend: (text) => context.read<WatchCubit>().sendChat(text),
+              ),
+              const SizedBox(width: 4),
               ValueListenableBuilder<TextEditingValue>(
                 valueListenable: input,
                 builder: (context, value, _) => value.text.trim().isEmpty

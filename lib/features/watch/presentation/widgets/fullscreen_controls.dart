@@ -11,9 +11,8 @@ import '../bloc/watch_state.dart';
 
 /// Tap-to-talk push-to-talk button for the fullscreen overlay (compact, dark).
 ///
-/// Tapping opens the mic and starts transmitting; tapping again closes it and
-/// sends the burst to the room. (The room's audio is a record-then-relay clip,
-/// so everyone else hears it once you tap to close.)
+/// Tapping opens the mic and streams your voice live to the room (live talk,
+/// heard as you speak); tapping again closes it.
 class FullscreenVoiceButton extends StatelessWidget {
   const FullscreenVoiceButton({super.key});
 

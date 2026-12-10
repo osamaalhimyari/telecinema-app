@@ -6,6 +6,8 @@ import '/core/config/app_config.dart';
 import '/core/extensions/context_extensions.dart';
 import '/core/localization/translation_keys.dart';
 import '/features/memes/presentation/pages/meme_library_page.dart';
+import '/features/push/data/push_service.dart';
+import '/features/quick_messages/presentation/quick_messages_ui.dart';
 import '/features/groups/presentation/widgets/group_dialogs.dart';
 import '/features/groups/presentation/widgets/person_avatar.dart';
 import '/injections/injection.dart';
@@ -127,6 +129,34 @@ class _SettingsSheetView extends StatelessWidget {
               child: Text(
                 context.read<LocaleCubit>().isRtl ? 'العربية' : 'English',
               ),
+            ),
+          ),
+          if (sl<PushService>().supported)
+            _RowTile(
+              icon: Icons.notifications_none_rounded,
+              label: context.tr(TranslationKeys.notifications),
+              trailing: ListenableBuilder(
+                listenable: sl<PushService>(),
+                builder: (context, _) => Switch(
+                  value: sl<PushService>().enabled,
+                  onChanged: (value) async {
+                    final ok = await sl<PushService>().setEnabled(value);
+                    if (!ok && context.mounted) {
+                      context.showSnack(
+                        context.tr(TranslationKeys.notificationsUnavailable),
+                      );
+                    }
+                  },
+                ),
+              ),
+            ),
+          _RowTile(
+            icon: Icons.bolt_rounded,
+            label: context.tr(TranslationKeys.quickMessages),
+            trailing: IconButton(
+              tooltip: context.tr(TranslationKeys.quickMessages),
+              onPressed: () => showQuickMessagesEditor(context),
+              icon: const Icon(Icons.chevron_right_rounded),
             ),
           ),
           _RowTile(

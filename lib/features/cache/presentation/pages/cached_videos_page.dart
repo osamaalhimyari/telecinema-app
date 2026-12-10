@@ -7,10 +7,12 @@ import '/core/shared/status_view.dart';
 import '/injections/injection.dart';
 import '/routes/routes_names.dart';
 import '../../data/cache_manager.dart';
+import '../../data/device_exporter.dart';
 import '../../domain/entities/cached_video.dart';
 
 /// Library of videos cached on this device: see what's downloaded or in
-/// progress, resume/pause, and delete to free space. Opened from the home
+/// progress, resume/pause, save a finished one to the device's Downloads, and
+/// delete to free space. Opened from the home
 /// AppBar's "Cached videos" action.
 class CachedVideosPage extends StatelessWidget {
   const CachedVideosPage({super.key});
@@ -57,7 +59,11 @@ class CachedVideosPage extends StatelessWidget {
                 child: ListView.separated(
                   itemCount: items.length,
                   separatorBuilder: (_, _) => const Divider(height: 1),
-                  itemBuilder: (context, i) => _CacheTile(item: items[i], cache: cache),
+                  itemBuilder: (context, i) => _CacheTile(
+                    key: ValueKey(items[i].key),
+                    item: items[i],
+                    cache: cache,
+                  ),
                 ),
               ),
             ],
@@ -110,10 +116,39 @@ class _StorageHeader extends StatelessWidget {
   }
 }
 
-class _CacheTile extends StatelessWidget {
-  const _CacheTile({required this.item, required this.cache});
+class _CacheTile extends StatefulWidget {
+  const _CacheTile({super.key, required this.item, required this.cache});
   final CachedVideo item;
   final CacheManager cache;
+
+  @override
+  State<_CacheTile> createState() => _CacheTileState();
+}
+
+class _CacheTileState extends State<_CacheTile> {
+  CachedVideo get item => widget.item;
+  CacheManager get cache => widget.cache;
+
+  /// True while this video is being copied out to the device.
+  bool _saving = false;
+
+  /// Copies the finished video to the device's Downloads (a multi-GB copy can
+  /// take a while, so the button shows a spinner meanwhile).
+  Future<void> _saveToDevice() async {
+    final box = context.findRenderObject() as RenderBox?;
+    final origin = box == null || !box.hasSize
+        ? null
+        : box.localToGlobal(Offset.zero) & box.size;
+    setState(() => _saving = true);
+    final saved = await DeviceExporter().save(item, shareOrigin: origin);
+    if (!mounted) return;
+    setState(() => _saving = false);
+    if (saved == null) {
+      context.showSnack(context.tr(TranslationKeys.saveToDeviceFailed));
+    } else if (saved.isNotEmpty) {
+      context.showSnack('${context.tr(TranslationKeys.savedToDevice)}: $saved');
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -205,7 +240,19 @@ class _CacheTile extends StatelessWidget {
           ),
         ];
       case CacheStatus.done:
-        return const [];
+        return [
+          IconButton(
+            tooltip: context.tr(TranslationKeys.saveToDevice),
+            icon: _saving
+                ? const SizedBox(
+                    width: 20,
+                    height: 20,
+                    child: CircularProgressIndicator(strokeWidth: 2.4),
+                  )
+                : const Icon(Icons.save_alt_rounded),
+            onPressed: _saving ? null : _saveToDevice,
+          ),
+        ];
     }
   }
 

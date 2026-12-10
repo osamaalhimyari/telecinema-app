@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'dart:ui' show Offset;
 
 import 'package:flutter/foundation.dart' show kIsWeb;
+import 'package:flutter/services.dart' show HapticFeedback, SystemSound, SystemSoundType;
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:http/http.dart' as http;
 import 'package:media_kit/media_kit.dart';
@@ -11,12 +12,16 @@ import 'package:media_kit_video/media_kit_video.dart';
 import '/core/auth/auth_session.dart';
 import '/core/config/app_config.dart';
 import '/core/constants/app_constants.dart';
+import '/core/errors/exceptions.dart';
 import '/core/errors/failures.dart';
 import '/core/livetv/live_stream.dart';
 import '/core/livetv/live_stream_resolver.dart';
 import '/core/localization/translation_keys.dart';
 import '/features/cache/data/cache_manager.dart';
 import '/features/emojis/domain/services/reaction_haptics.dart';
+import '/features/operations/presentation/bloc/operations_cubit.dart';
+import '/features/rooms/domain/entities/download_progress.dart';
+import '/features/rooms/domain/usecases/download_progress_usecase.dart';
 import '/features/rooms/domain/usecases/delete_room_usecase.dart';
 import '/features/rooms/domain/usecases/get_room_usecase.dart';
 import '/features/rooms/domain/usecases/move_room_usecase.dart';
@@ -24,7 +29,9 @@ import '/features/rooms/domain/usecases/unlock_room_usecase.dart';
 import '/features/rooms/domain/usecases/upload_subtitle_usecase.dart';
 import '/features/rooms/domain/usecases/upload_voice_usecase.dart';
 import '/features/rooms/domain/entities/room.dart';
+import '/features/rooms/domain/entities/room_type.dart';
 import '/injections/injection.dart';
+import '/logic/auth/auth_cubit.dart';
 import '/logic/favorites/favorites_cubit.dart';
 import '/logic/identity/identity_cubit.dart';
 import '/logic/storage/key_value_storage.dart';
@@ -37,9 +44,12 @@ import '../../domain/entities/playback_sync.dart';
 import '../../domain/entities/presence_notice.dart';
 import '../../domain/entities/presence_user.dart';
 import '../../domain/entities/reaction_event.dart';
+import '../../domain/entities/room_extras.dart';
+import '../../domain/entities/source_change.dart';
 import '../../domain/entities/subtitle_settings.dart';
 import '../../domain/entities/typing_event.dart';
 import '../../domain/repositories/watch_repository.dart';
+import '../../data/datasources/room_extras_remote_datasource.dart';
 import '../../data/datasources/torrent_engine.dart';
 import 'watch_state.dart';
 
@@ -170,6 +180,24 @@ class WatchCubit extends Cubit<WatchState> {
   final _presenceNotices = StreamController<PresenceNotice>.broadcast();
   Stream<PresenceNotice> get presenceNotices => _presenceNotices.stream;
 
+  /// Transient "X raised a hand" alerts for the player banner (someone else's
+  /// hand only — the server doesn't send `hand_raised` to the raiser).
+  final _handAlerts = StreamController<RaisedHand>.broadcast();
+  Stream<RaisedHand> get handAlerts => _handAlerts.stream;
+
+  /// Fires when a playback command was refused because the room is host-only
+  /// (by the server's `control_denied`, or locally before sending).
+  final _controlDenied = StreamController<void>.broadcast();
+  Stream<void> get controlDenied => _controlDenied.stream;
+
+  /// A ready check ended: true when it started playback for everyone.
+  final _readyDone = StreamController<bool>.broadcast();
+  Stream<bool> get readyDone => _readyDone.stream;
+
+  /// Drops a ready check locally once its `endsAt` passes (in case the final
+  /// `ready_done` is missed while disconnected).
+  Timer? _readyExpiry;
+
   /// Keyboard "Enter" asks the chat input to take focus. `true` targets the
   /// fullscreen messages panel, `false` the portrait chat panel.
   final _chatFocus = StreamController<bool>.broadcast();
@@ -247,6 +275,7 @@ class WatchCubit extends Cubit<WatchState> {
         room: r,
         externalUrl: r.externalUrl,
         subtitleUrl: r.subtitleUrl,
+        myUserId: sl<AuthCubit>().state.user?.id,
       ),
     );
 
@@ -299,6 +328,12 @@ class WatchCubit extends Cubit<WatchState> {
     final room = state.room!;
     _repo.join(room.slug);
     _startVideoSource();
+    if (room.startsAt != null) loadRsvp();
+    if (_mayHaveEpisodes) loadEpisodes();
+    if (_storage.getBool(_replayPrefKey) ?? false) {
+      emit(state.copyWith(replayOn: true));
+      _startReplay();
+    }
   }
 
   /// Selects and opens the right video source for the current room — TV relay,
@@ -334,6 +369,14 @@ class WatchCubit extends Cubit<WatchState> {
       return;
     }
 
+    // The per-viewer offset only makes sense while this viewer plays their own
+    // file; once that copy is gone (deleted → streaming again) drop it, or the
+    // stream would play shifted with no control left to undo it.
+    if (_syncOffset != 0 && !canOffsetSync) {
+      _syncOffset = 0;
+      emit(state.copyWith(syncOffsetSeconds: 0));
+    }
+
     // Prefer a finished local copy: play straight from disk so this viewer never
     // buffers (and never trips the room's wait-for-slowest gate), while sync,
     // chat and reactions keep flowing over the socket exactly as for a stream.
@@ -341,7 +384,7 @@ class WatchCubit extends Cubit<WatchState> {
     if (cachedPath != null) {
       // media_kit/libmpv wants a proper file:// URI (esp. on Windows/desktop),
       // not a bare path.
-      final subPath = _cache.cachedSubtitlePath(room.slug);
+      final subPath = _cache.cachedSubtitlePath(CacheManager.keyFor(room));
       if (subPath != null) {
         emit(state.copyWith(subtitleUrl: Uri.file(subPath).toString()));
       }
@@ -396,6 +439,26 @@ class WatchCubit extends Cubit<WatchState> {
     if (videoUrl != null) _initVideo(videoUrl);
   }
 
+  /// Whether the per-viewer sync offset is offered: in `local` rooms (everyone
+  /// plays their own file), and in `download` rooms while this viewer plays a
+  /// copy they attached themselves instead of the server's file.
+  bool get canOffsetSync {
+    final room = state.room;
+    if (room == null) return false;
+    if (room.roomType.isLocal) return true;
+    return room.roomType == RoomType.download &&
+        _cache.isAttachedCopy(CacheManager.keyFor(room));
+  }
+
+  /// Title for this room's entry in the cached-videos list — with the episode
+  /// title in a series room.
+  String get cacheTitle {
+    final room = state.room;
+    if (room == null) return '';
+    final ep = state.currentEpisode;
+    return ep == null ? room.name : '${room.name} · ${ep.title}';
+  }
+
   /// A `local`-room viewer supplies their own copy of the file: import it into
   /// the on-device cache, then re-run source selection so it plays from disk.
   /// Only this viewer is affected — nothing is uploaded and no one else is told.
@@ -404,9 +467,10 @@ class WatchCubit extends Cubit<WatchState> {
     if (room == null) return;
     emit(state.copyWith(importingLocal: true));
     final imported = await _cache.importLocalFile(
-      room.slug,
+      CacheManager.keyFor(room),
       path,
-      title: room.name,
+      slug: room.slug,
+      title: cacheTitle,
       originalName: name,
     );
     if (isClosed) return;
@@ -427,7 +491,7 @@ class WatchCubit extends Cubit<WatchState> {
     if (room == null || !room.roomType.isLocal) return;
     await _player?.pause(); // stop the (about-to-be-deleted) file's audio
     _watchOnline = false;
-    await _cache.delete(room.slug);
+    await _cache.delete(CacheManager.keyFor(room));
     if (isClosed) return;
     emit(state.copyWith(needsLocalFile: true, videoReady: false));
     _startVideoSource();
@@ -616,15 +680,39 @@ class WatchCubit extends Cubit<WatchState> {
       _repo.chatThrottled.listen(_onChatThrottled),
       // Re-send anything still queued the moment the connection returns.
       _repo.connected.listen((up) {
-        if (up) _flushChatOutbox();
+        if (up) {
+          _flushChatOutbox();
+          // An episode switch may have been missed while offline.
+          if (_mayHaveEpisodes) loadEpisodes();
+        } else {
+          // Room-live state is re-sent by the server on rejoin; drop the stale
+          // copy so nothing (a hand, a lapsed ready check) gets stuck.
+          _readyExpiry?.cancel();
+          emit(state.copyWith(hands: const [], clearReadyCheck: true));
+        }
       }),
+      _repo.hands.listen((h) => emit(state.copyWith(hands: h))),
+      _repo.handRaised.listen(_onHandRaised),
+      _repo.roomHost.listen(_onRoomHost),
+      _repo.controlDenied.listen((_) => _denied()),
+      _repo.readyCheck.listen(_onReadyCheck),
+      _repo.readyDone.listen((started) {
+        _readyExpiry?.cancel();
+        emit(state.copyWith(clearReadyCheck: true));
+        if (!_readyDone.isClosed) _readyDone.add(started);
+      }),
+      _repo.resumeOffer.listen(_onResumeOffer),
+      _repo.rsvp.listen((items) => emit(state.copyWith(rsvp: items))),
+      _repo.episodeChanged.listen(_applyEpisode),
+      _repo.episodesChanged.listen((_) => loadEpisodes()),
       _repo.viewerCount.listen((n) => emit(state.copyWith(viewerCount: n))),
       _repo.presence.listen(_onPresence),
       _repo.waitState.listen((u) => emit(state.copyWith(waiting: u))),
       _repo.sourceChanged.listen(_onSourceChanged),
       _repo.subtitleChanged.listen((f) {
         final url = AppConfig.subtitleUrl(f);
-        emit(state.copyWith(subtitleUrl: url));
+        // '' = the room (e.g. the new episode) has no subtitle any more.
+        emit(state.copyWith(subtitleUrl: url, clearSubtitleUrl: url == null));
         // External rooms render their own overlay; file rooms hand the track
         // straight to the player.
         if (!state.isExternal) _applySubtitleToPlayer(url);
@@ -989,7 +1077,14 @@ class WatchCubit extends Cubit<WatchState> {
   }
 
   void _onSync(PlaybackSync s) {
-    emit(state.copyWith(lastSync: s));
+    emit(
+      state.copyWith(
+        lastSync: s,
+        // The room moved on (someone pressed play or seeked): the "continue
+        // from" offer no longer applies.
+        clearResumeOffer: s.isPlaying || s.currentTime > 5,
+      ),
+    );
     if (state.isExternal) {
       // Embed rooms can't be seeked cross-origin; the WebView simply tracks
       // the virtual clock (lastSync) for the subtitle overlay.
@@ -1016,9 +1111,17 @@ class WatchCubit extends Cubit<WatchState> {
     }
   }
 
-  void _onSourceChanged(dynamic change) {
-    final url = change.url as String;
-    final s = change.sync as PlaybackSync;
+  void _onSourceChanged(SourceChange change) {
+    // A series room switching episode: reload the player on the new file
+    // (`episode_changed` follows with the same data and is then a no-op).
+    final episode = change.episode;
+    if (episode != null && !state.isExternal) {
+      _applyEpisode(episode);
+      return;
+    }
+    final url = change.url;
+    final s = change.sync;
+    _resetReplay();
     emit(
       state.copyWith(
         externalUrl: url,
@@ -1084,7 +1187,20 @@ class WatchCubit extends Cubit<WatchState> {
   /// so a viewer's local offset never shifts anyone else.
   double get _canonicalSeconds => _seconds - _syncOffset;
 
+  /// Host-only room and this viewer isn't a host: refuse locally (the server
+  /// would refuse too) and tell the UI. Returns true when blocked.
+  bool _blocked() {
+    if (state.canControl) return false;
+    _denied();
+    return true;
+  }
+
+  void _denied() {
+    if (!_controlDenied.isClosed) _controlDenied.add(null);
+  }
+
   Future<void> togglePlay() async {
+    if (_blocked()) return;
     final p = _player;
     if (p == null) return;
     if (p.state.playing) {
@@ -1102,6 +1218,7 @@ class WatchCubit extends Cubit<WatchState> {
       emit(state.copyWith(position: position));
 
   Future<void> seekTo(Duration position) async {
+    if (_blocked()) return;
     final p = _player;
     if (p == null) return;
     await p.seek(position);
@@ -1140,6 +1257,7 @@ class WatchCubit extends Cubit<WatchState> {
   /// Skip by [delta] (e.g. ±10s), clamped to the video's bounds. Like a manual
   /// seek, this syncs the whole room via the `control` event.
   Future<void> seekBy(Duration delta) async {
+    if (_blocked()) return;
     final p = _player;
     if (p == null) return;
     final dur = p.state.duration;
@@ -1150,6 +1268,7 @@ class WatchCubit extends Cubit<WatchState> {
   }
 
   Future<void> setRate(double rate) async {
+    if (_blocked()) return;
     final p = _player;
     if (p == null) return;
     await p.setRate(rate);
@@ -1512,7 +1631,10 @@ class WatchCubit extends Cubit<WatchState> {
     emit(state.copyWith(sessionReactions: [...state.sessionReactions, e]));
   }
 
-  void requestResync() => _repo.requestResync();
+  void requestResync() {
+    if (_blocked()) return;
+    _repo.requestResync();
+  }
 
   /// Toggles the per-user touch lock (local only — never sent to the room).
   /// While locked, [VideoSurface] ignores taps on the video and its playback
@@ -1521,6 +1643,7 @@ class WatchCubit extends Cubit<WatchState> {
       emit(state.copyWith(controlsLocked: !state.controlsLocked));
 
   void changeSource(String url) {
+    if (_blocked()) return;
     final trimmed = url.trim();
     if (trimmed.isEmpty || !trimmed.startsWith('http')) return;
     _repo.changeSource(trimmed);
@@ -1561,6 +1684,739 @@ class WatchCubit extends Cubit<WatchState> {
       }
       return null;
     });
+  }
+
+  // ===========================================================================
+  // Raise hand · host-only · ready check · resume · schedule · RSVP
+  // ===========================================================================
+
+  /// This client's socket id right now (changes on reconnect).
+  String? get mySocketId => _repo.socketId;
+
+  /// The presence entry for a socket id (name + avatar), or null.
+  PresenceUser? presenceById(String socketId) {
+    for (final u in state.presence) {
+      if (u.id == socketId) return u;
+    }
+    return null;
+  }
+
+  /// Whether my hand is currently up (my socket id is in `hands`).
+  bool get myHandUp {
+    final id = _repo.socketId;
+    return id != null && state.hands.any((h) => h.id == id);
+  }
+
+  void toggleHand() => _repo.raiseHand(!myHandUp);
+
+  /// Someone else raised a hand: banner + a short alert sound and tap. Played
+  /// here (once), not in the banner widget — the room and fullscreen stacks
+  /// can both be mounted at the same time.
+  void _onHandRaised(RaisedHand h) {
+    if (h.id.isNotEmpty && h.id == _repo.socketId) return;
+    if (!_handAlerts.isClosed) _handAlerts.add(h);
+    // `alert` only sounds on desktop; phones ignore it, so add the system
+    // click there (no extra audio package needed). Plus a light tap.
+    SystemSound.play(SystemSoundType.alert);
+    SystemSound.play(SystemSoundType.click);
+    HapticFeedback.lightImpact();
+  }
+
+  void _onRoomHost(RoomHostInfo info) {
+    final room = state.room;
+    emit(
+      state.copyWith(
+        hostUserIds: info.hostUserIds,
+        room: room?.copyWith(hostOnly: info.hostOnly),
+      ),
+    );
+    // A non-host can't act on a resume offer in a host-only room.
+    if (!state.canControl && state.resumeOffer != null) {
+      emit(state.copyWith(clearResumeOffer: true));
+    }
+  }
+
+  void _onReadyCheck(ReadyCheck check) {
+    _readyExpiry?.cancel();
+    // Re-base `endsAt` on this device's clock: a phone whose clock is off from
+    // the server's must still show a fresh check (it lasts at most 60 s).
+    var left = check.endsAt.difference(DateTime.now());
+    if (left <= Duration.zero || left > const Duration(seconds: 60)) {
+      left = const Duration(seconds: 60);
+    }
+    final local = ReadyCheck(
+      by: check.by,
+      byName: check.byName,
+      endsAt: DateTime.now().add(left),
+      users: check.users,
+    );
+    emit(state.copyWith(readyCheck: local));
+    _readyExpiry = Timer(left + const Duration(seconds: 2), () {
+      if (!isClosed) emit(state.copyWith(clearReadyCheck: true));
+    });
+  }
+
+  /// True when I started the running ready check.
+  bool get isReadyStarter {
+    final id = _repo.socketId;
+    final check = state.readyCheck;
+    return id != null && check != null && check.by == id;
+  }
+
+  /// My answer in the running ready check (null = not answered yet).
+  bool? get myReadyAnswer {
+    final id = _repo.socketId;
+    final check = state.readyCheck;
+    if (id == null || check == null) return null;
+    for (final u in check.users) {
+      if (u.id == id) return u.ready;
+    }
+    return null;
+  }
+
+  void startReadyCheck() {
+    if (_blocked()) return;
+    _repo.readyStart();
+  }
+
+  void answerReady(bool ready) => _repo.readyAnswer(ready);
+  void forceReadyStart() => _repo.readyForce();
+  void cancelReadyCheck() => _repo.readyCancel();
+
+  void _onResumeOffer(double position) {
+    final room = state.room;
+    if (room == null || room.isTv || room.isExternal) return;
+    if (!state.canControl) return;
+    emit(state.copyWith(resumeOffer: position));
+  }
+
+  void dismissResume() => emit(state.copyWith(clearResumeOffer: true));
+
+  /// "Continue from …": seek the whole room forward to the saved position with
+  /// the normal `control seek`. Playback then starts the usual way.
+  Future<void> acceptResume() async {
+    final position = state.resumeOffer;
+    emit(state.copyWith(clearResumeOffer: true));
+    if (position == null || _blocked()) return;
+    final target = Duration(milliseconds: (position * 1000).round());
+    if (_player != null && state.videoReady) {
+      await seekTo(target);
+      return;
+    }
+    // Player not open yet: tell the room now, and land there locally once the
+    // media opens (the server doesn't echo a control back to its sender).
+    _repo.sendControl(action: 'seek', currentTime: position);
+    _pendingSync = PlaybackSync(
+      isPlaying: false,
+      currentTime: position,
+      playbackRate: state.playbackRate,
+      serverTime: DateTime.now().millisecondsSinceEpoch,
+    );
+  }
+
+  RoomExtrasRemoteDataSource get _extras => sl<RoomExtrasRemoteDataSource>();
+
+  /// Maps a failed room-extras request to a translation key.
+  static String _extrasError(Object e) {
+    if (e is ServerException) {
+      switch (e.serverMessage) {
+        case 'not_room_manager':
+          return TranslationKeys.roomNotManager;
+        case 'time_out_of_range':
+        case 'invalid_time':
+          return TranslationKeys.roomScheduleOutOfRange;
+        case 'episode_is_current':
+          return TranslationKeys.roomEpisodeIsCurrent;
+        case 'episodes_not_supported':
+          return TranslationKeys.roomEpisodesNotSupported;
+        case 'episode_link_unsupported':
+          return TranslationKeys.roomEpisodeLinkUnsupported;
+        case 'episode_not_found':
+          return TranslationKeys.roomEpisodeNotFound;
+        case 'title_required':
+          return TranslationKeys.roomEpisodeTitleRequired;
+        case 'host_only':
+          return TranslationKeys.roomHostOnlyLocked;
+        case 'operation_canceled':
+          return TranslationKeys.operationCanceled;
+      }
+      // 422 "Please choose a video file or paste a link." (plain text).
+      if (e.statusCode == 422 && (e.serverMessage ?? '').contains(' ')) {
+        return TranslationKeys.roomEpisodeNeedsSource;
+      }
+      return e.message;
+    }
+    return TranslationKeys.errorUnknown;
+  }
+
+  /// Room creator (host) only: turn host-only playback on/off. Null on success, else a
+  /// translation key.
+  Future<String?> setHostOnly(bool on) async {
+    final room = state.room;
+    if (room == null) return TranslationKeys.errorUnknown;
+    try {
+      final saved = await _extras.updateSettings(room.slug, hostOnly: on);
+      if (isClosed) return null;
+      final current = state.room;
+      if (current != null) emit(state.copyWith(room: current.copyWith(hostOnly: saved.hostOnly)));
+      return null;
+    } catch (e) {
+      return _extrasError(e);
+    }
+  }
+
+  /// Room creator (host) only: set (or with null, clear) the room's scheduled watch time.
+  /// Null on success, else a translation key.
+  Future<String?> setSchedule(DateTime? startsAt) async {
+    final room = state.room;
+    if (room == null) return TranslationKeys.errorUnknown;
+    try {
+      final saved = await _extras.updateSettings(
+        room.slug,
+        startsAt: startsAt,
+        clearStartsAt: startsAt == null,
+      );
+      if (isClosed) return null;
+      final current = state.room;
+      if (current != null) {
+        emit(
+          state.copyWith(
+            room: current.copyWith(
+              startsAt: saved.startsAt,
+              clearStartsAt: saved.startsAt == null,
+            ),
+          ),
+        );
+      }
+      if (saved.startsAt != null) loadRsvp();
+      return null;
+    } catch (e) {
+      return _extrasError(e);
+    }
+  }
+
+  /// Loads the "who's coming" list (best-effort; socket `rsvp` keeps it fresh).
+  Future<void> loadRsvp() async {
+    final slug = state.room?.slug;
+    if (slug == null || slug.isEmpty) return;
+    try {
+      final items = await _extras.getRsvp(slug);
+      if (!isClosed) emit(state.copyWith(rsvp: items));
+    } catch (_) {
+      /* keep the current list */
+    }
+  }
+
+  /// My RSVP answer (null when I haven't answered).
+  RsvpAnswer? get myRsvp {
+    final me = state.myUserId;
+    if (me == null) return null;
+    for (final i in state.rsvp) {
+      if (i.userId == me) return i.answer;
+    }
+    return null;
+  }
+
+  /// Answers "coming" / "later"; tapping the current answer again withdraws
+  /// it. Null on success, else a translation key.
+  Future<String?> answerRsvp(RsvpAnswer answer) async {
+    final slug = state.room?.slug;
+    if (slug == null || slug.isEmpty) return TranslationKeys.errorUnknown;
+    final next = myRsvp == answer ? null : answer.name;
+    try {
+      final items = await _extras.setRsvp(slug, next);
+      if (!isClosed) emit(state.copyWith(rsvp: items));
+      return null;
+    } catch (e) {
+      return _extrasError(e);
+    }
+  }
+
+  // ===========================================================================
+  // Series rooms (episodes)
+  // ===========================================================================
+
+  /// Transient messages (translation keys) for a snackbar — e.g. an episode
+  /// added by link finished, or failed.
+  final _notices = StreamController<String>.broadcast();
+  Stream<String> get notices => _notices.stream;
+
+  void _notice(String key) {
+    if (!_notices.isClosed) _notices.add(key);
+  }
+
+  Timer? _episodeJobPoll;
+
+  /// Upload / download / local rooms can be (or become) a series, even when
+  /// the room object we opened with predates it.
+  bool get _mayHaveEpisodes {
+    final room = state.room;
+    if (room == null) return false;
+    if (room.isSeries) return true;
+    final t = room.roomType;
+    return t == RoomType.upload || t == RoomType.download || t == RoomType.local;
+  }
+
+  /// Re-fetches the episode list (on entry, `episodes_changed`, after a switch).
+  Future<void> loadEpisodes() async {
+    final slug = state.room?.slug;
+    if (slug == null || slug.isEmpty) return;
+    try {
+      final list = await _extras.getEpisodes(slug);
+      if (!isClosed) await _applyEpisodeList(list);
+    } catch (_) {
+      /* keep the current list */
+    }
+  }
+
+  Future<void> _applyEpisodeList(EpisodeList list) async {
+    final room = state.room;
+    if (room == null) return;
+    final current = list.currentEpisodeId;
+    if (current != null && room.currentEpisodeId == null) {
+      // The room became a series. If it still plays the file this device
+      // knew, that file is now the current episode: keep this device's copy
+      // under that episode's key. If it moved on meanwhile (e.g. switched
+      // while we were away), load the episode it plays now instead.
+      final res = await _getRoom(room.slug);
+      if (isClosed) return;
+      final fresh = res.fold((_) => null, (r) => r);
+      if (fresh == null || fresh.currentEpisodeId != current) {
+        emit(state.copyWith(episodes: list.items));
+        return;
+      }
+      if (fresh.videoFilename == room.videoFilename) {
+        await _cache.rekey(room.slug, CacheManager.episodeKey(room.slug, current));
+        if (isClosed) return;
+        final cur = state.room ?? room;
+        emit(
+          state.copyWith(
+            episodes: list.items,
+            room: cur.copyWith(currentEpisodeId: current, videoSize: fresh.videoSize),
+          ),
+        );
+      } else {
+        emit(state.copyWith(episodes: list.items));
+        await _applyEpisode(
+          EpisodeChange(
+            episodeId: current,
+            title: '',
+            videoFilename: fresh.videoFilename,
+            subtitleFilename: fresh.subtitleFilename,
+            currentTime: fresh.lastPosition ?? 0,
+          ),
+        );
+      }
+      return;
+    }
+    emit(state.copyWith(episodes: list.items));
+    if (current != null && room.currentEpisodeId != null && current != room.currentEpisodeId) {
+      // A switch we missed (e.g. while disconnected): load it now.
+      final res = await _getRoom(room.slug);
+      if (isClosed) return;
+      res.fold((_) {}, (r) {
+        if (r.currentEpisodeId != current) return;
+        _applyEpisode(
+          EpisodeChange(
+            episodeId: current,
+            title: '',
+            videoFilename: r.videoFilename,
+            subtitleFilename: r.subtitleFilename,
+            currentTime: r.lastPosition ?? 0,
+          ),
+        );
+      });
+    }
+  }
+
+  /// The room switched to another episode: load its file (from this device's
+  /// copy of that episode if there is one), at the episode's position, paused.
+  /// In a `local` room the viewer is asked for their own file again.
+  Future<void> _applyEpisode(EpisodeChange c) async {
+    final room = state.room;
+    if (room == null || room.isExternal || room.isTv) return;
+    final same =
+        room.currentEpisodeId == c.episodeId && room.videoFilename == c.videoFilename;
+    if (same) {
+      // Already applied (source_changed came first): just refresh.
+      loadEpisodes();
+      return;
+    }
+    final at = c.currentTime;
+    final subtitle = AppConfig.subtitleUrl(c.subtitleFilename);
+    _watchOnline = false;
+    _resetReplay();
+    emit(
+      state.copyWith(
+        room: room.copyWith(
+          currentEpisodeId: c.episodeId,
+          videoFilename: c.videoFilename,
+          clearVideoFilename: c.videoFilename == null,
+          subtitleFilename: c.subtitleFilename,
+          lastPosition: at,
+          clearVideoSize: true,
+        ),
+        videoReady: false,
+        videoError: false,
+        needsLocalFile: false,
+        isPlaying: false,
+        position: Duration(milliseconds: (at * 1000).round()),
+        duration: Duration.zero,
+        subtitleUrl: subtitle,
+        clearSubtitleUrl: subtitle == null,
+        clearResumeOffer: true,
+      ),
+    );
+    // Land paused at the episode's position once the new media opens.
+    _pendingSync = PlaybackSync(
+      isPlaying: false,
+      currentTime: at,
+      playbackRate: 1,
+      serverTime: DateTime.now().millisecondsSinceEpoch,
+    );
+    try {
+      await _player?.pause();
+    } catch (_) {/* player already gone */}
+    if (isClosed) return;
+    _startVideoSource();
+    loadEpisodes();
+    _refreshVideoSize();
+  }
+
+  /// `videoSize` belongs to the current episode — re-read it after a switch.
+  Future<void> _refreshVideoSize() async {
+    final slug = state.room?.slug;
+    if (slug == null) return;
+    final res = await _getRoom(slug);
+    if (isClosed) return;
+    res.fold((_) {}, (r) {
+      final cur = state.room;
+      if (cur == null || cur.currentEpisodeId != r.currentEpisodeId) return;
+      emit(state.copyWith(room: cur.copyWith(videoSize: r.videoSize)));
+    });
+  }
+
+  /// Switches the whole room to [e]. Anyone may, except in a host-only room
+  /// (hosts only). Null on success, else a translation key.
+  Future<String?> playEpisode(Episode e) async {
+    final slug = state.room?.slug;
+    if (slug == null) return TranslationKeys.errorUnknown;
+    if (_blocked()) return null;
+    try {
+      final list = await _extras.playEpisode(slug, e.id);
+      if (!isClosed) await _applyEpisodeList(list);
+      return null;
+    } catch (err) {
+      return _extrasError(err);
+    }
+  }
+
+  Future<String?> playNextEpisode() async {
+    final next = state.nextEpisode;
+    return next == null ? null : playEpisode(next);
+  }
+
+  Future<String?> playPreviousEpisode() async {
+    final prev = state.previousEpisode;
+    return prev == null ? null : playEpisode(prev);
+  }
+
+  /// Room creator (host): rename an episode. Null on success, else a translation key.
+  Future<String?> renameEpisode(int id, String title) async {
+    final slug = state.room?.slug;
+    if (slug == null) return TranslationKeys.errorUnknown;
+    try {
+      final list = await _extras.updateEpisode(slug, id, title: title.trim());
+      if (!isClosed) await _applyEpisodeList(list);
+      return null;
+    } catch (e) {
+      return _extrasError(e);
+    }
+  }
+
+  /// Room creator (host): delete an episode (not the current one) and this device's copy
+  /// of it. Null on success, else a translation key.
+  Future<String?> deleteEpisode(int id) async {
+    final slug = state.room?.slug;
+    if (slug == null) return TranslationKeys.errorUnknown;
+    try {
+      final list = await _extras.deleteEpisode(slug, id);
+      if (isClosed) return null;
+      await _applyEpisodeList(list);
+      await _cache.delete(CacheManager.episodeKey(slug, id));
+      return null;
+    } catch (e) {
+      return _extrasError(e);
+    }
+  }
+
+  /// Room creator (host): upload a file from this device as a new episode. Shows in the
+  /// operations panel (cancellable there) and as [WatchState.episodeTask].
+  /// Null on success, else a translation key.
+  Future<String?> addEpisodeFile(String path, {required String title, String? fileName}) async {
+    final room = state.room;
+    if (room == null) return TranslationKeys.errorUnknown;
+    if (state.episodeTask != null) return TranslationKeys.roomEpisodeBusy;
+    final ops = sl<OperationsCubit>();
+    final opId = 'episode_${DateTime.now().microsecondsSinceEpoch}';
+    final label = title.isEmpty ? room.name : '${room.name} · $title';
+    final token = ops.beginUpload(opId, label);
+    emit(state.copyWith(episodeTask: EpisodeTask(title: label, isLink: false, progress: 0)));
+    try {
+      final id = await _extras.addEpisodeFile(
+        room.slug,
+        filePath: path,
+        title: title,
+        cancelToken: token,
+        onSendProgress: (sent, total) {
+          ops.updateUpload(opId, sent, total);
+          if (total > 0 && !isClosed && state.episodeTask != null) {
+            emit(state.copyWith(episodeTask: EpisodeTask(title: label, isLink: false, progress: sent / total)));
+          }
+        },
+      );
+      ops.finishUpload(opId, slug: room.slug);
+      // The uploader already has the file: keep it as this device's copy of
+      // the new episode, so it plays from disk once switched to.
+      if (id != null && room.roomType != RoomType.download) {
+        unawaited(
+          _cache.importLocalFile(
+            CacheManager.episodeKey(room.slug, id),
+            path,
+            slug: room.slug,
+            title: title.isEmpty ? room.name : '${room.name} · $title',
+            originalName: fileName,
+          ),
+        );
+      }
+      if (isClosed) return null;
+      emit(state.copyWith(clearEpisodeTask: true));
+      await loadEpisodes();
+      return null;
+    } catch (e) {
+      final key = _extrasError(e);
+      ops.failUpload(opId, key);
+      if (!isClosed) emit(state.copyWith(clearEpisodeTask: true));
+      return key;
+    }
+  }
+
+  /// Room creator (host): have the server download [url] as a new episode, then poll the
+  /// job (it also shows in the operations panel). Null once started, else a
+  /// translation key; the outcome arrives on [notices].
+  Future<String?> addEpisodeLink(String url, {required String title}) async {
+    final room = state.room;
+    if (room == null) return TranslationKeys.errorUnknown;
+    if (state.episodeTask != null) return TranslationKeys.roomEpisodeBusy;
+    try {
+      final jobId = await _extras.addEpisodeLink(room.slug, title: title, videoUrl: url.trim());
+      if (isClosed) return null;
+      final label = title.isEmpty ? room.name : '${room.name} · $title';
+      emit(state.copyWith(episodeTask: EpisodeTask(title: label, isLink: true)));
+      sl<OperationsCubit>().refresh();
+      _pollEpisodeJob(jobId, label);
+      return null;
+    } catch (e) {
+      return _extrasError(e);
+    }
+  }
+
+  void _pollEpisodeJob(String jobId, String label) {
+    _episodeJobPoll?.cancel();
+    var failures = 0;
+    var inFlight = false;
+    _episodeJobPoll = Timer.periodic(const Duration(seconds: 1), (t) async {
+      if (inFlight) return;
+      inFlight = true;
+      final res = await sl<DownloadProgressUseCase>()(jobId);
+      inFlight = false;
+      if (isClosed || !t.isActive) {
+        t.cancel();
+        return;
+      }
+      res.fold(
+        (_) {
+          // A few misses are transient; a job that stays gone has ended.
+          if (++failures < 5) return;
+          t.cancel();
+          emit(state.copyWith(clearEpisodeTask: true));
+          _notice(TranslationKeys.roomEpisodeAddFailed);
+        },
+        (DownloadProgress p) {
+          failures = 0;
+          if (p.isDone) {
+            t.cancel();
+            emit(state.copyWith(clearEpisodeTask: true));
+            _notice(TranslationKeys.roomEpisodeAdded);
+            loadEpisodes();
+          } else if (p.isError) {
+            t.cancel();
+            emit(state.copyWith(clearEpisodeTask: true));
+            _notice(TranslationKeys.roomEpisodeAddFailed);
+          } else if (state.episodeTask != null) {
+            emit(
+              state.copyWith(
+                episodeTask: EpisodeTask(
+                  title: label,
+                  isLink: true,
+                  progress: p.percent == null ? null : p.percent! / 100,
+                ),
+              ),
+            );
+          }
+        },
+      );
+    });
+  }
+
+  // ===========================================================================
+  // Replay — recorded chat + reactions fly over the video at their moment
+  // ===========================================================================
+
+  static const _replayPrefKey = 'room_replay_reactions';
+
+  /// How far ahead of the playhead each fetch reaches (seconds).
+  static const _replayWindow = 300.0;
+
+  /// Most replayed items fired per tick, so a burst doesn't flood the screen.
+  static const _replayPerTick = 6;
+
+  /// Replayed chat for the portrait player's flyover (fullscreen / PiP get it
+  /// through [incomingChat]).
+  final _replayChat = StreamController<ChatMessage>.broadcast();
+  Stream<ChatMessage> get replayChat => _replayChat.stream;
+
+  Timer? _replayTimer;
+  final List<ReplayEvent> _replayQueue = [];
+  final Set<int> _replayFired = {};
+  double _replayLastPos = -1;
+
+  /// Fetched up to this video time; -1 = nothing fetched yet.
+  double _replayFetchedTo = -1;
+
+  bool _replayFetching = false;
+  DateTime? _replayRetryAt;
+
+  /// Bumped on every reset; a fetch from an older generation is discarded.
+  int _replayGen = 0;
+
+  /// Turns replay on/off (remembered on this device).
+  void toggleReplay() {
+    final on = !state.replayOn;
+    _storage.setBool(_replayPrefKey, on);
+    emit(state.copyWith(replayOn: on));
+    if (on) {
+      _startReplay();
+    } else {
+      _replayTimer?.cancel();
+      _replayTimer = null;
+      _resetReplay();
+    }
+  }
+
+  void _startReplay() {
+    _resetReplay();
+    _replayTimer ??= Timer.periodic(const Duration(milliseconds: 400), (_) => _replayTick());
+  }
+
+  /// Forget everything fetched (seek, episode / source change); the next tick
+  /// refetches from the playhead.
+  void _resetReplay() {
+    _replayGen++;
+    _replayQueue.clear();
+    _replayFired.clear();
+    _replayLastPos = -1;
+    _replayFetchedTo = -1;
+    _replayFetching = false;
+    _replayRetryAt = null;
+  }
+
+  /// The room's playback position (canonical seconds), or null when unknown.
+  double? get _replayPosition {
+    if (state.isLive) return null;
+    if (state.isExternal) return state.lastSync?.effectiveTime();
+    if (_player == null || !state.videoReady) return null;
+    return _canonicalSeconds;
+  }
+
+  void _replayTick() {
+    if (isClosed || !state.replayOn) return;
+    final pos = _replayPosition;
+    if (pos == null) return;
+    final last = _replayLastPos;
+    if (last < 0 || pos < last - 1 || pos - last > 3) {
+      // First tick or a seek: start over from here, skipping what was jumped.
+      _resetReplay();
+      _replayLastPos = pos;
+      _fetchReplay();
+      return;
+    }
+    var fired = 0;
+    while (_replayQueue.isNotEmpty && _replayQueue.first.videoTime <= pos && fired < _replayPerTick) {
+      _fireReplay(_replayQueue.removeAt(0));
+      fired++;
+    }
+    _replayLastPos = pos;
+    if (_replayFetchedTo >= 0 && pos > _replayFetchedTo - 60) _fetchReplay();
+  }
+
+  Future<void> _fetchReplay() async {
+    final slug = state.room?.slug;
+    if (slug == null || _replayFetching) return;
+    final retry = _replayRetryAt;
+    if (retry != null && DateTime.now().isBefore(retry)) return;
+    _replayFetching = true;
+    final gen = _replayGen;
+    // Each window starts where the previous one ended (or at the playhead),
+    // never at an older item — events recorded live since then must not come
+    // back as a burst.
+    final windowFrom = _replayFetchedTo >= 0 ? _replayFetchedTo : _replayLastPos;
+    final to = windowFrom + _replayWindow;
+    var from = windowFrom;
+    int? afterId;
+    try {
+      // Pages of 500 inside this window, strictly after the last item (time,
+      // id). Capped, and stops if a page doesn't move the cursor.
+      for (var page = 0; page < 20; page++) {
+        final items = await _extras.getEvents(slug, from: from, to: to, afterId: afterId);
+        if (isClosed || gen != _replayGen) return;
+        final queued = {for (final q in _replayQueue) q.id};
+        final floor = _replayLastPos - 2;
+        for (final e in items) {
+          if (e.videoTime < floor) continue; // already behind the playhead
+          if (_replayFired.contains(e.id) || queued.contains(e.id)) continue;
+          _replayQueue.add(e);
+        }
+        if (items.length < 500) break;
+        final last = items.last;
+        if (last.id == afterId) break;
+        from = last.videoTime;
+        afterId = last.id;
+      }
+      _replayQueue.sort((a, b) => a.videoTime.compareTo(b.videoTime));
+      _replayFetchedTo = to;
+    } catch (_) {
+      if (gen == _replayGen) _replayRetryAt = DateTime.now().add(const Duration(seconds: 15));
+    } finally {
+      if (gen == _replayGen) _replayFetching = false;
+    }
+  }
+
+  void _fireReplay(ReplayEvent e) {
+    if (!_replayFired.add(e.id)) return;
+    if (e.isChat) {
+      final m = ChatMessage(
+        id: 'replay-${e.id}',
+        name: e.name,
+        text: e.body,
+        ts: DateTime.now().millisecondsSinceEpoch,
+        replay: true,
+      );
+      if (!_incomingChat.isClosed) _incomingChat.add(m);
+      if (!_replayChat.isClosed) _replayChat.add(m);
+    } else if (!_reactions.isClosed) {
+      _reactions.add(ReactionEvent(emoji: e.body, id: 'replay-${e.id}', name: e.name, replay: true));
+    }
   }
 
   // ===========================================================================
@@ -1644,6 +2500,9 @@ class WatchCubit extends Cubit<WatchState> {
     _bufferDebounce?.cancel();
     _torrentStallTimer?.cancel();
     _selfTypingIdle?.cancel();
+    _readyExpiry?.cancel();
+    _episodeJobPoll?.cancel();
+    _replayTimer?.cancel();
     for (final t in _sendTimers.values) {
       t.cancel();
     }
@@ -1668,6 +2527,11 @@ class WatchCubit extends Cubit<WatchState> {
     await _incomingChat.close();
     await _presenceNotices.close();
     await _chatFocus.close();
+    await _handAlerts.close();
+    await _controlDenied.close();
+    await _readyDone.close();
+    await _notices.close();
+    await _replayChat.close();
     return super.close();
   }
 }

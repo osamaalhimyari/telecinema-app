@@ -30,6 +30,7 @@ class GroupModel {
       // a group the user already belongs to.
       isMember: json['isMember'] is bool ? json['isMember'] as bool : true,
       isLegacy: json['isLegacy'] == true,
+      muted: json['muted'] == true,
     );
   }
 

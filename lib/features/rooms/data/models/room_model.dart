@@ -35,6 +35,11 @@ class RoomModel {
         imdbId: _nullableString(json['imdbId']),
         groupId: _nullableInt(json['groupId']),
         createdBy: _nullableInt(json['createdBy']),
+        hostOnly: json['hostOnly'] == true || json['hostOnly'] == 1,
+        startsAt: DateTime.tryParse(json['startsAt']?.toString() ?? '')?.toLocal(),
+        lastPosition: (json['lastPosition'] as num?)?.toDouble(),
+        currentEpisodeId: _nullableInt(json['currentEpisodeId']),
+        videoSize: _nullableInt(json['videoSize']),
       ),
     );
   }

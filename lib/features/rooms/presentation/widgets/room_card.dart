@@ -6,10 +6,11 @@ import '/core/localization/translation_keys.dart';
 import '/logic/favorites/favorites_cubit.dart';
 import '/logic/favorites/favorites_state.dart';
 import '../../domain/entities/room.dart';
+import 'room_schedule_chip.dart';
 import 'room_thumbnail.dart';
 
 /// A single room tile in the home grid: thumbnail, name, live viewer badge and
-/// password/embed markers.
+/// password/embed markers, and the scheduled start while it is ahead.
 class RoomCard extends StatelessWidget {
   const RoomCard({super.key, required this.room, required this.onTap});
 
@@ -54,11 +55,23 @@ class RoomCard extends StatelessWidget {
                     style: context.text.titleSmall,
                   ),
                   const SizedBox(height: 2),
-                  Text(
-                    room.viewCountLabel ?? '',
-                    style: context.text.bodySmall,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
+                  Row(
+                    children: [
+                      Flexible(
+                        child: RoomScheduleChip(
+                          startsAt: room.startsAt,
+                          margin: const EdgeInsetsDirectional.only(end: 6),
+                        ),
+                      ),
+                      Expanded(
+                        child: Text(
+                          room.viewCountLabel ?? '',
+                          style: context.text.bodySmall,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
+                    ],
                   ),
                 ],
               ),

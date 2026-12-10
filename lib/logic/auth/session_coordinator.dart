@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import '/core/auth/auth_session.dart';
+import '/features/push/data/push_service.dart';
 import '/core/config/app_config.dart';
 import '/features/cache/data/cache_manager.dart';
 import '/features/emojis/presentation/bloc/emoji_catalog_cubit.dart';
@@ -8,6 +9,7 @@ import '/features/favorites/presentation/bloc/catalog_favorites_cubit.dart';
 import '/features/groups/presentation/bloc/groups_cubit.dart';
 import '/features/memes/presentation/bloc/meme_library_cubit.dart';
 import '/features/operations/presentation/bloc/operations_cubit.dart';
+import '/features/quick_messages/data/quick_messages_store.dart';
 import '/logic/favorites/favorites_cubit.dart';
 import '/logic/identity/identity_cubit.dart';
 import '/logic/socket/socket_cubit.dart';
@@ -34,7 +36,11 @@ class SessionCoordinator {
     required this.roomStars,
     required this.cache,
     required this.storage,
-  });
+    required this.push,
+    required this.quickMessages,
+  }) {
+    AuthSession.beforeSignOut = push.beforeSignOut;
+  }
 
   final AuthCubit auth;
   final SocketCubit socket;
@@ -47,6 +53,8 @@ class SessionCoordinator {
   final FavoritesCubit roomStars;
   final CacheManager cache;
   final KeyValueStorage storage;
+  final PushService push;
+  final QuickMessagesStore quickMessages;
 
   StreamSubscription<AuthState>? _sub;
   int? _userId;
@@ -63,7 +71,7 @@ class SessionCoordinator {
       if (_userId != user.id) {
         _userId = user.id;
         _token = AuthSession.token;
-        _onSignedIn(user.name);
+        _onSignedIn(user.id, user.name);
       } else if (_token != AuthSession.token) {
         // Same account, new token (silent re-auth): the open socket still
         // carries the old one — reopen it with the new handshake.
@@ -77,13 +85,15 @@ class SessionCoordinator {
     }
   }
 
-  void _onSignedIn(String accountName) {
+  void _onSignedIn(int userId, String accountName) {
     identity.useAccountName(accountName);
+    quickMessages.onSignedIn(userId);
     groups.load();
     catalogFavorites.load();
     operations.start();
     emojis.load();
     memes.load();
+    push.onSignedIn();
   }
 
   Future<void> _onSignedOut() async {
@@ -92,6 +102,8 @@ class SessionCoordinator {
     catalogFavorites.reset();
     operations.stop();
     roomStars.clear();
+    // The list is cached per user id, so it is only dropped from memory.
+    quickMessages.onSignedOut();
     await identity.clear();
     // Downloaded / attached videos belong to the account that fetched them.
     await cache.deleteAll();

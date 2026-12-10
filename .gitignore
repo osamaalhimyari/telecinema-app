@@ -47,3 +47,7 @@ app.*.map.json
 # External API endpoints + trackers — kept out of version control.
 # Copy endpoints.example.dart to endpoints.dart and fill in the values.
 /lib/core/config/endpoints.dart
+
+# Firebase config — kept local, never pushed
+android/app/google-services.json
+ios/Runner/GoogleService-Info.plist

@@ -1,8 +1,11 @@
+import 'dart:typed_data';
+
 import '../../domain/entities/chat_message.dart';
 import '../../domain/entities/draw_event.dart';
 import '../../domain/entities/playback_sync.dart';
 import '../../domain/entities/presence_user.dart';
 import '../../domain/entities/reaction_event.dart';
+import '../../domain/entities/room_extras.dart';
 import '../../domain/entities/source_change.dart';
 import '../../domain/entities/subtitle_settings.dart';
 import '../../domain/entities/typing_event.dart';
@@ -57,6 +60,30 @@ class WatchRepositoryImpl implements WatchRepository {
   Stream<void> get accessRevoked => _ds.accessRevoked;
   @override
   Stream<VoiceEvent> get voice => _ds.voice;
+  @override
+  Stream<LiveEvent> get live => _ds.live;
+  @override
+  Stream<List<RaisedHand>> get hands => _ds.hands;
+  @override
+  Stream<RaisedHand> get handRaised => _ds.handRaised;
+  @override
+  Stream<RoomHostInfo> get roomHost => _ds.roomHost;
+  @override
+  Stream<String> get controlDenied => _ds.controlDenied;
+  @override
+  Stream<ReadyCheck> get readyCheck => _ds.readyCheck;
+  @override
+  Stream<bool> get readyDone => _ds.readyDone;
+  @override
+  Stream<double> get resumeOffer => _ds.resumeOffer;
+  @override
+  Stream<List<RsvpItem>> get rsvp => _ds.rsvp;
+  @override
+  Stream<EpisodeChange> get episodeChanged => _ds.episodeChanged;
+  @override
+  Stream<void> get episodesChanged => _ds.episodesChanged;
+  @override
+  String? get socketId => _ds.socketId;
 
   @override
   void sendControl({required String action, double? currentTime, double? rate}) =>
@@ -91,4 +118,22 @@ class WatchRepositoryImpl implements WatchRepository {
   void voiceChunk(List<int> bytes) => _ds.voiceChunk(bytes);
   @override
   void voiceEnd() => _ds.voiceEnd();
+
+  @override
+  void liveStart() => _ds.liveStart();
+  @override
+  void liveFrame(Uint8List frame) => _ds.liveFrame(frame);
+  @override
+  void liveEnd() => _ds.liveEnd();
+
+  @override
+  void raiseHand(bool up) => _ds.raiseHand(up);
+  @override
+  void readyStart() => _ds.readyStart();
+  @override
+  void readyAnswer(bool ready) => _ds.readyAnswer(ready);
+  @override
+  void readyForce() => _ds.readyForce();
+  @override
+  void readyCancel() => _ds.readyCancel();
 }

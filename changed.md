@@ -1,5 +1,150 @@
 # 🎬 التغييرات / Changes
 
+## 🆕 الإصدار الجديد / New release — `net.runasp.telecinema`
+
+> ⚠️ **مهم / Important:** تغيّر معرّف التطبيق إلى `net.runasp.telecinema` — احذف التطبيق القديم وثبّت الجديد **مرة واحدة**.
+> The app ID changed to `net.runasp.telecinema` — uninstall the old app and install the new one **once**.
+
+### ✋ رفع اليد / Raise hand
+
+**🇸🇦 عربي**
+- ✋ زر جديد في أزرار المشغّل (وفي ملء الشاشة) لرفع اليد — يصبح **باللون الأصفر** عندما تكون يدك مرفوعة.
+- 🔔 يظهر تنبيه داخل المشغّل للجميع «فلان رفع يده» مع صوت واهتزاز خفيف.
+- 👥 شريحة أعلى المشغّل تعرض صور من رفعوا أيديهم، وعلامة ✋ بجانب أسمائهم في قائمة المشاهدين.
+
+**🇬🇧 English**
+- ✋ New button in the player controls (and fullscreen) — turns **amber** while your hand is up.
+- 🔔 Everyone sees an alert inside the player "X raised a hand", with a sound and a light vibration.
+- 👥 A chip at the top of the player shows who has a hand up, plus a ✋ mark in the viewers list.
+
+### ✏️ من يرسم الآن / Who is drawing
+
+**🇸🇦 عربي**
+- 🖊️ عند الرسم على الفيديو تظهر **صورة واسم** صاحب الرسم عند طرف القلم، وتختفي مع الخط.
+
+**🇬🇧 English**
+- 🖊️ When someone draws on the video, their **avatar and name** appear at the pen tip and fade with the stroke.
+
+### 🔔 الإشعارات / Notifications
+
+**🇸🇦 عربي**
+- 🎬 إشعار عند إنشاء غرفة جديدة في مجموعتك — **مع صورة الغرفة**، والضغط عليه يفتح الغرفة.
+- 📨 زر 🔔 داخل الغرفة لدعوة **كل المجموعة أو شخص واحد**.
+- ⏰ تذكير قبل موعد الغرفة المجدولة.
+- 📣 إشعارات من الإدارة.
+- 🔕 **كتم مجموعة**: زر الجرس في صفحة المجموعة يوقف إشعاراتها لك فقط.
+- ⚙️ تفعيل أو إيقاف الإشعارات من الإعدادات.
+
+**🇬🇧 English**
+- 🎬 A notification when a new room is created in your group — **with the room's picture**; tapping it opens the room.
+- 📨 A 🔔 button inside the room invites **the whole group or one person**.
+- ⏰ A reminder before a scheduled room starts.
+- 📣 Announcements from the admin.
+- 🔕 **Mute a group**: the bell on the group page stops its notifications for you only.
+- ⚙️ Turn notifications on or off in Settings.
+
+### 📅 موعد المشاهدة ومن سيحضر / Watch time & who's coming
+
+**🇸🇦 عربي**
+- 🗓️ منشئ الغرفة يحدد **موعد المشاهدة** من قائمة الغرفة.
+- ⏳ يظهر «يبدأ 21:00» أو «بعد 25 د» في رأس الغرفة وعلى بطاقة الغرفة.
+- 🙋 شريط **«قادم / لاحقًا»** يعرض من سيحضر قبل الموعد.
+
+**🇬🇧 English**
+- 🗓️ The room creator sets a **watch time** from the room menu.
+- ⏳ "Starts 21:00" or "In 25 min" shows in the room header and on the room card.
+- 🙋 A **"Coming / Later"** bar shows who's coming before the start.
+
+### 👑 تحكم المضيف / Host controls
+
+**🇸🇦 عربي**
+- 🔒 خيار «التحكم بالتشغيل للمضيف فقط» — **المضيف هو منشئ الغرفة**.
+- 🚫 عند تفعيله تظهر أزرار التشغيل والإيقاف والتقديم والسرعة **مقفلة** لباقي المشاهدين.
+
+**🇬🇧 English**
+- 🔒 "Only the host controls playback" option — **the host is the room's creator**.
+- 🚫 When on, play / pause / seek / speed are **locked** for everyone else.
+
+### ✅ تأكيد الجاهزية / Ready check
+
+**🇸🇦 عربي**
+- ✅ زر «جاهزون؟» — يظهر لوح فيه كل المشاهدين ✓ / ✗ / بانتظار.
+- ▶️ عندما يصبح الجميع جاهزين يبدأ التشغيل للكل، أو «ابدأ على أي حال».
+
+**🇬🇧 English**
+- ✅ "Everyone ready?" button — a panel lists each viewer ✓ / ✗ / waiting.
+- ▶️ Playback starts for everyone when all are ready, or with "Start anyway".
+
+### ⏯️ المتابعة من حيث توقفتم / Resume
+
+**🇸🇦 عربي**
+- ⏮️ عند العودة للغرفة: «متابعة من 47:12» أو «من البداية».
+
+**🇬🇧 English**
+- ⏮️ When you come back to a room: "Continue from 47:12" or "Start over".
+
+### 📺 الحلقات / Episodes (series rooms)
+
+**🇸🇦 عربي**
+- 📂 غرفة واحدة تحمل عدة حلقات — **أضف حلقة واحدة كل مرة** من ملف أو رابط.
+- ⏭️ زرا **الحلقة السابقة / التالية** في المشغّل، والتبديل يصل لكل المشاهدين.
+- ✏️ منشئ الغرفة يعيد تسمية الحلقات أو **يحذفها مع ملفاتها**.
+- 📍 كل حلقة تتذكر أين توقفتم فيها.
+- 💾 النسخة المحفوظة على الجهاز أصبحت **لكل حلقة على حدة**.
+
+**🇬🇧 English**
+- 📂 One room holds several episodes — **add one at a time** from a file or a link.
+- ⏭️ **Previous / Next episode** buttons in the player; switching reaches every viewer.
+- ✏️ The room creator can rename episodes or **delete them with their files**.
+- 📍 Each episode remembers where you stopped.
+- 💾 Saved copies on the device are now **per episode**.
+
+### 🔁 إعادة عرض التفاعلات / Replay reactions
+
+**🇸🇦 عربي**
+- 💬 الرسائل والتفاعلات تُحفظ مع **وقت المشهد**.
+- 🕘 خيار «إعادة عرض التفاعلات» من قائمة الغرفة — تظهر تعليقات وضحكات الأصدقاء في نفس اللحظات (بشكل باهت مع أيقونة إعادة).
+
+**🇬🇧 English**
+- 💬 Chat and reactions are saved with the **scene time**.
+- 🕘 "Replay reactions" in the room menu — friends' comments and laughs pop up at the same moments (dimmed, with a replay icon).
+
+### 📁 استخدام نسخة موجودة / Use a copy you already have
+
+**🇸🇦 عربي**
+- 📥 في غرف التحميل: يمكنك **اختيار نسخة الفيلم من جهازك** بدل تحميله كل مرة، مع ضبط التزامن الخاص بك.
+- 🔎 إذا وُجدت نسخة بنفس الحجم على جهازك يعرضها التطبيق: «استخدم النسخة الموجودة» — **لا يربطها دون سؤالك**.
+- ⚠️ إذا اخترت ملفًا بحجم مختلف عن فيديو الغرفة يسألك قبل استخدامه.
+- 💾 من قائمة التنزيلات: **حفظ الفيلم في الجهاز** (مجلد `Download/TeleCinema`).
+
+**🇬🇧 English**
+- 📥 In download rooms you can **pick the movie from your device** instead of downloading it again, with your own sync offset.
+- 🔎 If a copy of the same size is already on the device, the app offers "Use the copy on this device" — **never attached without asking**.
+- ⚠️ Picking a file of a different size asks before using it.
+- 💾 From the downloads list: **save the movie to the device** (`Download/TeleCinema` folder).
+
+### ⚡ الرسائل السريعة / Quick messages
+
+**🇸🇦 عربي**
+- 💬 زر جديد في الدردشة: **ضغطة** ترسل رسالة جاهزة فورًا، و**ضغطة مطوّلة** تفتح قائمة لاختيار عدة رسائل وإرسالها.
+- 🛠️ التعديل والحذف من صفحة الإعدادات.
+- ☁️ الرسائل محفوظة في **حسابك** وتظهر على كل أجهزتك.
+
+**🇬🇧 English**
+- 💬 New chat button: **tap** sends a saved message instantly, **long-press** opens a list to pick and send several.
+- 🛠️ Edit and delete them from Settings.
+- ☁️ Saved to **your account** — they appear on all your devices.
+
+### 🔗 فتح الروابط / Opening links
+
+**🇸🇦 عربي**
+- 🌐 روابط الغرف لا تفتح التطبيق تلقائيًا — يسألك الموقع: **«افتح في التطبيق» أو «تابع في المتصفح»**.
+
+**🇬🇧 English**
+- 🌐 Room links no longer jump into the app — the website asks: **"Open in the app" or "Continue in browser"**.
+
+---
+
 ## 😀 لوحة الإيموجي أصبحت من السيرفر / Server-driven emoji palette
 
 **🇸🇦 عربي**

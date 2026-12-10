@@ -10,6 +10,7 @@ import '../../domain/entities/draw_event.dart';
 import '../../domain/entities/playback_sync.dart';
 import '../../domain/entities/presence_user.dart';
 import '../../domain/entities/reaction_event.dart';
+import '../../domain/entities/room_extras.dart';
 import '../../domain/entities/source_change.dart';
 import '../../domain/entities/subtitle_settings.dart';
 import '../../domain/entities/typing_event.dart';
@@ -46,6 +47,17 @@ class WatchSocketDataSource {
   final _roomMoved = StreamController<int>.broadcast();
   final _accessRevoked = StreamController<void>.broadcast();
   final _voice = StreamController<VoiceEvent>.broadcast();
+  final _live = StreamController<LiveEvent>.broadcast();
+  final _hands = StreamController<List<RaisedHand>>.broadcast();
+  final _handRaised = StreamController<RaisedHand>.broadcast();
+  final _roomHost = StreamController<RoomHostInfo>.broadcast();
+  final _controlDenied = StreamController<String>.broadcast();
+  final _readyCheck = StreamController<ReadyCheck>.broadcast();
+  final _readyDone = StreamController<bool>.broadcast();
+  final _resumeOffer = StreamController<double>.broadcast();
+  final _rsvp = StreamController<List<RsvpItem>>.broadcast();
+  final _episodeChanged = StreamController<EpisodeChange>.broadcast();
+  final _episodesChanged = StreamController<void>.broadcast();
 
   Stream<PlaybackSync> get sync => _sync.stream;
   Stream<List<ChatMessage>> get chatHistory => _chatHistory.stream;
@@ -78,6 +90,39 @@ class WatchSocketDataSource {
   /// server's `room_access_revoked` / `room_access_denied`.
   Stream<void> get accessRevoked => _accessRevoked.stream;
   Stream<VoiceEvent> get voice => _voice.stream;
+
+  /// Live talk (real-time PCM): `live_start` / `live_frame` / `live_end` /
+  /// `live_talkers` from the other viewers.
+  Stream<LiveEvent> get live => _live.stream;
+
+  /// Everyone with a raised hand (`hands`), on every change and after join.
+  Stream<List<RaisedHand>> get hands => _hands.stream;
+
+  /// Someone else just raised a hand (`hand_raised`).
+  Stream<RaisedHand> get handRaised => _handRaised.stream;
+
+  /// Host-only mode + host user ids (`room_host`).
+  Stream<RoomHostInfo> get roomHost => _roomHost.stream;
+
+  /// The server refused one of our playback commands (`control_denied`).
+  Stream<String> get controlDenied => _controlDenied.stream;
+  Stream<ReadyCheck> get readyCheck => _readyCheck.stream;
+
+  /// A ready check ended; true when it started playback.
+  Stream<bool> get readyDone => _readyDone.stream;
+
+  /// Saved position (seconds) offered to the first viewer of a fresh room.
+  Stream<double> get resumeOffer => _resumeOffer.stream;
+  Stream<List<RsvpItem>> get rsvp => _rsvp.stream;
+
+  /// The series room switched episode (`episode_changed`).
+  Stream<EpisodeChange> get episodeChanged => _episodeChanged.stream;
+
+  /// The episode list changed (`episodes_changed`) — re-fetch it.
+  Stream<void> get episodesChanged => _episodesChanged.stream;
+
+  /// This client's current socket id (changes on reconnect), or null offline.
+  String? get socketId => _socket.rawSocket?.id;
 
   final List<StreamSubscription<dynamic>> _subs = [];
   StreamSubscription<dynamic>? _statusSub;
@@ -125,6 +170,36 @@ class WatchSocketDataSource {
       _socket.on('voice_start').listen((d) => _onVoice(VoicePhase.start, d)),
       _socket.on('voice_chunk').listen((d) => _onVoice(VoicePhase.chunk, d)),
       _socket.on('voice_end').listen((d) => _onVoice(VoicePhase.end, d)),
+      _socket.on('live_start').listen((d) => _onLive(LivePhase.start, d)),
+      _socket.on('live_frame').listen((d) => _onLive(LivePhase.frame, d)),
+      _socket.on('live_end').listen((d) => _onLive(LivePhase.end, d)),
+      _socket.on('live_talkers').listen(_onLiveTalkers),
+      _socket.on('hands').listen((d) {
+        if (d is Map) _add(_hands, RaisedHand.listFrom(d['users']));
+      }),
+      _socket.on('hand_raised').listen((d) {
+        if (d is Map) _add(_handRaised, RaisedHand.fromJson(Map<String, dynamic>.from(d)));
+      }),
+      _socket.on('room_host').listen((d) {
+        if (d is Map) _add(_roomHost, RoomHostInfo.fromJson(Map<String, dynamic>.from(d)));
+      }),
+      _socket.on('control_denied').listen(
+        (d) => _add(_controlDenied, d is Map ? (d['reason']?.toString() ?? '') : ''),
+      ),
+      _socket.on('ready_check').listen((d) {
+        if (d is Map) _add(_readyCheck, ReadyCheck.fromJson(Map<String, dynamic>.from(d)));
+      }),
+      _socket.on('ready_done').listen((d) => _add(_readyDone, d is Map && d['started'] == true)),
+      _socket.on('resume_offer').listen((d) {
+        final p = d is Map ? d['position'] : null;
+        if (p is num && p > 0) _add(_resumeOffer, p.toDouble());
+      }),
+      _socket.on('rsvp').listen((d) => _add(_rsvp, RsvpItem.listFrom(d))),
+      _socket.on('episode_changed').listen((d) {
+        final c = d is Map ? EpisodeChange.fromJson(Map<String, dynamic>.from(d)) : null;
+        if (c != null) _add(_episodeChanged, c);
+      }),
+      _socket.on('episodes_changed').listen((_) => _add(_episodesChanged, null)),
     ]);
   }
 
@@ -187,6 +262,31 @@ class WatchSocketDataSource {
   void voiceChunk(List<int> bytes) => _socket.emitEvent('voice_chunk', bytes);
   void voiceEnd() => _socket.emitEvent('voice_end');
 
+  // Live talk. Only sent while connected: socket_io_client buffers emits made
+  // offline and would flush a burst of stale audio on reconnect (the server
+  // rejects frames sent before `live_start` anyway). After a reconnect the
+  // cubit re-sends `live_start` once the server's `live_talkers` confirms the
+  // join completed.
+  void liveStart() {
+    if (_socket.isConnected) _socket.emitEvent('live_start');
+  }
+
+  /// One 1280-byte PCM16LE frame. Must be a real [Uint8List] so it travels as
+  /// a binary attachment (a plain `List<int>` would be JSON-encoded).
+  void liveFrame(Uint8List frame) {
+    if (_socket.isConnected) _socket.emitEvent('live_frame', frame);
+  }
+
+  void liveEnd() {
+    if (_socket.isConnected) _socket.emitEvent('live_end');
+  }
+
+  void raiseHand(bool up) => _socket.emitEvent('raise_hand', {'up': up});
+  void readyStart() => _socket.emitEvent('ready_start');
+  void readyAnswer(bool ready) => _socket.emitEvent('ready_answer', {'ready': ready});
+  void readyForce() => _socket.emitEvent('ready_force');
+  void readyCancel() => _socket.emitEvent('ready_cancel');
+
   /// Leave the room without tearing down the shared socket (decrements the
   /// server-side viewer count via the additive `leave_room` handler).
   void leave() {
@@ -233,8 +333,10 @@ class WatchSocketDataSource {
     if (d is Map) _add(_sourceChanged, SourceChange.fromJson(Map<String, dynamic>.from(d)));
   }
 
+  /// Emits the new subtitle filename, or `''` when the room has none any more
+  /// (an episode without a subtitle sends `filename: null`).
   void _onSubtitleChanged(dynamic d) {
-    if (d is Map && d['filename'] != null) _add(_subtitleChanged, d['filename'].toString());
+    if (d is Map) _add(_subtitleChanged, d['filename']?.toString() ?? '');
   }
 
   void _onSubtitleSettings(dynamic d) {
@@ -276,6 +378,30 @@ class WatchSocketDataSource {
     );
   }
 
+  void _onLive(LivePhase phase, dynamic d) {
+    if (d is! Map) return;
+    final id = d['id']?.toString() ?? '';
+    if (id.isEmpty) return;
+    List<int>? data;
+    if (phase == LivePhase.frame) {
+      data = _bytesFrom(d['data']);
+      if (data == null || data.isEmpty) return;
+    }
+    _add(_live, LiveEvent(phase: phase, id: id, name: d['name']?.toString(), data: data));
+  }
+
+  void _onLiveTalkers(dynamic d) {
+    final raw = d is Map ? d['items'] : null;
+    final items = <String, String>{};
+    if (raw is List) {
+      for (final it in raw.whereType<Map>()) {
+        final id = it['id']?.toString() ?? '';
+        if (id.isNotEmpty) items[id] = it['name']?.toString() ?? '';
+      }
+    }
+    _add(_live, LiveEvent(phase: LivePhase.talkers, id: '', talkers: items));
+  }
+
   List<int>? _bytesFrom(dynamic raw) {
     if (raw == null) return null;
     if (raw is Uint8List) return raw;
@@ -314,6 +440,17 @@ class WatchSocketDataSource {
     await _roomMoved.close();
     await _accessRevoked.close();
     await _voice.close();
+    await _live.close();
+    await _hands.close();
+    await _handRaised.close();
+    await _roomHost.close();
+    await _controlDenied.close();
+    await _readyCheck.close();
+    await _readyDone.close();
+    await _resumeOffer.close();
+    await _rsvp.close();
+    await _episodeChanged.close();
+    await _episodesChanged.close();
   }
 }
 
@@ -328,4 +465,19 @@ class VoiceEvent {
   final String? name;
   final String? mimeType;
   final List<int>? chunk;
+}
+
+enum LivePhase { start, frame, end, talkers }
+
+/// A live-talk event from the room. [data] is a PCM16LE mono 16 kHz frame
+/// (for [LivePhase.frame]); [talkers] is socketId → name of the mics already
+/// open (for [LivePhase.talkers], sent right after our join completes).
+class LiveEvent {
+  const LiveEvent({required this.phase, required this.id, this.name, this.data, this.talkers});
+
+  final LivePhase phase;
+  final String id;
+  final String? name;
+  final List<int>? data;
+  final Map<String, String>? talkers;
 }

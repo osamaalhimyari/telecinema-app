@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
+import '/core/errors/exceptions.dart';
 import '/core/extensions/context_extensions.dart';
 import '/core/localization/translation_keys.dart';
 import '/core/shared/status_view.dart';
@@ -72,6 +73,7 @@ class _GroupView extends StatelessWidget {
             appBar: AppBar(
               title: Text(group.name),
               actions: [
+                if (state.group != null) _MuteButton(muted: state.group!.muted),
                 IconButton(
                   tooltip: context.tr(TranslationKeys.members),
                   icon: const Icon(Icons.manage_accounts_outlined),
@@ -128,6 +130,41 @@ class _GroupView extends StatelessWidget {
           ),
         );
       },
+    );
+  }
+}
+
+/// Bell / bell-off in the header: mutes the group's notifications for me.
+/// Flips at once; on failure the cubit flips it back and a snack explains.
+class _MuteButton extends StatelessWidget {
+  const _MuteButton({required this.muted});
+
+  final bool muted;
+
+  Future<void> _toggle(BuildContext context) async {
+    final next = !muted;
+    try {
+      final result = await context.read<GroupDetailCubit>().setMuted(next);
+      if (context.mounted) {
+        context.showSnack(
+          context.tr(result ? TranslationKeys.groupMuted : TranslationKeys.groupUnmuted),
+        );
+      }
+    } on ServerException catch (e) {
+      if (context.mounted) context.showSnack(context.tr(e.message));
+    } catch (_) {
+      if (context.mounted) context.showSnack(context.tr(TranslationKeys.errorUnknown));
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return IconButton(
+      tooltip: context.tr(muted ? TranslationKeys.unmuteGroup : TranslationKeys.muteGroup),
+      icon: Icon(
+        muted ? Icons.notifications_off_outlined : Icons.notifications_none_rounded,
+      ),
+      onPressed: () => _toggle(context),
     );
   }
 }

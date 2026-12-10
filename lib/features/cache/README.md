@@ -31,7 +31,15 @@ about it.
 - `data/cache_index_store.dart` — atomic JSON index (`cache/index.json`).
 - `data/cache_manager.dart` — orchestrates start/pause/resume/delete, persists
   state, reconciles after a cold start, and exposes `resolvePlayable(room)`.
+- `data/device_exporter.dart` — "Save to device": copies a finished video out
+  of the app's private storage (Android: `Download/TeleCinema` through the
+  `telecinema/device_export` channel in `MainActivity.kt`; desktop: the
+  Downloads folder; iOS: the share sheet).
 - `presentation/widgets/download_button.dart` — in-room control (reaction row).
+  In `upload` and `download` rooms the first tap offers "Download from server"
+  or "Attach my copy of the file" (imported with `importLocalFile`, never
+  uploaded). An attached copy in a `download` room also gets the sync-offset
+  control (`WatchCubit.canOffsetSync`).
 - `presentation/pages/cached_videos_page.dart` — the library screen (home AppBar).
 - `injections/cache_injection.dart` — registers `CacheManager` (loads the index
   at startup).

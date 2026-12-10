@@ -15,6 +15,17 @@ subprojects {
     val newSubprojectBuildDir: Directory = newBuildDir.dir(project.name)
     project.layout.buildDirectory.value(newSubprojectBuildDir)
 }
+// flutter_pcm_sound (live talk playback) still declares compileSdk 33, but the
+// androidx deps resolved for the app require >= 34 (checkDebugAarMetadata
+// fails otherwise). Raise only that plugin's compileSdk; its minSdk/target
+// are unchanged.
+subprojects {
+    if (name == "flutter_pcm_sound") {
+        afterEvaluate {
+            extensions.findByType(com.android.build.gradle.LibraryExtension::class.java)?.compileSdk = 36
+        }
+    }
+}
 subprojects {
     project.evaluationDependsOn(":app")
 }

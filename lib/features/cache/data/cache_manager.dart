@@ -48,6 +48,92 @@ class CacheManager {
 
   CachedVideo? get(String key) => _store.get(key);
 
+  /// Cache key for [room]'s current video. A plain room is one video, keyed by
+  /// its slug (so existing downloads keep working). A series room keys each
+  /// episode separately (`<slug>~e<episodeId>`), so switching episodes never
+  /// plays the previous episode's copy.
+  static String keyFor(Room room) {
+    final ep = room.currentEpisodeId;
+    return ep == null ? room.slug : episodeKey(room.slug, ep);
+  }
+
+  /// Cache key of one episode of a series room.
+  static String episodeKey(String slug, int episodeId) => '$slug~e$episodeId';
+
+  /// Moves a finished entry to a new key (the file stays where it is). Used
+  /// when a plain room becomes a series: its video becomes episode #1, so the
+  /// existing copy is re-filed under that episode instead of being lost.
+  Future<void> rekey(String from, String to) async {
+    if (from == to || _store.get(to) != null) return;
+    final v = _store.get(from);
+    if (v == null || v.status != CacheStatus.done) return;
+    await _store.remove(from);
+    await _put(
+      CachedVideo(
+        key: to,
+        slug: v.slug,
+        title: v.title,
+        sourceUrl: v.sourceUrl,
+        status: v.status,
+        localPath: v.localPath,
+        subtitleUrl: v.subtitleUrl,
+        subtitlePath: v.subtitlePath,
+        totalBytes: v.totalBytes,
+        downloadedBytes: v.downloadedBytes,
+        updatedAtMs: _now(),
+      ),
+    );
+  }
+
+  /// A finished on-device file of exactly [size] bytes, or null. Looks only
+  /// where the app itself can see: its own cache, and the files it saved to
+  /// `Download/TeleCinema` (Android, where the system lets the app list its
+  /// own files there) or the Downloads folder (desktop). [excludeKey] skips the
+  /// entry being resolved. Best-effort: any I/O error just means "not found".
+  Future<({String path, String name})?> findCopyBySize(int size, {String? excludeKey}) async {
+    if (_disabled || kIsWeb || size <= 0) return null;
+    for (final v in _store.all()) {
+      if (v.key == excludeKey || v.status != CacheStatus.done) continue;
+      final p = v.localPath;
+      if (p == null) continue;
+      if (await _fileLen(p) == size) {
+        return (path: p, name: v.title.isEmpty ? v.slug : v.title);
+      }
+    }
+    for (final dir in await _exportDirs()) {
+      try {
+        await for (final e in Directory(dir).list(followLinks: false)) {
+          if (e is! File) continue;
+          try {
+            if (await e.length() == size) {
+              return (path: e.path, name: e.path.split(RegExp(r'[\\/]')).last);
+            }
+          } catch (_) {/* unreadable entry */}
+        }
+      } catch (_) {/* folder missing or not listable */}
+    }
+    return null;
+  }
+
+  /// Where "Save to device" puts copies and the app may list them again.
+  Future<List<String>> _exportDirs() async {
+    try {
+      if (Platform.isAndroid) {
+        // `/storage/emulated/0/Android/data/<pkg>/files` → shared-storage root.
+        final ext = await getExternalStorageDirectory();
+        final p = ext?.path;
+        final i = p?.indexOf('/Android/') ?? -1;
+        if (p == null || i <= 0) return const [];
+        return ['${p.substring(0, i)}/Download/TeleCinema'];
+      }
+      if (Platform.isWindows || Platform.isMacOS || Platform.isLinux) {
+        final d = await getDownloadsDirectory();
+        return d == null ? const [] : [d.path];
+      }
+    } catch (_) {/* no such directory on this platform */}
+    return const [];
+  }
+
   Future<void> init() async {
     // A placeholder store so every accessor stays safe even if setup fails
     // below — WatchCubit calls resolvePlayable() on entering *every* room.
@@ -96,23 +182,33 @@ class CacheManager {
   /// Absolute local file to play instead of streaming, when a finished copy
   /// exists; null otherwise.
   String? resolvePlayable(Room room) {
-    final v = _store.get(room.slug);
+    final v = _store.get(keyFor(room));
     if (v == null || v.status != CacheStatus.done) return null;
     final path = v.localPath;
     if (path == null || !File(path).existsSync()) return null;
     return path;
   }
 
+  /// True when [key]'s finished copy is a file the viewer attached themselves
+  /// ([importLocalFile]) rather than a download of the server's copy — it may
+  /// not be byte-identical to what the rest of the room plays. [key] is
+  /// [keyFor] the room.
+  bool isAttachedCopy(String key) {
+    final v = _store.get(key);
+    return v != null && v.status == CacheStatus.done && v.sourceUrl.isEmpty;
+  }
+
   /// Local subtitle cached with a finished video, if any.
-  String? cachedSubtitlePath(String slug) {
-    final v = _store.get(slug);
+  String? cachedSubtitlePath(String key) {
+    final v = _store.get(key);
     if (v == null || v.status != CacheStatus.done) return null;
     final s = v.subtitlePath;
     return (s != null && File(s).existsSync()) ? s : null;
   }
 
-  /// Registers an EXISTING on-device file into the cache under [slug] by
-  /// stream-copying it into `cache/videos/<slug>.<ext>` and writing a `done`
+  /// Registers an EXISTING on-device file into the cache under [key] (a room
+  /// slug, or [keyFor] a series room's episode — then pass the room's [slug])
+  /// by stream-copying it into `cache/videos/<key>.<ext>` and writing a `done`
   /// index entry — so [resolvePlayable] then plays it from disk without any
   /// server download.
   ///
@@ -122,8 +218,9 @@ class CacheManager {
   /// show a bar. Returns the entry, or null on web/disabled, a missing source,
   /// or any I/O failure (the partial copy is cleaned up).
   Future<CachedVideo?> importLocalFile(
-    String slug,
+    String key,
     String sourcePath, {
+    String? slug,
     String? title,
     String? originalName,
     int? size,
@@ -132,7 +229,7 @@ class CacheManager {
     if (_disabled || _videosDir == null) return null;
 
     // Already imported and the file is still present — reuse it (idempotent).
-    final existing = _store.get(slug);
+    final existing = _store.get(key);
     if (existing?.status == CacheStatus.done) {
       final p = existing!.localPath;
       if (p != null && File(p).existsSync()) return existing;
@@ -142,7 +239,7 @@ class CacheManager {
     if (!await src.exists()) return null;
 
     final ext = _extFromName(originalName ?? sourcePath);
-    final finalPath = '$_videosDir/$slug.$ext';
+    final finalPath = '$_videosDir/$key.$ext';
     final total = size ?? await src.length();
 
     IOSink? out;
@@ -173,9 +270,9 @@ class CacheManager {
       return null;
     }
     final entry = CachedVideo(
-      key: slug,
-      slug: slug,
-      title: title ?? originalName ?? slug,
+      key: key,
+      slug: slug ?? key,
+      title: title ?? originalName ?? slug ?? key,
       // A user-supplied local file — never re-downloadable, so no source URL.
       sourceUrl: '',
       status: CacheStatus.done,
@@ -190,22 +287,25 @@ class CacheManager {
 
   // ---- Commands ----------------------------------------------------------
 
-  /// Begin (or resume) caching [room]. No-op if already running or finished.
-  Future<void> start(Room room) async {
+  /// Begin (or resume) caching [room]'s current video (its current episode in
+  /// a series room). No-op if already running or finished. [title] overrides
+  /// the list title (e.g. "Room · Episode 3").
+  Future<void> start(Room room, {String? title}) async {
     if (!canCache(room)) return;
-    final existing = _store.get(room.slug);
+    final key = keyFor(room);
+    final existing = _store.get(key);
     if (existing?.status == CacheStatus.done) return; // already cached
     final base =
         (existing ??
                 CachedVideo(
-                  key: room.slug,
+                  key: key,
                   slug: room.slug,
-                  title: room.name,
+                  title: title ?? room.name,
                   sourceUrl: room.videoUrl!,
                   status: CacheStatus.queued,
                 ))
             .copyWith(
-              title: room.name,
+              title: title ?? room.name,
               sourceUrl: room.videoUrl,
               subtitleUrl: room.subtitleUrl,
             );

@@ -32,7 +32,8 @@ class CachedVideo extends Equatable {
     this.updatedAtMs = 0,
   });
 
-  /// Stable cache key — the room slug (one room is one video).
+  /// Stable cache key — the room slug for a plain room, or
+  /// `<slug>~e<episodeId>` for one episode of a series room.
   final String key;
   final String slug;
   final String title;

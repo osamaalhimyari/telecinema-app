@@ -232,6 +232,9 @@ class RoomsRemoteDataSourceImpl implements RoomsRemoteDataSource {
       totalBytes: m['totalBytes'] is num ? (m['totalBytes'] as num).toInt() : null,
       error: m['error']?.toString(),
       slug: m['slug']?.toString(),
+      episodeId: m['episodeId'] is num
+          ? (m['episodeId'] as num).toInt()
+          : int.tryParse('${m['episodeId'] ?? ''}'),
     );
   }
 

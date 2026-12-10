@@ -31,6 +31,7 @@ import 'logic/theme/theme_cubit.dart';
 import 'logic/theme/theme_state.dart';
 import 'routes/routers.dart';
 import 'package:firebase_core/firebase_core.dart';
+import 'features/push/data/push_service.dart';
 import 'firebase_options.dart';
 
 Future<void> main() async {
@@ -71,6 +72,15 @@ await Firebase.initializeApp(
     runApp(_StartupErrorApp(error: '$e'));
     return;
   }
+
+  // Push notifications: pressing one opens its room (the router's auth gate
+  // replays the link after the session is restored).
+  sl<PushService>()
+    ..language = (() => sl<LocaleCubit>().state.locale.languageCode)
+    ..openLabel = (() =>
+        sl<LocaleCubit>().state.locale.languageCode == 'ar' ? 'فتح' : 'Open')
+    ..openRoom = ((slug) => router.push('/room/${Uri.encodeComponent(slug)}'))
+    ..start();
 
   // Restore the account session; the router shows a splash until it settles.
   sl<AuthCubit>().restore();
@@ -168,6 +178,7 @@ class App extends StatelessWidget {
                   GlobalCupertinoLocalizations.delegate,
                 ],
                 routerConfig: router,
+                scaffoldMessengerKey: sl<PushService>().messengerKey,
                 // Paints a blocking gate over the app when an update is forced.
                 builder: (context, child) =>
                     UpdateGate(child: child ?? const SizedBox.shrink()),

@@ -5,6 +5,7 @@ import '../../domain/entities/chat_message.dart';
 import '../../domain/entities/hls_quality.dart';
 import '../../domain/entities/playback_sync.dart';
 import '../../domain/entities/presence_user.dart';
+import '../../domain/entities/room_extras.dart';
 import '../../domain/entities/subtitle_settings.dart';
 
 /// `noAccess`: the room doesn't exist for this user, or they aren't (or are no
@@ -44,6 +45,15 @@ class WatchState extends Equatable {
     this.needsLocalFile = false,
     this.importingLocal = false,
     this.syncOffsetSeconds = 0,
+    this.myUserId,
+    this.hands = const [],
+    this.hostUserIds = const [],
+    this.readyCheck,
+    this.resumeOffer,
+    this.rsvp = const [],
+    this.episodes = const [],
+    this.episodeTask,
+    this.replayOn = false,
   });
 
   final WatchPhase phase;
@@ -137,6 +147,73 @@ class WatchState extends Equatable {
   /// nudge their picture into alignment without moving anyone else. Never synced.
   final double syncOffsetSeconds;
 
+  /// The signed-in user's id (null for guests) — drives host / manager checks.
+  final int? myUserId;
+
+  /// Viewers with a raised hand (`hands`), keyed by socket id.
+  final List<RaisedHand> hands;
+
+  /// User ids allowed to control playback when the room is host-only
+  /// (the creator; the group owner only for a room without one), from
+  /// `room_host`.
+  final List<int> hostUserIds;
+
+  /// The running ready check, or null.
+  final ReadyCheck? readyCheck;
+
+  /// "Continue from" offer (seconds) for the first viewer of a fresh room.
+  final double? resumeOffer;
+
+  /// "Who's coming" answers for a scheduled room.
+  final List<RsvpItem> rsvp;
+
+  /// Episodes of a series room, ordered by position (empty for a plain room).
+  final List<Episode> episodes;
+
+  /// An "add episode" upload / link download in progress, or null.
+  final EpisodeTask? episodeTask;
+
+  /// "Replay reactions": recorded chat + reactions fly over the video at the
+  /// moment they were sent. Remembered on this device.
+  final bool replayOn;
+
+  /// The episode now playing, from [episodes] (null when unknown / not a series).
+  Episode? get currentEpisode {
+    final id = room?.currentEpisodeId;
+    if (id == null) return null;
+    for (final e in episodes) {
+      if (e.id == id) return e;
+    }
+    return null;
+  }
+
+  /// The episode before / after the current one, by position.
+  Episode? get previousEpisode => _neighbour(-1);
+  Episode? get nextEpisode => _neighbour(1);
+
+  Episode? _neighbour(int step) {
+    final cur = currentEpisode;
+    if (cur == null) return null;
+    final i = episodes.indexOf(cur) + step;
+    return (i >= 0 && i < episodes.length) ? episodes[i] : null;
+  }
+
+  bool get hostOnly => room?.hostOnly ?? false;
+
+  /// True when this user is the room's host — its creator. Only for a room
+  /// with no recorded creator is the server's `room_host` list trusted (it
+  /// then names the group owner as a fallback).
+  bool get isHost {
+    final me = myUserId;
+    if (me == null) return false;
+    final creator = room?.createdBy;
+    if (creator != null) return creator == me;
+    return hostUserIds.contains(me);
+  }
+
+  /// Whether this viewer may play / pause / seek / change speed.
+  bool get canControl => !hostOnly || isHost;
+
   bool get isExternal => room?.isExternal ?? false;
 
   /// Live-TV room — plays a remote HLS stream natively; no scrub/seek timeline.
@@ -169,6 +246,7 @@ class WatchState extends Equatable {
     String? externalUrl,
     int? resyncTick,
     String? subtitleUrl,
+    bool clearSubtitleUrl = false,
     SubtitleSettings? subtitleSettings,
     PlaybackSync? lastSync,
     int? bookmarkVersion,
@@ -177,6 +255,18 @@ class WatchState extends Equatable {
     bool? needsLocalFile,
     bool? importingLocal,
     double? syncOffsetSeconds,
+    int? myUserId,
+    List<RaisedHand>? hands,
+    List<int>? hostUserIds,
+    ReadyCheck? readyCheck,
+    bool clearReadyCheck = false,
+    double? resumeOffer,
+    bool clearResumeOffer = false,
+    List<RsvpItem>? rsvp,
+    List<Episode>? episodes,
+    EpisodeTask? episodeTask,
+    bool clearEpisodeTask = false,
+    bool? replayOn,
   }) {
     return WatchState(
       phase: phase ?? this.phase,
@@ -203,7 +293,7 @@ class WatchState extends Equatable {
       typingUsers: typingUsers ?? this.typingUsers,
       externalUrl: externalUrl ?? this.externalUrl,
       resyncTick: resyncTick ?? this.resyncTick,
-      subtitleUrl: subtitleUrl ?? this.subtitleUrl,
+      subtitleUrl: clearSubtitleUrl ? null : (subtitleUrl ?? this.subtitleUrl),
       subtitleSettings: subtitleSettings ?? this.subtitleSettings,
       lastSync: lastSync ?? this.lastSync,
       bookmarkVersion: bookmarkVersion ?? this.bookmarkVersion,
@@ -212,6 +302,15 @@ class WatchState extends Equatable {
       needsLocalFile: needsLocalFile ?? this.needsLocalFile,
       importingLocal: importingLocal ?? this.importingLocal,
       syncOffsetSeconds: syncOffsetSeconds ?? this.syncOffsetSeconds,
+      myUserId: myUserId ?? this.myUserId,
+      hands: hands ?? this.hands,
+      hostUserIds: hostUserIds ?? this.hostUserIds,
+      readyCheck: clearReadyCheck ? null : (readyCheck ?? this.readyCheck),
+      resumeOffer: clearResumeOffer ? null : (resumeOffer ?? this.resumeOffer),
+      rsvp: rsvp ?? this.rsvp,
+      episodes: episodes ?? this.episodes,
+      episodeTask: clearEpisodeTask ? null : (episodeTask ?? this.episodeTask),
+      replayOn: replayOn ?? this.replayOn,
     );
   }
 
@@ -248,5 +347,14 @@ class WatchState extends Equatable {
     needsLocalFile,
     importingLocal,
     syncOffsetSeconds,
+    myUserId,
+    hands,
+    hostUserIds,
+    readyCheck,
+    resumeOffer,
+    rsvp,
+    episodes,
+    episodeTask,
+    replayOn,
   ];
 }
