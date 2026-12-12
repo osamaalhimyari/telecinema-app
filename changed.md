@@ -1,6 +1,87 @@
 # 🎬 التغييرات / Changes
 
-## 🆕 الإصدار الجديد / New release — `net.runasp.telecinema`
+## 🚀 الإصدار 1.0.5 (build 23) / Version 1.0.5 (build 23)
+
+> ⚠️ **مهم / Important:** هذا الإصدار يحتاج السيرفر الجديد (v2).
+> This version needs the new server (v2).
+
+### 🚪 غرفة بدون فيديو / Room without a video
+
+**🇸🇦 عربي**
+- ➕ زر **إنشاء غرفة** في صفحة الفيلم أو المسلسل ينشئ غرفة فارغة حتى لو لا يوجد رابط.
+- 🎞️ المضيف يضيف الفيديو لاحقاً من داخل الغرفة، والجميع ينتقل إليه تلقائياً.
+
+**🇬🇧 English**
+- ➕ A **Create room** button on a movie or series page makes an empty room, even with no link.
+- 🎞️ The host adds the video later from inside the room, and everyone moves to it automatically.
+
+### 🌐 غرفة بث / Stream room
+
+**🇸🇦 عربي**
+- 📡 نوع غرفة جديد **بث**: تشغيل رابط مباشر (mp4 أو m3u8) بدون تنزيله على السيرفر، مع مزامنة كاملة.
+- 🔀 عند اختيار رابط من مصدر، تختار بين **بث** أو **تحميل**.
+
+**🇬🇧 English**
+- 📡 New room type **Stream**: plays a direct link (mp4 or m3u8) without downloading it to the server, fully synced.
+- 🔀 When you pick a link from a source, you choose **Stream** or **Download**.
+
+### 🔘 أزرار المصادر من السيرفر / Source buttons from the server
+
+**🇸🇦 عربي**
+- 🧩 أزرار الروابط في صفحة الفيلم أو المسلسل تأتي الآن من السيرفر: الإدارة تضيف مصدراً أو توقفه بدون تحديث التطبيق.
+- 🧲 بحث التورنت يعمل من جديد (يبحث بالاسم إذا لم يجد نتائج برقم IMDb).
+
+**🇬🇧 English**
+- 🧩 The link buttons on a movie or series page now come from the server: the admin adds a source or turns it off with no app update.
+- 🧲 Torrent search works again (it searches by name when the IMDb id finds nothing).
+
+### 🔔 تنبيهات الإصدارات / Release alerts
+
+**🇸🇦 عربي**
+- 🎬 إشعار **مع صورة** عند نزول حلقة جديدة من مسلسل في المفضلة، أو في يوم عرض فيلم في المفضلة (سينما / رقمي).
+- 🔔 أيقونة جرس في الصفحة الرئيسية مع عدد التنبيهات الجديدة، وصفحة تعرضها كلها.
+- 🟡 علامة جرس بجانب القلب على العنوان الذي وصلك تنبيه عنه.
+- 🔕 زر الجرس في صفحة العنوان يوقف تنبيهاته أو يعيدها، والسيرفر يحفظ اختيارك.
+- 🖼️ الإشعار داخل التطبيق يعرض الصورة بجانب النص.
+- ℹ️ نص هذه التنبيهات بالإنجليزية فقط.
+
+**🇬🇧 English**
+- 🎬 A notification **with a picture** when a new episode of a favorited series airs, or on the release day of a favorited movie (cinema / digital).
+- 🔔 A bell on the home page with the count of new alerts, and a page that lists them all.
+- 🟡 A bell mark beside the heart on a title you were alerted about.
+- 🔕 The bell on a title's page turns its alerts off or back on; the server keeps your choice.
+- 🖼️ The in-app notification bar shows the picture beside the text.
+- ℹ️ The text of these alerts is English only.
+
+### ⋮ قائمة الصفحة الرئيسية / Home menu
+
+**🇸🇦 عربي**
+- 📋 أيقونات الشريط العلوي أصبحت داخل قائمة **ثلاث نقاط**، كل خيار بأيقونته ونصه.
+
+**🇬🇧 English**
+- 📋 The top bar icons are now inside a **three dots** menu, each option with its icon and text.
+
+### 🗑️ حذف الفيديو فقط / Delete the video only
+
+**🇸🇦 عربي**
+- 🎞️ المضيف يحذف الفيديو من قائمة الغرفة **وتبقى الغرفة**، ثم يضيف فيديو آخر.
+- 📺 إذا كان في الغرفة أكثر من حلقة تختار أي واحدة تُحذف. حذف الحلقة التي تعمل الآن ينقل الغرفة إلى التالية.
+
+**🇬🇧 English**
+- 🎞️ The host deletes the video from the room menu and **the room stays**, then adds another video.
+- 📺 With several episodes you choose which one to delete. Deleting the one playing moves the room to the next.
+
+### ⚙️ اللغة والمظهر / Language and theme
+
+**🇸🇦 عربي**
+- 💾 اللغة والمظهر يُحفظان على حسابك في السيرفر.
+
+**🇬🇧 English**
+- 💾 Your language and theme are saved on your account on the server.
+
+---
+
+## 📦 الإصدار السابق / Previous release — `net.runasp.telecinema`
 
 > ⚠️ **مهم / Important:** تغيّر معرّف التطبيق إلى `net.runasp.telecinema` — احذف التطبيق القديم وثبّت الجديد **مرة واحدة**.
 > The app ID changed to `net.runasp.telecinema` — uninstall the old app and install the new one **once**.
