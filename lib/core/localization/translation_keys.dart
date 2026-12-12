@@ -491,6 +491,7 @@ class TranslationKeys {
   static const inviteAll = 'invite_all';
   static const inviteSent = 'invite_sent';
   static const inviteNoDevices = 'invite_no_devices';
+  static const inviteFailed = 'invite_failed';
   static const open = 'open';
   static const quickMessages = 'quick_messages';
   static const quickNew = 'quick_new';

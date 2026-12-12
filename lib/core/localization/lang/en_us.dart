@@ -470,6 +470,7 @@ const Map<String, String> enUs = {
   TranslationKeys.inviteAll: 'Everyone in the group',
   TranslationKeys.inviteSent: 'Invite sent',
   TranslationKeys.inviteNoDevices: 'Nobody has notifications turned on yet.',
+  TranslationKeys.inviteFailed: 'The invite could not be delivered. Ask them to open the app once and allow notifications.',
   TranslationKeys.open: 'Open',
   TranslationKeys.quickMessages: 'Quick messages',
   TranslationKeys.quickNew: 'New message',

@@ -461,6 +461,7 @@ const Map<String, String> arAr = {
   TranslationKeys.inviteAll: 'كل أعضاء المجموعة',
   TranslationKeys.inviteSent: 'تم إرسال الدعوة',
   TranslationKeys.inviteNoDevices: 'لا أحد فعّل الإشعارات بعد.',
+  TranslationKeys.inviteFailed: 'تعذّر توصيل الدعوة. اطلب منه فتح التطبيق مرة والسماح بالإشعارات.',
   TranslationKeys.open: 'فتح',
   TranslationKeys.quickMessages: 'رسائل سريعة',
   TranslationKeys.quickNew: 'رسالة جديدة',

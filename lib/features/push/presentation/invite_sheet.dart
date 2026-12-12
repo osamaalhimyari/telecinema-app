@@ -36,10 +36,13 @@ Future<void> showInviteSheet(
     } else {
       final data = res.data;
       final devices = data is Map ? data['devices'] : null;
+      final sent = data is Map ? data['sent'] : null;
       message = context.tr(
         devices == 0
             ? TranslationKeys.inviteNoDevices
-            : TranslationKeys.inviteSent,
+            : sent == 0
+                ? TranslationKeys.inviteFailed
+                : TranslationKeys.inviteSent,
       );
     }
   } catch (_) {
