@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:io' show Platform;
 
+import 'package:cached_network_image/cached_network_image.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
@@ -186,19 +187,40 @@ class PushService extends ChangeNotifier {
     final slug = _slug(m);
     final title = n.title ?? '';
     final body = n.body ?? '';
+    final rawImage = n.android?.imageUrl ?? n.apple?.imageUrl ?? m.data['image']?.toString();
+    final image = rawImage != null && rawImage.startsWith('https://') ? rawImage : null;
     messenger
       ..hideCurrentSnackBar()
       ..showSnackBar(
         SnackBar(
           behavior: SnackBarBehavior.floating,
           duration: const Duration(seconds: 8),
-          content: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
+          content: Row(
             children: [
-              if (title.isNotEmpty)
-                Text(title, style: const TextStyle(fontWeight: FontWeight.w700)),
-              if (body.isNotEmpty) Text(body),
+              if (image != null) ...[
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(8),
+                  child: CachedNetworkImage(
+                    imageUrl: image,
+                    width: 96,
+                    height: 54,
+                    fit: BoxFit.cover,
+                    errorWidget: (_, _, _) => const SizedBox(width: 96, height: 54),
+                  ),
+                ),
+                const SizedBox(width: 12),
+              ],
+              Expanded(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    if (title.isNotEmpty)
+                      Text(title, style: const TextStyle(fontWeight: FontWeight.w700)),
+                    if (body.isNotEmpty) Text(body),
+                  ],
+                ),
+              ),
             ],
           ),
           action: _release(m) != null
