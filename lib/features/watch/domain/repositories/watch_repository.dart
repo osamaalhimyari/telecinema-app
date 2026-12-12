@@ -37,6 +37,9 @@ abstract class WatchRepository {
   Stream<TypingEvent> get typing;
   Stream<void> get roomDeleted;
 
+  /// The room got its (new) video — reload it.
+  Stream<void> get roomVideoReady;
+
   /// The room was moved to another group — emits the new group id.
   Stream<int> get roomMoved;
 

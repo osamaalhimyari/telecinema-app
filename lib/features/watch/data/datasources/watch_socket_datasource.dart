@@ -44,6 +44,7 @@ class WatchSocketDataSource {
   final _draw = StreamController<DrawEvent>.broadcast();
   final _typing = StreamController<TypingEvent>.broadcast();
   final _roomDeleted = StreamController<void>.broadcast();
+  final _roomVideoReady = StreamController<void>.broadcast();
   final _roomMoved = StreamController<int>.broadcast();
   final _accessRevoked = StreamController<void>.broadcast();
   final _voice = StreamController<VoiceEvent>.broadcast();
@@ -81,6 +82,10 @@ class WatchSocketDataSource {
   Stream<DrawEvent> get draw => _draw.stream;
   Stream<TypingEvent> get typing => _typing.stream;
   Stream<void> get roomDeleted => _roomDeleted.stream;
+
+  /// The room got its (new) video: an empty room was filled, or a stream
+  /// room's link was replaced. The page reloads the room.
+  Stream<void> get roomVideoReady => _roomVideoReady.stream;
 
   /// Emits the new group id when the room is moved to another group
   /// (`room_moved`). Payloads naming a different slug are ignored.
@@ -164,6 +169,7 @@ class WatchSocketDataSource {
       _socket.on('draw').listen(_onDraw),
       _socket.on('typing').listen(_onTyping),
       _socket.on('room_deleted').listen((_) => _add(_roomDeleted, null)),
+      _socket.on('room_video_ready').listen((_) => _add(_roomVideoReady, null)),
       _socket.on('room_moved').listen(_onRoomMoved),
       _socket.on('room_access_revoked').listen((_) => _add(_accessRevoked, null)),
       _socket.on('room_access_denied').listen((_) => _add(_accessRevoked, null)),
@@ -437,6 +443,7 @@ class WatchSocketDataSource {
     await _draw.close();
     await _typing.close();
     await _roomDeleted.close();
+    await _roomVideoReady.close();
     await _roomMoved.close();
     await _accessRevoked.close();
     await _voice.close();

@@ -36,6 +36,16 @@ abstract class RoomsRemoteDataSource {
   });
 
   Future<DownloadProgress> downloadProgress(String jobId);
+
+  /// Adds the first video to an `empty` room (host only). [body] is
+  /// `{roomType, videoUrl | magnet, streamSource?, streamRef?}`. Returns a
+  /// `jobId` to poll for downloads / torrents, else null (ready now).
+  Future<String?> setSource(String slug, Map<String, dynamic> body);
+
+  /// A `stream` room's link failed: asks the server for a fresh one. True when
+  /// it changed (every viewer then gets `room_video_ready`).
+  Future<bool> refreshStream(String slug);
+
   Future<void> delete(String slug, {String? password});
   Future<String> uploadSubtitle(String slug, String filePath);
 
@@ -163,6 +173,8 @@ class RoomsRemoteDataSourceImpl implements RoomsRemoteDataSource {
       RoomType.tv => 'tv',
       RoomType.local => 'local',
       RoomType.upload => 'upload',
+      RoomType.empty => 'empty',
+      RoomType.stream => 'stream',
     };
 
     // Multipart is used for a real file upload: always for `upload`, and for a
@@ -210,6 +222,8 @@ class RoomsRemoteDataSourceImpl implements RoomsRemoteDataSource {
       if (params.maxHeight != null) 'maxHeight': params.maxHeight,
       if (params.thumbnail != null && params.thumbnail!.isNotEmpty) 'thumbnail': params.thumbnail,
       if (params.reactions != null) 'reactions': _encodeReactions(params.reactions!),
+      if (params.streamSource != null) 'streamSource': params.streamSource,
+      if (params.streamRef != null) 'streamRef': params.streamRef,
     });
     if (!res.success) throw ServerException(res.message ?? 'room_create_failed');
 
@@ -218,6 +232,23 @@ class RoomsRemoteDataSourceImpl implements RoomsRemoteDataSource {
       return (room: null, jobId: data['jobId'].toString());
     }
     return (room: _roomFrom(data), jobId: null);
+  }
+
+  @override
+  Future<String?> setSource(String slug, Map<String, dynamic> body) async {
+    final res = await _client.post('/rooms/${Uri.encodeComponent(slug)}/source', data: body);
+    if (!res.success) throw ServerException(res.message ?? 'room_create_failed');
+    final data = res.data;
+    if (data is Map && data['jobId'] != null) return data['jobId'].toString();
+    return null;
+  }
+
+  @override
+  Future<bool> refreshStream(String slug) async {
+    final res = await _client.post('/rooms/${Uri.encodeComponent(slug)}/stream/refresh');
+    if (!res.success) return false;
+    final data = res.data;
+    return data is Map && data['changed'] == true;
   }
 
   @override

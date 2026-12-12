@@ -36,7 +36,16 @@ enum RoomType {
   /// viewer plays their own on-device copy of the same file and only playback
   /// controls are synced. The creator may optionally also upload the file so
   /// viewers who don't have it can stream online as a fallback.
-  local;
+  local,
+
+  /// Created before it had a video (from a title page). The host adds the
+  /// video later; the room then becomes that video's type.
+  empty,
+
+  /// A direct link (mp4 / m3u8) on another site, never downloaded: each viewer
+  /// plays it from that site, or through the server relay (`/ext/:slug`) when
+  /// the link needs headers.
+  stream;
 
   static RoomType fromString(String? value) => switch (value) {
     'external' => RoomType.external,
@@ -46,6 +55,8 @@ enum RoomType {
     'telegram' => RoomType.telegram,
     'tv' => RoomType.tv,
     'local' => RoomType.local,
+    'empty' => RoomType.empty,
+    'stream' => RoomType.stream,
     _ => RoomType.upload,
   };
 
@@ -63,6 +74,12 @@ enum RoomType {
   /// A "play locally" room — each viewer supplies their own copy of the file;
   /// only playback controls are synced.
   bool get isLocal => this == RoomType.local;
+
+  /// No video yet — the host adds one.
+  bool get isEmpty => this == RoomType.empty;
+
+  /// A direct link on another site, played without downloading.
+  bool get isStream => this == RoomType.stream;
 
   /// Wire value sent to the backend `roomType` field.
   String get wire => name;

@@ -214,8 +214,14 @@ class _RoomViewState extends State<_RoomView> {
   @override
   Widget build(BuildContext context) {
     final content = BlocListener<WatchCubit, WatchState>(
-      listenWhen: (a, b) => a.phase != b.phase || a.videoReady != b.videoReady,
+      listenWhen: (a, b) =>
+          a.phase != b.phase || a.videoReady != b.videoReady || a.videoReplaced != b.videoReplaced,
       listener: (context, state) {
+        if (state.videoReplaced) {
+          // New video in this room: open it again so everything reloads.
+          context.pushReplacementNamed(RoutesNames.room, pathParameters: {'slug': state.room?.slug ?? ''});
+          return;
+        }
         if (state.phase == WatchPhase.deleted) {
           context.showSnack(context.tr(TranslationKeys.roomDeleted));
           if (context.canPop()) context.pop();

@@ -7,11 +7,13 @@ import '/core/extensions/context_extensions.dart';
 import '/core/localization/translation_keys.dart';
 import '/core/shared/status_view.dart';
 import '/features/imdb/presentation/widgets/imdb_ratings_section.dart';
-import '/features/iwaatch/data/datasources/iwaatch_remote_datasource.dart';
-import '/features/iwaatch/presentation/widgets/iwaatch_picker_sheet.dart';
+import '/features/sources/data/datasources/sources_remote_datasource.dart';
+import '/features/sources/domain/entities/link_source.dart';
+import '/features/sources/presentation/widgets/source_picker.dart';
 import '/features/topcinema/data/datasources/topcinema_remote_datasource.dart';
 import '/features/topcinema/presentation/widgets/topcinema_picker_sheet.dart';
 import '/injections/injection.dart';
+import '/logic/localization/locale_cubit.dart';
 import '/routes/routes_names.dart';
 import '../../domain/entities/catalog_item.dart';
 import '../../domain/entities/meta_detail.dart';
@@ -93,6 +95,18 @@ class _DetailView extends StatelessWidget {
         SliverAppBar(
           expandedHeight: 240,
           pinned: true,
+          actions: [
+            // A room with no video yet: the host adds the video inside it.
+            Padding(
+              padding: const EdgeInsetsDirectional.only(end: 8),
+              child: FilledButton.tonalIcon(
+                onPressed: name.isEmpty ? null : () => _createEmpty(context, state),
+                icon: const Icon(Icons.add_rounded, size: 18),
+                label: Text(context.tr(TranslationKeys.createRoom)),
+                style: FilledButton.styleFrom(visualDensity: VisualDensity.compact),
+              ),
+            ),
+          ],
           flexibleSpace: FlexibleSpaceBar(
             background: _header(context, background),
           ),
@@ -260,66 +274,82 @@ class _DetailView extends StatelessWidget {
               )
             : context.tr(TranslationKeys.torrentNotAvailable);
 
+    final torrentButton = FilledButton.icon(
+      onPressed: canPick ? () => _openPicker(context, state) : null,
+      icon: searching
+          ? const SizedBox(
+              width: 18,
+              height: 18,
+              child: CircularProgressIndicator(strokeWidth: 2),
+            )
+          : Icon(canPick ? Icons.playlist_play_rounded : Icons.block_rounded),
+      label: Text(label),
+      style: FilledButton.styleFrom(
+        minimumSize: const Size.fromHeight(50),
+      ),
+    );
+
+    // One button per link source from Admin → Sources, in the admin's order.
+    // The magnet source is the torrent button (the phone's own search) and
+    // TopCinema searches from the phone; the rest run on the server through
+    // the generic picker.
     return SafeArea(
       minimum: const EdgeInsets.fromLTRB(16, 8, 16, 12),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          FilledButton.icon(
-            onPressed: canPick ? () => _openPicker(context, state) : null,
-            icon: searching
-                ? const SizedBox(
-                    width: 18,
-                    height: 18,
-                    child: CircularProgressIndicator(strokeWidth: 2),
-                  )
-                : Icon(canPick ? Icons.playlist_play_rounded : Icons.block_rounded),
-            label: Text(label),
-            style: FilledButton.styleFrom(
-              minimumSize: const Size.fromHeight(50),
-            ),
-          ),
-          const SizedBox(height: 8),
-          // Isolated "second way": resolve a direct download from topcinema.
-          // Always available (it runs its own search), independent of torrents.
-          OutlinedButton.icon(
-            onPressed: () => _openTopcinema(context, state),
-            icon: const Icon(Icons.download_rounded),
-            label: Text(context.tr(TranslationKeys.topcinemaButton)),
-            style: OutlinedButton.styleFrom(
-              minimumSize: const Size.fromHeight(50),
-            ),
-          ),
-          // Isolated "third way": a server-resolved direct link from iwaatch.
-          // Movies only (iwaatch has no series yet), independent of the others.
-          if (!state.isSeries) ...[
-            const SizedBox(height: 8),
-            OutlinedButton.icon(
-              onPressed: () => _openIwaatch(context, state),
-              icon: const Icon(Icons.link_rounded),
-              label: Text(context.tr(TranslationKeys.iwaatchButton)),
-              style: OutlinedButton.styleFrom(
-                minimumSize: const Size.fromHeight(50),
-              ),
-            ),
-          ],
-        ],
+      child: _SourceButtons(
+        isSeries: state.isSeries,
+        torrentButton: torrentButton,
+        onTap: (src) => _openSource(context, state, src),
       ),
     );
   }
 
-  /// Opens the standalone iwaatch picker — resolves a direct link on the server
-  /// and creates a download room. Movies only; separate from the other sources.
-  void _openIwaatch(BuildContext context, DetailState state) {
+  /// A server-side source (Admin → Sources): generic picker → Stream or
+  /// Download → the Create Room screen, pre-filled.
+  Future<void> _openSource(BuildContext context, DetailState state, LinkSource src) async {
     final name = state.detail?.name ?? initial?.name ?? '';
     if (name.isEmpty) return;
-    showIwaatchPicker(
+    if (src.key == 'topcinema') return _openTopcinema(context, state);
+    final year = RegExp(r'\d{4}').firstMatch(state.detail?.releaseInfo ?? initial?.releaseInfo ?? '')?.group(0);
+    final pick = await pickFromSource(
       context,
+      source: src,
+      datasource: sl<SourcesRemoteDataSource>(),
       title: name,
-      datasource: sl<IwaatchRemoteDataSource>(),
-      category: 'movies',
-      imdbId: id,
-      poster: state.detail?.poster ?? initial?.poster,
+      isSeries: state.isSeries,
+      year: year,
+      imdbId: _looksLikeImdbId(id) ? id : null,
+    );
+    if (pick == null || !context.mounted) return;
+    final r = pick.result;
+    final how = await askStreamOrDownload(context, r);
+    if (how == null || !context.mounted) return;
+    final stream = how == 'stream' ? r.streamRef : null;
+    context.pushNamed(
+      RoutesNames.createRoom,
+      extra: {
+        'name': pick.roomName,
+        if (r.isMagnet) 'magnet': r.url else 'videoUrl': r.url,
+        if (!r.isMagnet && how == 'stream') 'type': 'stream',
+        if (stream != null) 'streamSource': stream.source,
+        if (stream != null) 'streamRef': stream.ref,
+        'category': state.isSeries ? 'series' : 'movies',
+        'imdbId': _looksLikeImdbId(id) ? id : null,
+        'thumbnail': state.detail?.poster ?? initial?.poster,
+      },
+    );
+  }
+
+  /// "Create room" without a video: the Create Room screen in its empty mode.
+  void _createEmpty(BuildContext context, DetailState state) {
+    context.pushNamed(
+      RoutesNames.createRoom,
+      extra: {
+        'type': 'empty',
+        'name': state.detail?.name ?? initial?.name ?? '',
+        'category': state.isSeries ? 'series' : 'movies',
+        'imdbId': _looksLikeImdbId(id) ? id : null,
+        'thumbnail': state.detail?.poster ?? initial?.poster,
+      },
     );
   }
 
@@ -366,6 +396,80 @@ class _DetailView extends StatelessWidget {
             'thumbnail': poster,
           },
         );
+      },
+    );
+  }
+}
+
+/// The title's source buttons: every active source from `GET /api/sources`,
+/// in the admin's order. A magnet source shows as [torrentButton]; until the
+/// list arrives only the torrent button is shown. Loaded once per page.
+class _SourceButtons extends StatefulWidget {
+  const _SourceButtons({required this.isSeries, required this.torrentButton, required this.onTap});
+
+  final bool isSeries;
+  final Widget torrentButton;
+  final void Function(LinkSource source) onTap;
+
+  @override
+  State<_SourceButtons> createState() => _SourceButtonsState();
+}
+
+class _SourceButtonsState extends State<_SourceButtons> {
+  Future<List<LinkSource>>? _future;
+  bool? _forSeries;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _load();
+  }
+
+  @override
+  void didUpdateWidget(covariant _SourceButtons old) {
+    super.didUpdateWidget(old);
+    _load();
+  }
+
+  void _load() {
+    if (_future != null && _forSeries == widget.isSeries) return;
+    _forSeries = widget.isSeries;
+    final lang = context.read<LocaleCubit>().state.locale.languageCode;
+    _future = sl<SourcesRemoteDataSource>().list(series: widget.isSeries, lang: lang);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return FutureBuilder<List<LinkSource>>(
+      future: _future,
+      builder: (context, snap) {
+        if (!snap.hasData && !snap.hasError) return widget.torrentButton;
+        final list = snap.data ?? const <LinkSource>[];
+        final children = <Widget>[];
+        var torrentShown = false;
+        for (final src in list) {
+          if (children.isNotEmpty) children.add(const SizedBox(height: 8));
+          if (src.isMagnet) {
+            if (torrentShown) {
+              children.removeLast();
+              continue;
+            }
+            torrentShown = true;
+            children.add(widget.torrentButton);
+          } else {
+            children.add(
+              OutlinedButton.icon(
+                onPressed: () => widget.onTap(src),
+                icon: Icon(src.iconData),
+                label: Text(src.label),
+                style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(50)),
+              ),
+            );
+          }
+        }
+        // The list failed to load: keep the phone's torrent search usable.
+        if (snap.hasError) return widget.torrentButton;
+        return Column(mainAxisSize: MainAxisSize.min, children: children);
       },
     );
   }

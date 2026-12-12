@@ -26,7 +26,14 @@ class CreateRoomParams {
     this.imdbId,
     this.maxHeight,
     this.thumbnail,
+    this.streamSource,
+    this.streamRef,
   });
+
+  /// `stream` from a source script: its key and the ref the server runs again
+  /// for the link (and later for a fresh one). Null for a pasted stream link.
+  final String? streamSource;
+  final String? streamRef;
 
   final String name;
   final RoomType type;

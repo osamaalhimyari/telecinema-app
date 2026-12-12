@@ -112,13 +112,6 @@ class TranslationKeys {
   static const topcinemaNotFound = 'topcinema_not_found';
   static const topcinemaUnavailable = 'topcinema_unavailable';
 
-  // iwaatch (isolated server-resolved direct-link "third way", movies only)
-  static const iwaatchButton = 'iwaatch_button';
-  static const iwaatchTitle = 'iwaatch_title';
-  static const iwaatchNameHint = 'iwaatch_name_hint';
-  static const iwaatchGo = 'iwaatch_go';
-  static const iwaatchNotFound = 'iwaatch_not_found';
-  static const iwaatchUnavailable = 'iwaatch_unavailable';
 
   // Browse (catalogue)
   static const browseTitle = 'browse_title';
@@ -588,4 +581,39 @@ class TranslationKeys {
   static const roomStartsAt = 'room_starts_at';
   /// `{min}` = whole minutes left (under an hour).
   static const roomStartsIn = 'room_starts_in';
+
+  // v2: sources, empty and stream rooms
+  static const typeStream = 'type_stream';
+  static const typeStreamDesc = 'type_stream_desc';
+  static const streamLinkHint = 'stream_link_hint';
+  static const typeEmpty = 'type_empty';
+  static const streamAction = 'stream_action';
+  static const downloadAction = 'download_action';
+  static const streamOrDownload = 'stream_or_download';
+  static const streamOrDownloadHint = 'stream_or_download_hint';
+  static const emptyRoomTitle = 'empty_room_title';
+  static const emptyRoomWaiting = 'empty_room_waiting';
+  static const emptyRoomHint = 'empty_room_hint';
+  static const addVideo = 'add_video';
+  static const addVideoLink = 'add_video_link';
+  static const addVideoMagnet = 'add_video_magnet';
+  static const addVideoSources = 'add_video_sources';
+  static const videoAdded = 'video_added';
+  static const needLink = 'need_link';
+  static const sourceNotFound = 'source_not_found';
+  static const sourceUnavailable = 'source_unavailable';
+  static const sourceTimeout = 'source_timeout';
+  static const sourceNotAvailable = 'source_not_available';
+  static const sourceBlockedHost = 'source_blocked_host';
+  static const sourceNameHint = 'source_name_hint';
+  static const sourceNameOrLinkHint = 'source_name_or_link_hint';
+  static const sourceFind = 'source_find';
+  static const sourceChooseMirror = 'source_choose_mirror';
+  static const sourceMirror = 'source_mirror';
+  static const streamBadLink = 'stream_bad_link';
+  static const streamNotVideo = 'stream_not_video';
+  static const streamBadRef = 'stream_bad_ref';
+  static const streamDisabled = 'stream_disabled';
+  static const streamFailed = 'stream_failed';
+  static const roomHasVideo = 'room_has_video';
 }

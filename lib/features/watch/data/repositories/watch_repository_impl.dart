@@ -54,6 +54,9 @@ class WatchRepositoryImpl implements WatchRepository {
   Stream<TypingEvent> get typing => _ds.typing;
   @override
   Stream<void> get roomDeleted => _ds.roomDeleted;
+
+  @override
+  Stream<void> get roomVideoReady => _ds.roomVideoReady;
   @override
   Stream<int> get roomMoved => _ds.roomMoved;
   @override

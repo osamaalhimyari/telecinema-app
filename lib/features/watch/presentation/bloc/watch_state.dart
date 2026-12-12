@@ -26,6 +26,7 @@ class WatchState extends Equatable {
     this.isBuffering = false,
     this.videoReady = false,
     this.videoError = false,
+    this.videoReplaced = false,
     this.videoAspectRatio = 16 / 9,
     this.preparingTorrent = false,
     this.viewerCount = 0,
@@ -72,6 +73,10 @@ class WatchState extends Equatable {
   final bool isBuffering;
   final bool videoReady;
   final bool videoError;
+
+  /// The room got a new video (an empty room filled, or a stream link
+  /// replaced): the page re-opens the room so everything reloads.
+  final bool videoReplaced;
 
   /// Real video aspect ratio (width / height) once known, else 16:9. Drives the
   /// portrait player height so the video isn't boxed into a fixed half-screen.
@@ -235,6 +240,7 @@ class WatchState extends Equatable {
     bool? isBuffering,
     bool? videoReady,
     bool? videoError,
+    bool? videoReplaced,
     double? videoAspectRatio,
     bool? preparingTorrent,
     int? viewerCount,
@@ -283,6 +289,7 @@ class WatchState extends Equatable {
       isBuffering: isBuffering ?? this.isBuffering,
       videoReady: videoReady ?? this.videoReady,
       videoError: videoError ?? this.videoError,
+      videoReplaced: videoReplaced ?? this.videoReplaced,
       videoAspectRatio: videoAspectRatio ?? this.videoAspectRatio,
       preparingTorrent: preparingTorrent ?? this.preparingTorrent,
       viewerCount: viewerCount ?? this.viewerCount,
@@ -328,6 +335,7 @@ class WatchState extends Equatable {
     isBuffering,
     videoReady,
     videoError,
+    videoReplaced,
     videoAspectRatio,
     preparingTorrent,
     viewerCount,

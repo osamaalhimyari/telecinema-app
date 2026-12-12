@@ -194,6 +194,9 @@ final router = GoRouter(
           initialMaxHeight: prefill['maxHeight'] as int?,
           initialThumbnail: prefill['thumbnail'] as String?,
           initialGroupId: prefill['groupId'] as int?,
+          initialType: prefill['type'] as String?,
+          initialStreamSource: prefill['streamSource'] as String?,
+          initialStreamRef: prefill['streamRef'] as String?,
         );
       },
     ),

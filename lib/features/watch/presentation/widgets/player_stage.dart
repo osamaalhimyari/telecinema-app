@@ -11,6 +11,7 @@ import '../bloc/watch_cubit.dart';
 import '../bloc/watch_state.dart';
 import '../pages/fullscreen_player_page.dart';
 import 'external_player_view.dart';
+import 'empty_room_gate.dart';
 import 'local_file_gate.dart';
 import 'subtitle/subtitle_overlay.dart';
 import 'video_surface.dart';
@@ -43,7 +44,8 @@ class PlayerStage extends StatelessWidget {
             a.resyncTick != b.resyncTick ||
             a.lastSync != b.lastSync ||
             a.needsLocalFile != b.needsLocalFile ||
-            a.importingLocal != b.importingLocal,
+            a.importingLocal != b.importingLocal ||
+            a.room?.roomType != b.room?.roomType,
         builder: (context, state) {
           if (state.isExternal) return _external(context, state);
           return _file(context, state);
@@ -70,6 +72,8 @@ class PlayerStage extends StatelessWidget {
   }
 
   Widget _file(BuildContext context, WatchState state) {
+    // No video yet: the host adds one; everyone else waits.
+    if (state.room?.roomType.isEmpty ?? false) return const EmptyRoomGate();
     // A local room with no on-device copy yet: prompt this viewer to supply
     // their own file (or stream online). Checked before the readiness/error
     // states since there is no player to show until a source is chosen.

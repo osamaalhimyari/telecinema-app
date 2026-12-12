@@ -68,6 +68,17 @@ class DioApiClient implements ApiClient {
     'not_group_owner',
     'share_link_invalid',
     'legacy_group_cannot_be_public',
+    // v2: stream / empty rooms and link sources
+    'stream_bad_link',
+    'stream_not_video',
+    'stream_bad_ref',
+    'stream_disabled',
+    'room_has_video',
+    'source_not_found',
+    'source_unavailable',
+    'source_timeout',
+    'source_not_available',
+    'source_blocked_host',
   };
 
   static Dio _buildDio() => Dio(

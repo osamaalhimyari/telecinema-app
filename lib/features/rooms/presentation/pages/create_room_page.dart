@@ -36,6 +36,9 @@ class CreateRoomPage extends StatelessWidget {
     this.initialMaxHeight,
     this.initialThumbnail,
     this.initialGroupId,
+    this.initialType,
+    this.initialStreamSource,
+    this.initialStreamRef,
   });
 
   /// Optional pre-fill (e.g. opened from the Browse catalogue with a chosen
@@ -58,6 +61,13 @@ class CreateRoomPage extends StatelessWidget {
   /// The group the form was opened from (preselected in the group picker).
   final int? initialGroupId;
 
+  /// `stream` (link in [initialVideoUrl]) or `empty` (no video yet).
+  final String? initialType;
+
+  /// A stream picked from a source script: the server runs it again from this.
+  final String? initialStreamSource;
+  final String? initialStreamRef;
+
   @override
   Widget build(BuildContext context) {
     return BlocProvider<CreateRoomCubit>(
@@ -72,6 +82,9 @@ class CreateRoomPage extends StatelessWidget {
         initialMaxHeight: initialMaxHeight,
         initialThumbnail: initialThumbnail,
         initialGroupId: initialGroupId,
+        initialType: initialType,
+        initialStreamSource: initialStreamSource,
+        initialStreamRef: initialStreamRef,
       ),
     );
   }
@@ -88,6 +101,9 @@ class _CreateRoomView extends StatelessWidget {
     this.initialMaxHeight,
     this.initialThumbnail,
     this.initialGroupId,
+    this.initialType,
+    this.initialStreamSource,
+    this.initialStreamRef,
   });
 
   final String? initialName;
@@ -102,6 +118,13 @@ class _CreateRoomView extends StatelessWidget {
   /// The group the form was opened from (preselected in the group picker).
   final int? initialGroupId;
 
+  /// `stream` (link in [initialVideoUrl]) or `empty` (no video yet).
+  final String? initialType;
+
+  /// A stream picked from a source script: the server runs it again from this.
+  final String? initialStreamSource;
+  final String? initialStreamRef;
+
   @override
   Widget build(BuildContext context) {
     return BlocProvider<CreateRoomFormCubit>(
@@ -111,6 +134,7 @@ class _CreateRoomView extends StatelessWidget {
         initialVideoUrl: initialVideoUrl,
         initialYoutubeUrl: initialYoutubeUrl,
         initialCategory: initialCategory,
+        initialType: initialType,
         // Pre-selection comes from the catalogue the admin curates.
         defaultReactions: sl<EmojiCatalogCubit>().state.catalog.defaults,
         initialGroupId: initialGroupId,
@@ -121,6 +145,9 @@ class _CreateRoomView extends StatelessWidget {
         initialImdbId: initialImdbId,
         initialMaxHeight: initialMaxHeight,
         initialThumbnail: initialThumbnail,
+        initialVideoUrl: initialVideoUrl,
+        initialStreamSource: initialStreamSource,
+        initialStreamRef: initialStreamRef,
       ),
     );
   }
@@ -131,11 +158,17 @@ class _CreateRoomForm extends StatelessWidget {
     this.initialImdbId,
     this.initialMaxHeight,
     this.initialThumbnail,
+    this.initialVideoUrl,
+    this.initialStreamSource,
+    this.initialStreamRef,
   });
 
   final String? initialImdbId;
   final int? initialMaxHeight;
   final String? initialThumbnail;
+  final String? initialVideoUrl;
+  final String? initialStreamSource;
+  final String? initialStreamRef;
 
   Future<void> _pickVideo(BuildContext context) async {
     final file = await ImagePicker().pickVideo(source: ImageSource.gallery);
@@ -154,6 +187,11 @@ class _CreateRoomForm extends StatelessWidget {
       context.read<CreateRoomFormCubit>().setVideo(path, file!.name);
     }
   }
+
+  bool streamRefStillValid(CreateRoomFormCubit form) =>
+      initialStreamSource != null &&
+      initialStreamRef != null &&
+      form.streamUrl.text.trim() == (initialVideoUrl ?? '').trim();
 
   Future<void> _submit(BuildContext context) async {
     final form = context.read<CreateRoomFormCubit>();
@@ -229,9 +267,15 @@ class _CreateRoomForm extends StatelessWidget {
             : null,
         videoUrl: isTelegram
             ? form.telegramUrl.text.trim()
-            : (state.type == RoomType.download && !downloadIsMagnet
-                  ? downloadText
-                  : null),
+            : state.type == RoomType.stream
+                ? form.streamUrl.text.trim()
+                : (state.type == RoomType.download && !downloadIsMagnet
+                      ? downloadText
+                      : null),
+        // The script ref belongs only to the link it came with; an edited link
+        // is a pasted one.
+        streamSource: state.type == RoomType.stream && streamRefStillValid(form) ? initialStreamSource : null,
+        streamRef: state.type == RoomType.stream && streamRefStillValid(form) ? initialStreamRef : null,
         magnet: state.type == RoomType.torrent
             ? form.magnet.text.trim()
             : (state.type == RoomType.download && downloadIsMagnet
@@ -310,12 +354,20 @@ class _CreateRoomForm extends StatelessWidget {
                           ),
                           const SizedBox(height: 20),
 
-                          _label(context, TranslationKeys.sourceType),
-                          _typeSelector(context),
-                          const SizedBox(height: 16),
+                          if (form.state.type == RoomType.empty) ...[
+                            Text(
+                              context.tr(TranslationKeys.emptyRoomHint),
+                              style: context.text.bodySmall?.copyWith(color: context.colors.onSurfaceVariant),
+                            ),
+                            const SizedBox(height: 20),
+                          ] else ...[
+                            _label(context, TranslationKeys.sourceType),
+                            _typeSelector(context),
+                            const SizedBox(height: 16),
 
-                          _sourceField(context),
-                          const SizedBox(height: 20),
+                            _sourceField(context),
+                            const SizedBox(height: 20),
+                          ],
 
                           _label(context, TranslationKeys.password),
                           TextFormField(
@@ -670,6 +722,12 @@ class _CreateRoomForm extends StatelessWidget {
                 ),
                 _typeItem(
                   context,
+                  RoomType.stream,
+                  Icons.public_rounded,
+                  TranslationKeys.typeStream,
+                ),
+                _typeItem(
+                  context,
                   RoomType.youtube,
                   Icons.smart_display_outlined,
                   TranslationKeys.typeYoutube,
@@ -942,9 +1000,38 @@ class _CreateRoomForm extends StatelessWidget {
                 ),
               ],
             );
-          // Live-TV rooms are created from the TV tab, never this form, so there
-          // is no source field to show — but the switch must stay exhaustive.
+          case RoomType.stream:
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  context.tr(TranslationKeys.typeStreamDesc),
+                  style: context.text.bodySmall,
+                ),
+                const SizedBox(height: 8),
+                TextFormField(
+                  controller: form.streamUrl,
+                  keyboardType: TextInputType.url,
+                  decoration: InputDecoration(
+                    labelText: context.tr(TranslationKeys.typeStream),
+                    hintText: context.tr(TranslationKeys.streamLinkHint),
+                    prefixIcon: const Icon(Icons.public_rounded),
+                    suffixIcon: _copyButton(context, form.streamUrl),
+                  ),
+                  validator: (v) {
+                    if (type != RoomType.stream) return null;
+                    final t = v?.trim() ?? '';
+                    return RegExp(r'^https?://', caseSensitive: false).hasMatch(t)
+                        ? null
+                        : context.tr(TranslationKeys.streamBadLink);
+                  },
+                ),
+              ],
+            );
+          // Live-TV rooms are created from the TV tab and empty rooms from a
+          // title page, never this form's selector — the switch stays exhaustive.
           case RoomType.tv:
+          case RoomType.empty:
             return const SizedBox.shrink();
         }
       },

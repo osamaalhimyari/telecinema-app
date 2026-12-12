@@ -20,6 +20,7 @@ import '/core/localization/translation_keys.dart';
 import '/features/cache/data/cache_manager.dart';
 import '/features/emojis/domain/services/reaction_haptics.dart';
 import '/features/operations/presentation/bloc/operations_cubit.dart';
+import '/features/rooms/data/datasources/rooms_remote_datasource.dart';
 import '/features/rooms/domain/entities/download_progress.dart';
 import '/features/rooms/domain/usecases/download_progress_usecase.dart';
 import '/features/rooms/domain/usecases/delete_room_usecase.dart';
@@ -98,6 +99,9 @@ class WatchCubit extends Cubit<WatchState> {
   /// Unpacked source of a live-TV room (stream URL + headers + channel path).
   /// Null for every other room type.
   LiveStreamRef? _tvRef;
+
+  /// `stream` rooms ask the server for a fresh link once per page.
+  bool _streamRefreshTried = false;
 
   /// Guards against overlapping token refreshes, and caps attempts so a truly
   /// dead channel surfaces an error instead of looping. Reset once the stream
@@ -343,6 +347,8 @@ class WatchCubit extends Cubit<WatchState> {
   void _startVideoSource() {
     final room = state.room!;
     if (state.isExternal) return;
+    // No video yet: the stage shows the "add video" gate instead of a player.
+    if (room.roomType.isEmpty) return;
 
     // Reset per-attempt quality state; the file-room branch below arms the
     // progressive fallback when it opens an adaptive HLS source.
@@ -732,6 +738,10 @@ class WatchCubit extends Cubit<WatchState> {
       _repo.roomDeleted.listen(
         (_) => emit(state.copyWith(phase: WatchPhase.deleted)),
       ),
+      _repo.roomVideoReady.listen((_) {
+        _player?.pause();
+        emit(state.copyWith(videoReplaced: true));
+      }),
       _repo.roomMoved.listen((groupId) {
         final room = state.room;
         if (room != null) emit(state.copyWith(room: room.copyWith(groupId: groupId)));
@@ -885,6 +895,23 @@ class WatchCubit extends Cubit<WatchState> {
   void _onVideoError() {
     if (state.room?.roomType.isTv ?? false) {
       _refreshTvStream();
+      return;
+    }
+    // A stream from a source script may have expired: ask the server once for
+    // a fresh link. When it changed, every viewer gets `room_video_ready` and
+    // reloads; otherwise the error shows.
+    final room = state.room;
+    if (room != null && room.roomType.isStream && room.streamSource != null && !_streamRefreshTried) {
+      _streamRefreshTried = true;
+      emit(state.copyWith(videoError: false, videoReady: false));
+      sl<RoomsRemoteDataSource>().refreshStream(room.slug).then(
+        (changed) {
+          if (!changed && !isClosed) emit(state.copyWith(videoError: true));
+        },
+        onError: (_) {
+          if (!isClosed) emit(state.copyWith(videoError: true));
+        },
+      );
       return;
     }
     // An adaptive-HLS source that failed to open falls back once to the

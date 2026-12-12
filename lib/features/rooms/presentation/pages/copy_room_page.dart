@@ -167,6 +167,8 @@ class _PreviewCard extends StatelessWidget {
     RoomType.telegram => TranslationKeys.typeTelegram,
     RoomType.tv => TranslationKeys.tvTitle,
     RoomType.local => TranslationKeys.typeLocal,
+    RoomType.empty => TranslationKeys.typeEmpty,
+    RoomType.stream => TranslationKeys.typeStream,
   };
 }
 

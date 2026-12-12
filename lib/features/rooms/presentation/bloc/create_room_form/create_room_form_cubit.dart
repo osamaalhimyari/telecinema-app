@@ -25,6 +25,7 @@ class CreateRoomFormCubit extends Cubit<CreateRoomFormState> {
     String? initialVideoUrl,
     String? initialYoutubeUrl,
     String? initialCategory,
+    String? initialType,
     List<String> defaultReactions = const <String>[],
     int? initialGroupId,
     int? lastGroupId,
@@ -47,6 +48,14 @@ class CreateRoomFormCubit extends Cubit<CreateRoomFormState> {
     if (initialYoutubeUrl != null) {
       youtubeUrl.text = initialYoutubeUrl;
       type = RoomType.youtube;
+    }
+    // `stream`: the link goes in the stream field; `empty`: no video at all.
+    if (initialType == 'stream') {
+      streamUrl.text = initialVideoUrl ?? '';
+      videoUrl.clear();
+      type = RoomType.stream;
+    } else if (initialType == 'empty') {
+      type = RoomType.empty;
     }
     if (initialCategory != null && kCategories.contains(initialCategory)) {
       category = initialCategory;
@@ -84,6 +93,7 @@ class CreateRoomFormCubit extends Cubit<CreateRoomFormState> {
   final magnet = TextEditingController();
   final youtubeUrl = TextEditingController();
   final telegramUrl = TextEditingController();
+  final streamUrl = TextEditingController();
   final password = TextEditingController();
 
   void setType(RoomType type) => emit(state.copyWith(type: type));
@@ -143,6 +153,7 @@ class CreateRoomFormCubit extends Cubit<CreateRoomFormState> {
     magnet.dispose();
     youtubeUrl.dispose();
     telegramUrl.dispose();
+    streamUrl.dispose();
     password.dispose();
     return super.close();
   }

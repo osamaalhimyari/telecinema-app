@@ -40,6 +40,9 @@ class RoomModel {
         lastPosition: (json['lastPosition'] as num?)?.toDouble(),
         currentEpisodeId: _nullableInt(json['currentEpisodeId']),
         videoSize: _nullableInt(json['videoSize']),
+        streamUrl: _nullableString(json['streamUrl']),
+        streamKind: _nullableString(json['streamKind']),
+        streamSource: _nullableString(json['streamSource']),
       ),
     );
   }

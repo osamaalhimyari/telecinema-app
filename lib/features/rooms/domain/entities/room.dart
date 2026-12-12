@@ -34,6 +34,9 @@ class Room extends Equatable {
     this.lastPosition,
     this.currentEpisodeId,
     this.videoSize,
+    this.streamUrl,
+    this.streamKind,
+    this.streamSource,
   });
 
   final int id;
@@ -88,6 +91,17 @@ class Room extends Equatable {
   /// Size in bytes of the room's (current episode's) server file, or null.
   final int? videoSize;
 
+  /// `stream` rooms: what the player opens — the site's link itself, or the
+  /// server relay path `/ext/<slug>` (made absolute in [videoUrl]).
+  final String? streamUrl;
+
+  /// `stream` rooms: `mp4` or `hls`.
+  final String? streamKind;
+
+  /// `stream` rooms: the source script key (null for a pasted link). Only such
+  /// rooms can ask the server for a fresh link when theirs expires.
+  final String? streamSource;
+
   bool get isSeries => currentEpisodeId != null;
 
   bool get isExternal => roomType.isExternal;
@@ -105,6 +119,12 @@ class Room extends Equatable {
   /// for external (WebView) rooms.
   String? get videoUrl {
     if (isExternal) return null;
+    if (roomType.isEmpty) return null;
+    if (roomType.isStream) {
+      final s = streamUrl ?? '';
+      if (s.isEmpty) return null;
+      return s.startsWith('/') ? '${AppConfig.baseUrl}$s' : s;
+    }
     if (isTv) return AppConfig.liveStreamUrl(slug);
     if (roomType.isTorrent) return AppConfig.torrentStreamUrl(slug);
     if (roomType.isYoutube) return AppConfig.youtubeStreamUrl(slug);
@@ -128,6 +148,8 @@ class Room extends Equatable {
       !roomType.isTorrent &&
       !roomType.isYoutube &&
       !roomType.isLocal &&
+      !roomType.isStream &&
+      !roomType.isEmpty &&
       (videoFilename?.isNotEmpty ?? false);
 
   /// Adaptive-HLS master URL for file rooms — the "Auto" quality that lets
@@ -192,6 +214,9 @@ class Room extends Equatable {
     lastPosition: lastPosition ?? this.lastPosition,
     currentEpisodeId: currentEpisodeId ?? this.currentEpisodeId,
     videoSize: clearVideoSize ? null : (videoSize ?? this.videoSize),
+    streamUrl: streamUrl,
+    streamKind: streamKind,
+    streamSource: streamSource,
   );
 
   @override
@@ -211,5 +236,6 @@ class Room extends Equatable {
     currentEpisodeId,
     videoFilename,
     videoSize,
+    streamUrl,
   ];
 }
