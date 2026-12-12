@@ -33,6 +33,8 @@ import 'routes/routers.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'features/push/data/push_service.dart';
 import 'firebase_options.dart';
+import '/core/network/api_client.dart';
+import '/logic/preferences/preference_sync.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -81,6 +83,9 @@ await Firebase.initializeApp(
         sl<LocaleCubit>().state.locale.languageCode == 'ar' ? 'فتح' : 'Open')
     ..openRoom = ((slug) => router.push('/room/${Uri.encodeComponent(slug)}'))
     ..start();
+
+  // Language + theme live on the account too (all devices, push language).
+  PreferenceSync(sl<ApiClient>(), sl<AuthCubit>(), sl<LocaleCubit>(), sl<ThemeCubit>()).start();
 
   // Restore the account session; the router shows a splash until it settles.
   sl<AuthCubit>().restore();

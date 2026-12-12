@@ -8,12 +8,21 @@ class AppUser extends Equatable {
     required this.name,
     required this.email,
     this.avatarUrl,
+    this.lang,
+    this.theme,
   });
 
   final int id;
   final String name;
   final String email;
   final String? avatarUrl;
+
+  /// Saved on the account (`en` | `ar`), null = never chosen. Notifications
+  /// are written in this language.
+  final String? lang;
+
+  /// Saved on the account (`dark` | `light`), null = never chosen.
+  final String? theme;
 
   factory AppUser.fromJson(Map<String, dynamic> json) => AppUser(
     id: json['id'] is num
@@ -22,6 +31,8 @@ class AppUser extends Equatable {
     name: (json['name'] ?? json['fullName'] ?? '').toString(),
     email: (json['email'] ?? '').toString(),
     avatarUrl: _str(json['avatarUrl']),
+    lang: _str(json['lang']),
+    theme: _str(json['theme']),
   );
 
   Map<String, dynamic> toJson() => {
@@ -29,6 +40,8 @@ class AppUser extends Equatable {
     'name': name,
     'email': email,
     'avatarUrl': avatarUrl,
+    'lang': lang,
+    'theme': theme,
   };
 
   static String? _str(dynamic v) {
@@ -37,5 +50,5 @@ class AppUser extends Equatable {
   }
 
   @override
-  List<Object?> get props => [id, name, email, avatarUrl];
+  List<Object?> get props => [id, name, email, avatarUrl, lang, theme];
 }
