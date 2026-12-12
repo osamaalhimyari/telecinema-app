@@ -906,7 +906,9 @@ class WatchCubit extends Cubit<WatchState> {
       emit(state.copyWith(videoError: false, videoReady: false));
       sl<RoomsRemoteDataSource>().refreshStream(room.slug).then(
         (changed) {
-          if (!changed && !isClosed) emit(state.copyWith(videoError: true));
+          if (isClosed) return;
+          // Changed: reload now, even if the `room_video_ready` event is missed.
+          emit(changed ? state.copyWith(videoReplaced: true) : state.copyWith(videoError: true));
         },
         onError: (_) {
           if (!isClosed) emit(state.copyWith(videoError: true));
