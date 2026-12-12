@@ -485,6 +485,12 @@ const Map<String, String> arAr = {
   // [app-room keys]
   TranslationKeys.roomEpisodes: 'الحلقات',
   TranslationKeys.roomEpisodeIsCurrent: 'انتقل إلى حلقة أخرى قبل حذف هذه الحلقة',
+  TranslationKeys.deleteVideo: 'حذف الفيديو',
+  TranslationKeys.deleteVideoHint: 'سيُحذف الفيديو من السيرفر وتبقى الغرفة، ويمكنك إضافة فيديو آخر لاحقاً.',
+  TranslationKeys.deleteVideoChoose: 'اختر الحلقة التي تريد حذف الفيديو الخاص بها. الغرفة تبقى.',
+  TranslationKeys.deleteVideoCurrent: 'تعمل الآن — ستنتقل الغرفة إلى الحلقة التالية.',
+  TranslationKeys.videoDeleted: 'تم حذف الفيديو',
+  TranslationKeys.roomHasNoVideo: 'هذه الغرفة ليس فيها فيديو',
   TranslationKeys.roomEpisodesNotSupported: 'هذا النوع من الغرف لا يدعم الحلقات',
   TranslationKeys.roomEpisodeLinkUnsupported: 'لا يمكن إضافة هذا الرابط كحلقة',
   TranslationKeys.roomEpisodeNotFound: 'الحلقة غير موجودة',

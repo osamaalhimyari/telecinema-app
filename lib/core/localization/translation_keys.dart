@@ -514,6 +514,12 @@ class TranslationKeys {
   // [app-room keys]
   static const roomEpisodes = 'room_episodes';
   static const roomEpisodeIsCurrent = 'room_episode_is_current';
+  static const deleteVideo = 'delete_video';
+  static const deleteVideoHint = 'delete_video_hint';
+  static const deleteVideoChoose = 'delete_video_choose';
+  static const deleteVideoCurrent = 'delete_video_current';
+  static const videoDeleted = 'video_deleted';
+  static const roomHasNoVideo = 'room_has_no_video';
   static const roomEpisodesNotSupported = 'room_episodes_not_supported';
   static const roomEpisodeLinkUnsupported = 'room_episode_link_unsupported';
   static const roomEpisodeNotFound = 'room_episode_not_found';

@@ -1862,6 +1862,8 @@ class WatchCubit extends Cubit<WatchState> {
           return TranslationKeys.roomEpisodeLinkUnsupported;
         case 'episode_not_found':
           return TranslationKeys.roomEpisodeNotFound;
+        case 'room_has_no_video':
+          return TranslationKeys.roomHasNoVideo;
         case 'title_required':
           return TranslationKeys.roomEpisodeTitleRequired;
         case 'host_only':
@@ -2173,6 +2175,24 @@ class WatchCubit extends Cubit<WatchState> {
       if (isClosed) return null;
       await _applyEpisodeList(list);
       await _cache.delete(CacheManager.episodeKey(slug, id));
+      return null;
+    } catch (e) {
+      return _extrasError(e);
+    }
+  }
+
+  /// Room creator (host): delete the room's video but keep the room. [episodeId]
+  /// picks the episode of a series room. Viewers are updated by the server's
+  /// socket events. Null on success, else a translation key.
+  Future<String?> deleteVideo({int? episodeId}) async {
+    final room = state.room;
+    if (room == null || room.slug.isEmpty) return TranslationKeys.errorUnknown;
+    try {
+      await _extras.deleteVideo(room.slug, episodeId: episodeId);
+      final key = episodeId != null
+          ? CacheManager.episodeKey(room.slug, episodeId)
+          : CacheManager.keyFor(room);
+      await _cache.delete(key);
       return null;
     } catch (e) {
       return _extrasError(e);

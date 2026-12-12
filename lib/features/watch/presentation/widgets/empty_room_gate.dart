@@ -13,7 +13,6 @@ import '/features/sources/presentation/widgets/source_picker.dart';
 import '/injections/injection.dart';
 import '/logic/localization/locale_cubit.dart';
 import '../bloc/watch_cubit.dart';
-import '../bloc/watch_state.dart';
 
 /// Stage of an `empty` room: "No video yet". The host gets "Add video"
 /// (link / stream link / magnet, or a source when the room has a title);

@@ -789,6 +789,15 @@ class _RoomMenu extends StatelessWidget {
               context.tr(TranslationKeys.share),
             ),
           ),
+        // Host: delete the video, keep the room (a series room picks the episode).
+        if (manager && room?.roomType != RoomType.empty && room?.roomType != RoomType.tv)
+          PopupMenuItem(
+            value: 'delete_video',
+            child: _item(
+              Icons.videocam_off_outlined,
+              context.tr(TranslationKeys.deleteVideo),
+            ),
+          ),
         if (room?.isUserCreated ?? false)
           PopupMenuItem(
             value: 'delete',
@@ -873,7 +882,74 @@ class _RoomMenu extends StatelessWidget {
         );
       case 'delete':
         await _delete(context, cubit);
+      case 'delete_video':
+        await _deleteVideo(context, cubit);
     }
+  }
+
+  /// Host: confirm and delete the room's video. With several episodes, the
+  /// host chooses which one.
+  Future<void> _deleteVideo(BuildContext context, WatchCubit cubit) async {
+    await cubit.loadEpisodes();
+    if (!context.mounted) return;
+    final episodes = cubit.state.episodes;
+    final choose = episodes.length > 1;
+    int? chosen;
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setLocal) => AlertDialog(
+          title: Text(ctx.tr(TranslationKeys.deleteVideo)),
+          content: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(ctx.tr(choose
+                    ? TranslationKeys.deleteVideoChoose
+                    : TranslationKeys.deleteVideoHint)),
+                if (choose) ...[
+                  const SizedBox(height: 8),
+                  RadioGroup<int>(
+                    groupValue: chosen,
+                    onChanged: (v) => setLocal(() => chosen = v),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        for (final ep in episodes)
+                          RadioListTile<int>(
+                            value: ep.id,
+                            contentPadding: EdgeInsets.zero,
+                            title: Text('${ep.position}. ${ep.title}'),
+                            subtitle: ep.isCurrent
+                                ? Text(ctx.tr(TranslationKeys.deleteVideoCurrent))
+                                : null,
+                          ),
+                      ],
+                    ),
+                  ),
+                ],
+              ],
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => ctx.pop(false),
+              child: Text(ctx.tr(TranslationKeys.cancel)),
+            ),
+            FilledButton(
+              style: FilledButton.styleFrom(backgroundColor: ctx.colors.error),
+              onPressed: choose && chosen == null ? null : () => ctx.pop(true),
+              child: Text(ctx.tr(TranslationKeys.delete)),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (confirmed != true) return;
+    final error = await cubit.deleteVideo(episodeId: choose ? chosen : null);
+    if (!context.mounted) return;
+    context.showSnack(context.tr(error ?? TranslationKeys.videoDeleted));
   }
 
   /// Room types the server allows episodes for.

@@ -108,6 +108,17 @@ class RoomExtrasRemoteDataSource {
     return EpisodeList.fromJson(res.data);
   }
 
+  /// Deletes the room's video but keeps the room (host only). A series room
+  /// deletes [episodeId] (default: the current one); the last video left makes
+  /// the room empty.
+  Future<void> deleteVideo(String slug, {int? episodeId}) async {
+    final res = await _api.delete(
+      '/rooms/$slug/video',
+      queryParameters: episodeId == null ? null : {'episodeId': episodeId},
+    );
+    _check(res.success, res.message);
+  }
+
   Future<EpisodeList> playEpisode(String slug, int id) async {
     final res = await _api.post('/rooms/$slug/episodes/$id/play');
     _check(res.success, res.message);

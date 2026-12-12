@@ -494,6 +494,12 @@ const Map<String, String> enUs = {
   // [app-room keys]
   TranslationKeys.roomEpisodes: 'Episodes',
   TranslationKeys.roomEpisodeIsCurrent: 'Switch to another episode before deleting this one',
+  TranslationKeys.deleteVideo: 'Delete video',
+  TranslationKeys.deleteVideoHint: 'The video is deleted from the server. The room stays: you can add another video later.',
+  TranslationKeys.deleteVideoChoose: 'Choose the episode whose video to delete. The room stays.',
+  TranslationKeys.deleteVideoCurrent: 'Playing now — the room moves to the next episode.',
+  TranslationKeys.videoDeleted: 'Video deleted',
+  TranslationKeys.roomHasNoVideo: 'This room has no video',
   TranslationKeys.roomEpisodesNotSupported: 'This room type can\'t have episodes',
   TranslationKeys.roomEpisodeLinkUnsupported: 'This link can\'t be added as an episode',
   TranslationKeys.roomEpisodeNotFound: 'Episode not found',
