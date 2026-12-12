@@ -616,4 +616,15 @@ class TranslationKeys {
   static const streamDisabled = 'stream_disabled';
   static const streamFailed = 'stream_failed';
   static const roomHasVideo = 'room_has_video';
+
+  // Release alerts (English only; Arabic falls back to English)
+  static const releasesTitle = 'releases_title';
+  static const releasesEmpty = 'releases_empty';
+  static const releasesTurnOff = 'releases_turn_off';
+  static const releasesTurnOn = 'releases_turn_on';
+  static const releasesOff = 'releases_off';
+  static const releasesOn = 'releases_on';
+  static const releasesCinema = 'releases_cinema';
+  static const releasesDigital = 'releases_digital';
+  static const moreOptions = 'more_options';
 }

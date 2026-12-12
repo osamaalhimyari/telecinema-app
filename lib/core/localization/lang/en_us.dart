@@ -592,4 +592,13 @@ const Map<String, String> enUs = {
   TranslationKeys.streamDisabled: 'Stream rooms are turned off.',
   TranslationKeys.streamFailed: 'This stream can\'t be played right now. The site may be down or blocked on this network.',
   TranslationKeys.roomHasVideo: 'This room already has a video.',
+  TranslationKeys.releasesTitle: 'New releases',
+  TranslationKeys.releasesEmpty: 'No new episodes or releases yet. Titles in your groups\' favorites are checked every 2 hours.',
+  TranslationKeys.releasesTurnOff: 'Turn off alerts for this title',
+  TranslationKeys.releasesTurnOn: 'Turn on alerts for this title',
+  TranslationKeys.releasesOff: 'Alerts turned off for this title.',
+  TranslationKeys.releasesOn: 'Alerts turned on for this title.',
+  TranslationKeys.releasesCinema: 'In cinemas',
+  TranslationKeys.releasesDigital: 'Out on digital',
+  TranslationKeys.moreOptions: 'More',
 };

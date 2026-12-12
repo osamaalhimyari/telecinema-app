@@ -19,6 +19,7 @@ import 'features/emojis/presentation/bloc/emoji_catalog_cubit.dart';
 import 'features/memes/presentation/bloc/meme_library_cubit.dart';
 import 'features/favorites/presentation/bloc/catalog_favorites_cubit.dart';
 import 'features/groups/presentation/bloc/groups_cubit.dart';
+import 'features/releases/presentation/bloc/releases_cubit.dart';
 import 'logic/auth/auth_cubit.dart';
 import 'features/operations/presentation/bloc/operations_cubit.dart';
 import 'injections/injection.dart';
@@ -82,6 +83,11 @@ await Firebase.initializeApp(
     ..openLabel = (() =>
         sl<LocaleCubit>().state.locale.languageCode == 'ar' ? 'فتح' : 'Open')
     ..openRoom = ((slug) => router.push('/room/${Uri.encodeComponent(slug)}'))
+    ..openTitle = ((type, id) {
+      router.push('/title/${Uri.encodeComponent(type)}/${Uri.encodeComponent(id)}');
+      sl<ReleasesCubit>().load();
+    })
+    ..onRelease = (() => sl<ReleasesCubit>().load())
     ..start();
 
   // Language + theme live on the account too (all devices, push language).
@@ -153,6 +159,7 @@ class App extends StatelessWidget {
         BlocProvider<CatalogFavoritesCubit>.value(
           value: sl<CatalogFavoritesCubit>(),
         ),
+        BlocProvider<ReleasesCubit>.value(value: sl<ReleasesCubit>()),
         BlocProvider<OperationsCubit>.value(value: sl<OperationsCubit>()),
         // App-lifetime updater — checks for a newer build on launch.
         BlocProvider<AppUpdateCubit>.value(

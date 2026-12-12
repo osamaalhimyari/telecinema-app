@@ -8,6 +8,7 @@ import '/features/emojis/presentation/bloc/emoji_catalog_cubit.dart';
 import '/features/favorites/presentation/bloc/catalog_favorites_cubit.dart';
 import '/features/groups/presentation/bloc/groups_cubit.dart';
 import '/features/memes/presentation/bloc/meme_library_cubit.dart';
+import '/features/releases/presentation/bloc/releases_cubit.dart';
 import '/features/operations/presentation/bloc/operations_cubit.dart';
 import '/features/quick_messages/data/quick_messages_store.dart';
 import '/logic/favorites/favorites_cubit.dart';
@@ -30,6 +31,7 @@ class SessionCoordinator {
     required this.identity,
     required this.groups,
     required this.catalogFavorites,
+    required this.releases,
     required this.operations,
     required this.emojis,
     required this.memes,
@@ -47,6 +49,7 @@ class SessionCoordinator {
   final IdentityCubit identity;
   final GroupsCubit groups;
   final CatalogFavoritesCubit catalogFavorites;
+  final ReleasesCubit releases;
   final OperationsCubit operations;
   final EmojiCatalogCubit emojis;
   final MemeLibraryCubit memes;
@@ -90,6 +93,7 @@ class SessionCoordinator {
     quickMessages.onSignedIn(userId);
     groups.load();
     catalogFavorites.load();
+    releases.load();
     operations.start();
     emojis.load();
     memes.load();
@@ -100,6 +104,7 @@ class SessionCoordinator {
     socket.closeConnection();
     groups.reset();
     catalogFavorites.reset();
+    releases.reset();
     operations.stop();
     roomStars.clear();
     // The list is cached per user id, so it is only dropped from memory.

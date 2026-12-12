@@ -34,6 +34,12 @@ class PushService extends ChangeNotifier {
   /// Opens a room by slug; set by the router.
   void Function(String slug)? openRoom;
 
+  /// Opens a title page (release alerts: new episode / movie release).
+  void Function(String type, String id)? openTitle;
+
+  /// A release alert arrived while the app is open (refresh the bell).
+  void Function()? onRelease;
+
   /// App language for the notification text; set at startup.
   String Function() language = () => 'en';
 
@@ -157,11 +163,23 @@ class PushService extends ChangeNotifier {
   }
 
   void _open(RemoteMessage m) {
+    final release = _release(m);
+    if (release != null) return openTitle?.call(release.type, release.id);
     final slug = _slug(m);
     if (slug != null) openRoom?.call(slug);
   }
 
+  /// A release alert (new episode / movie release): opens the title page.
+  ({String type, String id})? _release(RemoteMessage m) {
+    if (m.data['type'] != 'release') return null;
+    final id = m.data['mediaId'];
+    final type = m.data['mediaType'];
+    if (id is! String || id.isEmpty) return null;
+    return (type: type == 'series' ? 'series' : 'movie', id: id);
+  }
+
   void _showForeground(RemoteMessage m) {
+    if (_release(m) != null) onRelease?.call();
     final n = m.notification;
     final messenger = messengerKey.currentState;
     if (n == null || messenger == null) return;
@@ -183,12 +201,14 @@ class PushService extends ChangeNotifier {
               if (body.isNotEmpty) Text(body),
             ],
           ),
-          action: slug == null
-              ? null
-              : SnackBarAction(
-                  label: openLabel(),
-                  onPressed: () => openRoom?.call(slug),
-                ),
+          action: _release(m) != null
+              ? SnackBarAction(label: openLabel(), onPressed: () => _open(m))
+              : slug == null
+                  ? null
+                  : SnackBarAction(
+                      label: openLabel(),
+                      onPressed: () => openRoom?.call(slug),
+                    ),
         ),
       );
   }

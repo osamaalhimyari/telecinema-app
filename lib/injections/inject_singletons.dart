@@ -20,6 +20,8 @@ import '/features/auth/injections/auth_injection.dart';
 import '/features/groups/injections/groups_injection.dart';
 import '/features/operations/injections/operations_injection.dart';
 import '/features/rooms/injections/rooms_injection.dart';
+import '/features/releases/presentation/bloc/releases_cubit.dart';
+import '/features/releases/releases_injection.dart';
 import '/features/sources/injections/sources_injection.dart';
 import '/features/topcinema/injections/topcinema_injection.dart';
 import '/features/tv/injections/tv_injection.dart';
@@ -125,6 +127,7 @@ Future<void> injectSingletons(GetIt sl) async {
   // Isolated IMDb ratings dashboard source — on-device GraphQL, series only.
   await injectImdbSingletons(sl);
   await injectSourcesSingletons(sl);
+  await injectReleasesSingletons(sl);
   // Isolated live-TV catalogue (YacineTV tree) → on-device native player.
   await injectTvSingletons(sl);
   await injectSubtitlesSingletons(sl);
@@ -146,6 +149,7 @@ Future<void> injectSingletons(GetIt sl) async {
       identity: sl<IdentityCubit>(),
       groups: sl<GroupsCubit>(),
       catalogFavorites: sl<CatalogFavoritesCubit>(),
+      releases: sl<ReleasesCubit>(),
       operations: sl<OperationsCubit>(),
       emojis: sl<EmojiCatalogCubit>(),
       memes: sl<MemeLibraryCubit>(),

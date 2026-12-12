@@ -52,10 +52,13 @@ class StorageKeys {
   /// The group last picked in Create Room — preselected next time.
   static const lastGroupId = 'last_group_id';
 
+  /// When the release-alerts list was last opened (ISO time).
+  static const releasesSeenAt = 'releases_seen_at';
+
   /// Prefixes of keys that belong to the signed-in account, wiped on sign-out
   /// so a second account on the same device starts clean.
   static const perUserPrefixes = ['room_unlocked_', 'bookmarks_'];
-  static const perUserKeys = [favorites, recentSlugs, lastGroupId];
+  static const perUserKeys = [favorites, recentSlugs, lastGroupId, releasesSeenAt];
 
   static String roomUnlocked(String slug) => 'room_unlocked_$slug';
   static String bookmarks(String slug) => 'bookmarks_$slug';

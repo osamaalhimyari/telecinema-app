@@ -4,6 +4,7 @@ import 'package:flutter/widgets.dart';
 import 'package:go_router/go_router.dart';
 
 import '/features/auth/presentation/pages/login_page.dart';
+import '/features/releases/presentation/pages/releases_page.dart';
 import '/features/auth/presentation/pages/splash_page.dart';
 import '/features/groups/presentation/pages/group_page.dart';
 import '/features/groups/presentation/pages/groups_page.dart';
@@ -208,6 +209,12 @@ final router = GoRouter(
         slug: state.pathParameters['slug'] ?? '',
         initialRoom: state.extra is Room ? state.extra as Room : null,
       ),
+    ),
+    GoRoute(
+      name: RoutesNames.releases,
+      path: '/releases',
+      parentNavigatorKey: _rootNavigatorKey,
+      builder: (_, _) => const ReleasesPage(),
     ),
     GoRoute(
       name: RoutesNames.cached,

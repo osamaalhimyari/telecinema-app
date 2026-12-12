@@ -61,4 +61,7 @@ class RoutesNames {
 
   /// Library of videos cached on this device (download-for-offline manager).
   static const cached = 'cached';
+
+  /// New episodes / movie releases of my groups' favorites (the bell).
+  static const releases = 'releases';
 }

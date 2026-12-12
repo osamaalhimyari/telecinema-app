@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 
+import '/features/releases/presentation/bloc/releases_cubit.dart';
 import '/core/errors/exceptions.dart';
 import '/core/extensions/context_extensions.dart';
 import '/core/localization/translation_keys.dart';
@@ -64,43 +65,29 @@ class GroupsPage extends StatelessWidget {
         actions: [
           const UpdateButton(),
           const OperationsButton(),
-          // Live TV — browse channels, preview one, then create a watch room.
-          IconButton(
-            tooltip: context.tr(TranslationKeys.tvTitle),
-            icon: const Icon(Icons.live_tv_rounded),
-            onPressed: () => Navigator.of(context, rootNavigator: true).push(
-              MaterialPageRoute(builder: (_) => const TvGroupsPage()),
-            ),
-          ),
-          // Only surfaced once something is cached on this device.
-          StreamBuilder<List<CachedVideo>>(
-            stream: sl<CacheManager>().changes,
-            initialData: sl<CacheManager>().list(),
-            builder: (context, snapshot) {
-              final items = snapshot.data ?? const <CachedVideo>[];
-              if (items.isEmpty) return const SizedBox.shrink();
-              return IconButton(
-                tooltip: context.tr(TranslationKeys.cachedVideos),
-                icon: const Icon(Icons.download_for_offline_outlined),
-                onPressed: () => context.pushNamed(RoutesNames.cached),
-              );
+          const _ReleasesBell(),
+          // The rest live in one menu (icon + text). Built when opened, so
+          // "Cached videos" still shows only once something is cached.
+          PopupMenuButton<_MenuAction>(
+            tooltip: context.tr(TranslationKeys.moreOptions),
+            icon: const Icon(Icons.more_vert_rounded),
+            onSelected: (action) => switch (action) {
+              _MenuAction.tv => Navigator.of(context, rootNavigator: true).push(
+                MaterialPageRoute(builder: (_) => const TvGroupsPage()),
+              ),
+              _MenuAction.cached => context.pushNamed(RoutesNames.cached),
+              _MenuAction.publicGroups => context.pushNamed(RoutesNames.publicGroups),
+              _MenuAction.join => _join(context),
+              _MenuAction.settings => SettingsSheet.show(context),
             },
-          ),
-          // Public groups anyone can join.
-          IconButton(
-            tooltip: context.tr(TranslationKeys.publicGroups),
-            icon: const Icon(Icons.public_rounded),
-            onPressed: () => context.pushNamed(RoutesNames.publicGroups),
-          ),
-          IconButton(
-            tooltip: context.tr(TranslationKeys.joinGroup),
-            icon: const Icon(Icons.group_add_outlined),
-            onPressed: () => _join(context),
-          ),
-          IconButton(
-            tooltip: context.tr(TranslationKeys.settings),
-            icon: const Icon(Icons.settings_outlined),
-            onPressed: () => SettingsSheet.show(context),
+            itemBuilder: (context) => [
+              _menuItem(context, _MenuAction.tv, Icons.live_tv_rounded, TranslationKeys.tvTitle),
+              if (sl<CacheManager>().list().isNotEmpty)
+                _menuItem(context, _MenuAction.cached, Icons.download_for_offline_outlined, TranslationKeys.cachedVideos),
+              _menuItem(context, _MenuAction.publicGroups, Icons.public_rounded, TranslationKeys.publicGroups),
+              _menuItem(context, _MenuAction.join, Icons.group_add_outlined, TranslationKeys.joinGroup),
+              _menuItem(context, _MenuAction.settings, Icons.settings_outlined, TranslationKeys.settings),
+            ],
           ),
         ],
       ),
@@ -225,6 +212,41 @@ class _GroupTile extends StatelessWidget {
             ],
           ),
         ),
+      ),
+    );
+  }
+}
+
+enum _MenuAction { tv, cached, publicGroups, join, settings }
+
+PopupMenuItem<_MenuAction> _menuItem(BuildContext context, _MenuAction value, IconData icon, String labelKey) {
+  return PopupMenuItem<_MenuAction>(
+    value: value,
+    child: Row(
+      children: [
+        Icon(icon, size: 20, color: context.colors.onSurfaceVariant),
+        const SizedBox(width: 12),
+        Text(context.tr(labelKey)),
+      ],
+    ),
+  );
+}
+
+/// The bell: new episodes / movie releases of my groups' favorites, with the
+/// count not yet seen on this device.
+class _ReleasesBell extends StatelessWidget {
+  const _ReleasesBell();
+
+  @override
+  Widget build(BuildContext context) {
+    final unread = context.select<ReleasesCubit, int>((c) => c.state.unread);
+    return IconButton(
+      tooltip: context.tr(TranslationKeys.releasesTitle),
+      onPressed: () => context.pushNamed(RoutesNames.releases),
+      icon: Badge(
+        isLabelVisible: unread > 0,
+        label: Text(unread > 99 ? '99+' : '$unread'),
+        child: const Icon(Icons.notifications_none_rounded),
       ),
     );
   }

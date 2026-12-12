@@ -7,6 +7,7 @@ import '/core/extensions/context_extensions.dart';
 import '/core/localization/translation_keys.dart';
 import '/core/shared/status_view.dart';
 import '/features/imdb/presentation/widgets/imdb_ratings_section.dart';
+import '/features/releases/presentation/bloc/releases_cubit.dart';
 import '/features/sources/data/datasources/sources_remote_datasource.dart';
 import '/features/sources/domain/entities/link_source.dart';
 import '/features/sources/presentation/widgets/source_picker.dart';
@@ -96,6 +97,8 @@ class _DetailView extends StatelessWidget {
           expandedHeight: 240,
           pinned: true,
           actions: [
+            // Release alerts for this title: on / off (kept on the server).
+            if (_looksLikeImdbId(id)) _ReleaseToggle(mediaId: id),
             // A room with no video yet: the host adds the video inside it.
             Padding(
               padding: const EdgeInsetsDirectional.only(end: 8),
@@ -470,6 +473,29 @@ class _SourceButtonsState extends State<_SourceButtons> {
         // The list failed to load: keep the phone's torrent search usable.
         if (snap.hasError) return widget.torrentButton;
         return Column(mainAxisSize: MainAxisSize.min, children: children);
+      },
+    );
+  }
+}
+
+/// App-bar bell: turns this title's release alerts off / on.
+class _ReleaseToggle extends StatelessWidget {
+  const _ReleaseToggle({required this.mediaId});
+
+  final String mediaId;
+
+  @override
+  Widget build(BuildContext context) {
+    final muted = context.select<ReleasesCubit, bool>((c) => c.state.isMuted(mediaId));
+    return IconButton(
+      tooltip: context.tr(muted ? TranslationKeys.releasesTurnOn : TranslationKeys.releasesTurnOff),
+      icon: Icon(muted ? Icons.notifications_off_outlined : Icons.notifications_active_outlined),
+      onPressed: () async {
+        final ok = await context.read<ReleasesCubit>().setMuted(mediaId, !muted);
+        if (!context.mounted) return;
+        context.showSnack(
+          context.tr(!ok ? TranslationKeys.errorUnknown : (muted ? TranslationKeys.releasesOn : TranslationKeys.releasesOff)),
+        );
       },
     );
   }

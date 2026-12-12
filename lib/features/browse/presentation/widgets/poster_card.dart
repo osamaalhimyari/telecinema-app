@@ -2,6 +2,7 @@ import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
+import '/features/releases/presentation/bloc/releases_cubit.dart';
 import '/core/extensions/context_extensions.dart';
 import '/features/favorites/presentation/bloc/catalog_favorites_cubit.dart';
 import '/features/favorites/presentation/widgets/favorite_groups_sheet.dart';
@@ -33,7 +34,17 @@ class PosterCard extends StatelessWidget {
                   _poster(context),
                   if (item.imdbRating != null)
                     Positioned(top: 8, right: 8, child: _ratingBadge(context)),
-                  Positioned(top: 4, left: 4, child: _FavoriteHeart(item: item)),
+                  Positioned(
+                    top: 4,
+                    left: 4,
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        _FavoriteHeart(item: item),
+                        _ReleaseMark(mediaId: item.id),
+                      ],
+                    ),
+                  ),
                   Positioned(bottom: 6, left: 6, child: SourceBadge(source: item.source)),
                 ],
               ),
@@ -151,6 +162,26 @@ class _FavoriteHeart extends StatelessWidget {
           ),
         );
       },
+    );
+  }
+}
+
+/// Bell beside the heart: this title had a release alert (new episode or
+/// movie release) in the last 30 days.
+class _ReleaseMark extends StatelessWidget {
+  const _ReleaseMark({required this.mediaId});
+
+  final String mediaId;
+
+  @override
+  Widget build(BuildContext context) {
+    final notified = context.select<ReleasesCubit, bool>((c) => c.state.notifiedIds.contains(mediaId));
+    if (!notified) return const SizedBox.shrink();
+    return Container(
+      margin: const EdgeInsetsDirectional.only(start: 4),
+      padding: const EdgeInsets.all(5),
+      decoration: BoxDecoration(color: Colors.black.withValues(alpha: 0.45), shape: BoxShape.circle),
+      child: const Icon(Icons.notifications_active_rounded, size: 18, color: Colors.amberAccent),
     );
   }
 }
