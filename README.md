@@ -1,16 +1,16 @@
 # TeleCinema
 
-> Synchronized video rooms, live chat, reactions, and push-to-talk voice — a cross-platform Flutter client.
+> Synchronized video rooms, a movie and series catalogue, live chat, reactions and voice: the Flutter app.
 
 ![Flutter](https://img.shields.io/badge/Flutter-3.11%2B-02569B?logo=flutter&logoColor=white)
 ![Dart](https://img.shields.io/badge/Dart-SDK%203.11-0175C2?logo=dart&logoColor=white)
 ![State](https://img.shields.io/badge/State-BLoC%2FCubit-8A2BE2)
 ![Realtime](https://img.shields.io/badge/Realtime-Socket.IO-010101?logo=socketdotio&logoColor=white)
-![Platforms](https://img.shields.io/badge/Platforms-Android%20%7C%20iOS%20%7C%20Web%20%7C%20Desktop-success)
+![Platform](https://img.shields.io/badge/Platform-Android-success)
 
 TeleCinema lets people watch the same video together, in sync, from anywhere. Playback is driven by an authoritative server clock, so everyone in a room sees the same moment — whether the video was uploaded directly, downloaded from a link, or embedded from a third-party site. Around the video sits a live social layer: chat, emoji reactions, presence, and burst push-to-talk voice.
 
-The app is the mobile/desktop companion to an [AdonisJS](https://adonisjs.com/) backend and speaks the **exact same realtime protocol as the web client**, so users on any platform share one room seamlessly.
+The app is the companion to an [AdonisJS](https://adonisjs.com/) backend and speaks the **exact same realtime protocol as the web client**, so users on any platform share one room seamlessly.
 
 ---
 
@@ -30,20 +30,48 @@ The app is the mobile/desktop companion to an [AdonisJS](https://adonisjs.com/) 
 
 ## Features
 
-- **Synchronized playback** — The server is the single source of truth for the playhead. The client extrapolates the room's position for network latency, nudges the playback rate for small drift, and hard-seeks when it drifts past a threshold (`1.5s`).
-- **Three room types**
-  - **Upload** — stream a video file uploaded directly to the server.
-  - **Download** — paste a link; the server fetches the file in the background while the client polls download progress.
-  - **External** — embed a third-party page inside a `WebView`; the room tracks a virtual clock for synchronized subtitles.
-- **Buffer-aware wait gate** — A sustained local stall (debounced ~1.5s) reports buffering to the room so a single slow connection can pause everyone, then resume together.
-- **Live chat** — Real-time messages with a bounded in-memory history (mirrors the server's ring buffer) and throttling feedback.
-- **Presence & viewer count** — See who's in the room and a live headcount.
-- **Emoji reactions** — Tap a reaction to broadcast a floating emoji overlay to the whole room.
-- **Push-to-talk voice** — Record a short burst, relayed over the socket to other viewers (mobile ↔ mobile, server does no mixing — it only forwards bytes).
-- **Subtitles** — Upload `.srt`/`.vtt` tracks; rendered as a synchronized overlay on top of the player.
-- **Password-protected rooms** — Locked rooms are gated by an in-page unlock overlay; unlocks are remembered locally.
-- **Room management** — Create rooms, change the source, and delete rooms you own.
-- **Bilingual & themed** — English / Arabic with full RTL support, plus light/dark themes — both persisted across launches.
+### Rooms and playback
+
+- **Synchronized playback**: the server is the single source of truth for the playhead. The client corrects small drift by nudging the playback rate and hard-seeks past a threshold. A slow viewer makes the room wait, then everyone resumes together.
+- **Create a room from any source**: Torrent / magnet, Download link, Stream (direct mp4 or m3u8 link), YouTube, Telegram post, Upload a file, or **Play locally** from a file on the device. The link is optional: an empty room gets its video later with **Add video**.
+- **Google Drive** share links are accepted as they are and turned into the direct file link.
+- **Several videos in one room**: the playing video's name shows beside the room name; tap it to open the list and jump to another. Add by file, by link, or with **Get it from the show page**. Rename and delete videos, or delete the video only and keep the room.
+- **Bookmarks per video**, shown as `20:04 · name`.
+- **Player**: libmpv-based (`media_kit`), fullscreen, picture in picture, playback speed, volume, touch lock, resync.
+- **Subtitles**: add an `.srt` / `.vtt` file or search and download one; adjust timing, size and thickness.
+- **Offline**: download a room's video to the device, pause and resume, and manage cached videos and transfers.
+- **Host tools**: host-only playback, ready check, schedule a watch time with "Coming / Later", room password, move the room to another group.
+- **Share**: invite link, QR code, and "share a copy" to give another group its own copy of the room.
+
+### Social
+
+- Live chat with typing indicator and retry for unsent messages.
+- Emoji reactions (8 per room) and reaction replay.
+- Voice messages, push-to-talk, voice call and video.
+- Raise hand, draw, soundboard, quick messages.
+- Viewer list and live viewer count.
+
+### Catalogue
+
+- Browse and search movies and series, with genres and sorting; title pages with seasons and episodes.
+- **Use** on a title opens the create-room screen for it.
+- **Choose a source**: one button lists the link sources the server offers (direct download sites and torrents). Links show the quality, the size (`3.4 GB`) and, for torrents, the seeders.
+- Favorites, recent releases, and **release alerts** for favorited titles, with a bell list and a per-title switch.
+- YouTube search and Live TV channels.
+
+### In-app browser
+
+- Browse a site, list the links on the page, and create a room from a link.
+- Saved sites.
+- Ad blocking: requests and links to a bundled list of ad hosts are dropped.
+
+### Groups and account
+
+- Sign in with Google.
+- Groups: create, join by invite code or link, public groups, members, mute notifications.
+- Push notifications (Firebase): watch invites, scheduled-room reminders and release alerts, with pictures.
+- English / Arabic with full RTL; Arabic is drawn in the **Cairo** font. Light / dark theme. Language and theme are saved on the account.
+- In-app update: the app downloads and installs a new APK published from the server's admin.
 
 ---
 
@@ -76,13 +104,16 @@ A **single shared socket** is kept alive per signed-in user; each room binds its
 | Dependency injection | `get_it` |
 | Functional core | `dartz`, `equatable` |
 | Routing | `go_router` |
-| Networking (REST) | `dio` |
+| Networking (REST) | `dio`, `http` |
 | Realtime | `socket_io_client` (Socket.IO v4 protocol) |
-| Media | `video_player`, `webview_flutter`, `flutter_svg` |
+| Media | `media_kit` (libmpv), `webview_flutter`, `flutter_svg`, `cached_network_image`, `simple_pip_mode` |
 | Pickers | `image_picker`, `file_picker` |
-| Voice (push-to-talk) | `record`, `just_audio` |
-| Storage / platform | `shared_preferences`, `path_provider`, `package_info_plus`, `url_launcher` |
-| Localization | `flutter_localizations`, `intl` |
+| Voice | `record`, `just_audio`, `flutter_pcm_sound`, `audio_session` |
+| Torrents | Rust library through `flutter_rust_bridge` |
+| Sign-in and push | `google_sign_in`, `firebase_core`, `firebase_messaging`, `flutter_secure_storage` |
+| Sharing | `share_plus`, `qr_flutter` |
+| Storage / platform | `shared_preferences`, `path_provider`, `package_info_plus`, `open_filex`, `permission_handler`, `flutter_foreground_task` |
+| Localization | `flutter_localizations` |
 
 ---
 
@@ -101,15 +132,26 @@ lib/
 │   └── services/             # Theme & locale read-only service interfaces
 ├── logic/                    # App-wide stateful logic
 │   ├── socket/               # Shared SocketCubit + connection handlers
-│   ├── identity/             # Anonymous display identity
+│   ├── auth/                 # Signed-in session
+│   ├── identity/             # Display name
+│   ├── favorites/ preferences/   # Favorites and account preferences
 │   ├── theme/                # ThemeCubit (persisted)
 │   ├── localization/         # LocaleCubit (persisted, RTL-aware)
 │   └── storage/              # Key-value storage abstraction
-├── features/
-│   ├── rooms/                # Room catalogue: browse, create, unlock, delete
-│   │   ├── data/  domain/  presentation/  injections/
-│   └── watch/                # In-room experience: sync, chat, reactions, voice
-│       ├── data/  domain/  presentation/  injections/
+├── features/                 # One folder per feature (data / domain / presentation)
+│   ├── auth/                 # Google sign-in, splash
+│   ├── rooms/                # Room list, create, copy
+│   ├── watch/                # In-room experience: sync, chat, reactions, voice, bookmarks
+│   ├── groups/               # Groups, invites, public groups
+│   ├── browse/ cinema/ imdb/ discover/   # Catalogue and title pages
+│   ├── sources/ topcinema/   # Link sources and their pickers
+│   ├── favorites/ releases/  # Favorites and release alerts
+│   ├── web_browser/          # In-app browser and ad block
+│   ├── subtitles/ cache/ operations/     # Subtitles, offline videos, transfers
+│   ├── memes/ emojis/ quick_messages/    # Soundboard, reactions, quick messages
+│   ├── tv/                   # Live TV
+│   ├── push/ app_update/     # Notifications and in-app update
+│   └── shell/                # Bottom navigation
 ├── injections/               # Composition root (singletons + factories)
 └── routes/                   # go_router configuration
 ```
@@ -122,7 +164,7 @@ lib/
 
 - [Flutter SDK](https://docs.flutter.dev/get-started/install) **3.11+** (Dart SDK `^3.11.0`)
 - A running instance of the TeleCinema **AdonisJS backend** (serves the REST API, Socket.IO endpoint, and static video/thumbnail/subtitle assets)
-- Platform toolchains for your target (Android Studio / Xcode / a desktop or web build setup)
+- Android Studio (Android SDK) for the Android build
 
 ### Installation
 
@@ -140,32 +182,25 @@ flutter run
 ### Build
 
 ```bash
-flutter build apk        # Android
-flutter build ios        # iOS
-flutter build web        # Web
-flutter build windows    # Windows (or macos / linux)
+flutter build apk --release
 ```
 
 ---
 
 ## Configuration
 
-All backend wiring is driven by a **single base URL** in [lib/core/config/app_config.dart](lib/core/config/app_config.dart). The REST API (`/api`), the Socket.IO endpoint (server root), and the static media URLs are all derived from it.
+The server address has a built-in default in [lib/core/config/app_config.dart](lib/core/config/app_config.dart) and can be changed in the app under **Settings → Server**. The REST API (`/api`), the Socket.IO endpoint and the media URLs are all derived from it.
 
-```dart
-// lib/core/config/app_config.dart
-static const String baseUrl = 'https://your-domain.com';
-```
-
-Common values during development:
-
-| Target | `baseUrl` |
+| Target | Server address |
 | --- | --- |
 | Deployed server | `https://your-domain.com` |
 | Android emulator | `http://10.0.2.2:3333` (host machine's localhost) |
 | Physical device | `http://192.168.x.x:3333` (your PC's LAN IP) |
 
-> Cleartext HTTP is already permitted on Android/iOS via the native manifests for local development.
+Google sign-in and push need your own Firebase files, which are not in the repo:
+
+- `android/app/google-services.json`
+- `ios/Runner/GoogleService-Info.plist`
 
 ---
 
@@ -173,29 +208,30 @@ Common values during development:
 
 The watch experience runs over Socket.IO, using the same event set as the web client. The client binds these once per room and emits commands as the user interacts.
 
-**Inbound (server → client):** `sync`, `force_resync`, `rate_changed`, `chat_history`, `chat`, `chat_throttled`, `viewer_count`, `room_users`, `wait_state`, `source_changed`, `subtitle_changed`, `reaction`, `room_deleted`, `voice_start` / `voice_chunk` / `voice_end`.
+**Client → server:** `join_room` / `leave_room`, `control` (play / pause / seek / rate), `buffer_state`, `force_resync`, `change_source`, `chat`, `typing`, `reaction`, `raise_hand`, `meme_play`, `ready_start` / `ready_answer` / `ready_cancel` / `ready_force`, `voice_start` / `voice_chunk` / `voice_end` / `voice_read`, `live_start` / `live_frame` / `live_end`.
 
-**Outbound (client → server):** `join_room` / `leave_room`, `control` (play / pause / seek / rate), `chat`, `reaction`, `buffer_state`, `force_resync`, `change_source`, `voice_start` / `voice_chunk` / `voice_end`.
+**Server → client:** the matching room events, including `sync`, `wait_state`, `chat`, `viewer_count`, `room_users`, `source_changed`, `subtitle_changed`, `reaction` and `room_deleted`.
 
-The room catalogue and lifecycle (list, fetch, create, unlock, delete, subtitle upload, download-progress polling) go over the REST API under `/api/rooms`.
+Rooms, episodes, groups, favorites, sources, release alerts and push registration go over the REST API under `/api`.
 
 ---
 
 ## Localization & Theming
 
 - **Languages:** English (`en`) and Arabic (`ar`), with full **right-to-left** layout support when Arabic is active.
-- **Persistence:** Both the active locale and the theme mode are stored via `hydrated_bloc` and restored on the next launch.
+- **Font:** Arabic text uses the bundled **Cairo** font.
+- **Persistence:** The locale and the theme are stored locally and on the account, and restored on the next launch or sign-in.
 - Translations live in [lib/core/localization/lang/](lib/core/localization/lang/); access them in widgets through the `context.tr` extension.
 
 ---
 
 ## Supported Platforms
 
-| Android | iOS | Web | Windows | macOS | Linux |
-| :---: | :---: | :---: | :---: | :---: | :---: |
-| ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
-
-> Note: push-to-talk voice interoperates **mobile ↔ mobile**. Web peers use a `webm`/MediaRecorder format that mobile clients cannot decode incrementally — an inherent gap in the byte-relay design.
+| Platform | State |
+| --- | --- |
+| Android | Built and released (APK, with in-app update). |
+| iOS, Windows, macOS, Linux | Project folders are present; not built or tested for release. |
+| Web | Does not build at the moment (native plugins). The website in the server repo covers the browser. |
 
 ---
 
