@@ -12,6 +12,7 @@ import '/core/localization/translation_keys.dart';
 import '/injections/injection.dart';
 import '/logic/storage/key_value_storage.dart';
 import '/routes/routes_names.dart';
+import '../../data/ad_block.dart';
 
 /// A site the user starred in the in-app browser.
 class _SavedSite {
@@ -238,6 +239,7 @@ class _WebBrowserPageState extends State<WebBrowserPage> {
   void initState() {
     super.initState();
     _loadSaved();
+    AdBlock.load();
     if (!_configured) return;
     _controller = WebViewController()
       ..setJavaScriptMode(JavaScriptMode.unrestricted)
@@ -253,6 +255,10 @@ class _WebBrowserPageState extends State<WebBrowserPage> {
             if (uri != null && uri.path == '/browse/video') {
               final link = uri.queryParameters['url'] ?? '';
               if (link.isNotEmpty) _useVideo(link, uri.queryParameters['name']);
+              return NavigationDecision.prevent;
+            }
+            // An ad site (a popup, a forced redirect): stay on the page.
+            if (AdBlock.isAdUrl(_realAddress(request.url))) {
               return NavigationDecision.prevent;
             }
             return NavigationDecision.navigate;
@@ -380,6 +386,7 @@ class _WebBrowserPageState extends State<WebBrowserPage> {
         result = jsonDecode(result);
       }
       final list = jsonDecode('$result') as List;
+      await AdBlock.load();
       return [
         for (final e in list.whereType<Map>())
           _PageLink(
@@ -388,7 +395,8 @@ class _WebBrowserPageState extends State<WebBrowserPage> {
             '${e['w'] ?? ''}',
             '${e['k'] ?? 'a'}',
           ),
-      ];
+        // Ad links are left out of the list.
+      ].where((l) => !AdBlock.isAdUrl(l.url)).toList();
     } catch (_) {
       return const [];
     }

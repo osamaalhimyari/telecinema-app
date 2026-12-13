@@ -4,7 +4,7 @@ publish_to: 'none'
 
 # The `+N` build number is the Android versionCode the in-app updater compares
 # on — it MUST increase on every release you publish to the admin dashboard.
-version: 1.0.5+26
+version: 1.0.5+21
 
 environment:
   sdk: ^3.11.0
@@ -97,6 +97,7 @@ flutter:
     # falls back to a text/icon badge until they exist.
     - assets/logos/
     - assets/telecinema_icon.png
+    - assets/adblock/hosts.txt
 
   fonts:
     - family: Cairo
