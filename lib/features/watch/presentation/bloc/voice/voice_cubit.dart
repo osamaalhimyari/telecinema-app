@@ -10,7 +10,10 @@ import 'package:just_audio/just_audio.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:record/record.dart';
 
+import '/injections/injection.dart';
 import '/logic/identity/identity_cubit.dart';
+import '/logic/storage/key_value_storage.dart';
+import '/logic/storage/shared_prefs_storage.dart';
 import '../../../data/datasources/watch_socket_datasource.dart';
 import '../../../domain/entities/presence_user.dart';
 import '../../../domain/repositories/watch_repository.dart';
@@ -35,6 +38,20 @@ class VoiceCubit extends Cubit<VoiceState> {
     _liveSub = _repo.live.listen(_onLive);
     _presenceSub = _repo.presence.listen(_onPresence);
     _connSub = _repo.connected.listen(_onConnected);
+    _mixer.gain = voiceVolume;
+  }
+
+  /// Voice-call volume on this device (0..2; 1 = as sent).
+  double get voiceVolume =>
+      (double.tryParse(sl<KeyValueStorage>().getString(StorageKeys.voiceVolume) ?? '') ?? 1.0).clamp(0.0, 2.0);
+
+  void setVoiceVolume(double v) {
+    final g = v.clamp(0.0, 2.0);
+    sl<KeyValueStorage>().setString(StorageKeys.voiceVolume, '$g');
+    _mixer.gain = g;
+    for (final p in _players.values) {
+      p.setVolume(g.clamp(0.0, 1.0)).catchError((_) {});
+    }
   }
 
   final WatchRepository _repo;
@@ -89,8 +106,10 @@ class VoiceCubit extends Cubit<VoiceState> {
   DateTime _lastFeedAt = DateTime.fromMillisecondsSinceEpoch(0);
 
   /// Feed callback fires when the native queue drops to this many samples
-  /// (60 ms); each callback tops it up by one 40 ms frame (two when drained).
-  static const _feedThreshold = 960;
+  /// (100 ms); each callback tops it up by one 40 ms frame (two when drained).
+  /// 60 ms was too tight: a late callback on a busy phone emptied the native
+  /// queue and the voice broke up.
+  static const _feedThreshold = 1600;
 
   // ---- transmit ----------------------------------------------------------
 
@@ -163,7 +182,9 @@ class VoiceCubit extends Cubit<VoiceState> {
 
   void _onMicChunk(Uint8List chunk) {
     for (final frame in _chunker.add(chunk)) {
-      if (_gate.pass(frame)) _repo.liveFrame(frame);
+      for (final f in _gate.filter(frame)) {
+        _repo.liveFrame(f);
+      }
     }
   }
 
@@ -345,6 +366,7 @@ class VoiceCubit extends Cubit<VoiceState> {
       await file.writeAsBytes(bytes, flush: true);
 
       final player = _players.putIfAbsent(id, AudioPlayer.new);
+      await player.setVolume(voiceVolume.clamp(0.0, 1.0));
       await player.setFilePath(file.path);
       await player.play();
     } catch (_) {

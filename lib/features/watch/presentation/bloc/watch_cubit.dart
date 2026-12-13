@@ -812,6 +812,7 @@ class WatchCubit extends Cubit<WatchState> {
     _playerGeneration++;
 
     _tuneNativePlayer(player);
+    player.setVolume(videoVolume * 100).catchError((_) {});
 
     _playerSubs.addAll([
       player.stream.position.listen((p) {
@@ -1037,6 +1038,16 @@ class WatchCubit extends Cubit<WatchState> {
   ///   real fix there is a 1080p/H.264 source.)
   /// * `cache` + `demuxer-max-back-bytes` — keep a read cache and a generous
   ///   back-buffer so re-seeks within a video don't re-download.
+  /// Video volume on this device (0..1).
+  double get videoVolume =>
+      (double.tryParse(sl<KeyValueStorage>().getString(StorageKeys.videoVolume) ?? '') ?? 1.0).clamp(0.0, 1.0);
+
+  void setVideoVolume(double v) {
+    final x = v.clamp(0.0, 1.0);
+    sl<KeyValueStorage>().setString(StorageKeys.videoVolume, '$x');
+    _player?.setVolume(x * 100).catchError((_) {});
+  }
+
   Future<void> _tuneNativePlayer(Player player) async {
     final platform = player.platform;
     if (platform is! NativePlayer) return;
@@ -2480,9 +2491,11 @@ class WatchCubit extends Cubit<WatchState> {
     }
     final raw = _storage.getString(StorageKeys.bookmarks(slug));
     if (raw == null || raw.isEmpty) {
+      // The same list is cached and returned: a caller that adds to it (the
+      // first save) must not leave the cache empty.
       _cachedBookmarks = [];
       _cachedBookmarkSlug = slug;
-      return [];
+      return _cachedBookmarks!;
     }
     try {
       final list = jsonDecode(raw) as List;
@@ -2494,8 +2507,18 @@ class WatchCubit extends Cubit<WatchState> {
     } catch (_) {
       _cachedBookmarks = [];
       _cachedBookmarkSlug = slug;
-      return [];
+      return _cachedBookmarks!;
     }
+  }
+
+  /// The bookmarks of the video now playing. In a room with several videos
+  /// each video has its own; ones saved before that (no video id) stay
+  /// visible everywhere.
+  List<Bookmark> currentBookmarks() {
+    final all = loadBookmarks();
+    final episodeId = state.room?.currentEpisodeId;
+    if (episodeId == null) return all;
+    return all.where((b) => b.episodeId == null || b.episodeId == episodeId).toList();
   }
 
   Future<void> saveBookmark({String? name}) async {
@@ -2504,7 +2527,10 @@ class WatchCubit extends Cubit<WatchState> {
     _cachedBookmarks = null;
     final bookmarks = loadBookmarks();
     final id = DateTime.now().millisecondsSinceEpoch.toString();
-    bookmarks.insert(0, Bookmark(id: id, position: state.position, name: name));
+    bookmarks.insert(
+      0,
+      Bookmark(id: id, position: state.position, name: name, episodeId: state.room?.currentEpisodeId),
+    );
     final encoded = jsonEncode(bookmarks.map((b) => b.toJson()).toList());
     await _storage.setString(StorageKeys.bookmarks(slug), encoded);
     if (isClosed) return;
@@ -2533,7 +2559,12 @@ class WatchCubit extends Cubit<WatchState> {
     // Rebuild rather than copyWith: copyWith treats a null `name` as "keep
     // existing", so it can't clear a name once set — a blank rename must stick.
     final current = bookmarks[idx];
-    bookmarks[idx] = Bookmark(id: current.id, position: current.position, name: name);
+    bookmarks[idx] = Bookmark(
+      id: current.id,
+      position: current.position,
+      name: name,
+      episodeId: current.episodeId,
+    );
     final encoded = jsonEncode(bookmarks.map((b) => b.toJson()).toList());
     await _storage.setString(StorageKeys.bookmarks(slug), encoded);
     if (isClosed) return;

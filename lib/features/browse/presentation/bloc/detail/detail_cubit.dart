@@ -21,6 +21,10 @@ class DetailCubit extends Cubit<DetailState> {
     required String type,
     required String id,
     required String title,
+
+    /// The caller is not sure whether the title is a movie or a series (a
+    /// room only knows its id): when [type] finds nothing, the other is tried.
+    bool tryOtherType = false,
   }) async {
     emit(DetailState(type: type));
 
@@ -28,7 +32,16 @@ class DetailCubit extends Cubit<DetailState> {
     final detailFuture = _getDetail(DetailParams(type: type, id: id));
     final torrentFuture = _findTorrents(FindTorrentsParams(imdbId: id, title: title));
 
-    final detailRes = await detailFuture;
+    var detailRes = await detailFuture;
+    if (tryOtherType && detailRes.fold((_) => true, (d) => d.name.trim().isEmpty)) {
+      final other = type == 'movie' ? 'series' : 'movie';
+      final second = await _getDetail(DetailParams(type: other, id: id));
+      if (isClosed) return;
+      if (second.fold((_) => false, (d) => d.name.trim().isNotEmpty)) {
+        emit(DetailState(type: other));
+        detailRes = second;
+      }
+    }
     detailRes.fold(
       (failure) => emit(state.copyWith(status: DetailStatus.failure, errorKey: failure.message)),
       (detail) => emit(state.copyWith(status: DetailStatus.success, detail: detail)),

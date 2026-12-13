@@ -1,3 +1,4 @@
+import '/core/utils/size_label.dart';
 import 'package:equatable/equatable.dart';
 
 /// One downloadable quality of a title resolved from the topcinema "second way"
@@ -28,14 +29,11 @@ class TopcinemaSource extends Equatable {
   String get shortLabel =>
       RegExp(r'\d{3,4}p').firstMatch(label)?.group(0) ?? quality.toUpperCase();
 
-  /// `1904x1024 · 799.0 MB` — the secondary line in the picker.
-  String get meta {
-    final parts = <String>[
-      ?resolution,
-      if (sizeMb != null) '${sizeMb!.toStringAsFixed(0)} MB',
-    ];
-    return parts.join('  ·  ');
-  }
+  /// The tile's title: only the quality (`1080p FHD`).
+  String get title => qualityText(label, shortLabel);
+
+  /// The tile's second line: the size (`3.4 GB`).
+  String get meta => sizeText(sizeMb == null ? null : sizeMb! * 1024 * 1024);
 
   factory TopcinemaSource.fromJson(Map<String, dynamic> json) => TopcinemaSource(
     quality: json['quality']?.toString() ?? '',

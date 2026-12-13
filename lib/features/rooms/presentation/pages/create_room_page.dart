@@ -6,6 +6,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 import 'package:image_picker/image_picker.dart';
 
+import '/core/utils/drive_link.dart';
 import '/core/constants/categories.dart';
 import '/core/extensions/context_extensions.dart';
 import '/core/localization/translation_keys.dart';
@@ -39,6 +40,8 @@ class CreateRoomPage extends StatelessWidget {
     this.initialType,
     this.initialStreamSource,
     this.initialStreamRef,
+    this.targetSlug,
+    this.streamOnly = false,
   });
 
   /// Optional pre-fill (e.g. opened from the Browse catalogue with a chosen
@@ -68,6 +71,13 @@ class CreateRoomPage extends StatelessWidget {
   final String? initialStreamSource;
   final String? initialStreamRef;
 
+  /// Add-video mode: the form adds the video to this existing empty room
+  /// (only the source type and its field are shown).
+  final String? targetSlug;
+
+  /// The room was created as stream-only: only a stream link is offered.
+  final bool streamOnly;
+
   @override
   Widget build(BuildContext context) {
     return BlocProvider<CreateRoomCubit>(
@@ -85,6 +95,8 @@ class CreateRoomPage extends StatelessWidget {
         initialType: initialType,
         initialStreamSource: initialStreamSource,
         initialStreamRef: initialStreamRef,
+        targetSlug: targetSlug,
+        streamOnly: streamOnly,
       ),
     );
   }
@@ -104,6 +116,8 @@ class _CreateRoomView extends StatelessWidget {
     this.initialType,
     this.initialStreamSource,
     this.initialStreamRef,
+    this.targetSlug,
+    this.streamOnly = false,
   });
 
   final String? initialName;
@@ -125,6 +139,13 @@ class _CreateRoomView extends StatelessWidget {
   final String? initialStreamSource;
   final String? initialStreamRef;
 
+  /// Add-video mode: the form adds the video to this existing empty room
+  /// (only the source type and its field are shown).
+  final String? targetSlug;
+
+  /// The room was created as stream-only: only a stream link is offered.
+  final bool streamOnly;
+
   @override
   Widget build(BuildContext context) {
     return BlocProvider<CreateRoomFormCubit>(
@@ -134,7 +155,8 @@ class _CreateRoomView extends StatelessWidget {
         initialVideoUrl: initialVideoUrl,
         initialYoutubeUrl: initialYoutubeUrl,
         initialCategory: initialCategory,
-        initialType: initialType,
+        // "Use" (no video yet) opens the usual form: the link is optional.
+        initialType: initialType == 'empty' ? null : initialType,
         // Pre-selection comes from the catalogue the admin curates.
         defaultReactions: sl<EmojiCatalogCubit>().state.catalog.defaults,
         initialGroupId: initialGroupId,
@@ -142,12 +164,15 @@ class _CreateRoomView extends StatelessWidget {
         myGroupIds: [for (final g in sl<GroupsCubit>().state.groups) g.id],
       ),
       child: _CreateRoomForm(
+        allowEmpty: initialType == 'empty' && targetSlug == null,
         initialImdbId: initialImdbId,
         initialMaxHeight: initialMaxHeight,
         initialThumbnail: initialThumbnail,
         initialVideoUrl: initialVideoUrl,
         initialStreamSource: initialStreamSource,
         initialStreamRef: initialStreamRef,
+        targetSlug: targetSlug,
+        streamOnly: streamOnly,
       ),
     );
   }
@@ -155,13 +180,20 @@ class _CreateRoomView extends StatelessWidget {
 
 class _CreateRoomForm extends StatelessWidget {
   const _CreateRoomForm({
+    this.allowEmpty = false,
     this.initialImdbId,
     this.initialMaxHeight,
     this.initialThumbnail,
     this.initialVideoUrl,
     this.initialStreamSource,
     this.initialStreamRef,
+    this.targetSlug,
+    this.streamOnly = false,
   });
+
+  /// Opened with "Use" from a title page: the usual form, but the video is
+  /// optional — left blank, the room is created empty and gets it later.
+  final bool allowEmpty;
 
   final String? initialImdbId;
   final int? initialMaxHeight;
@@ -169,6 +201,28 @@ class _CreateRoomForm extends StatelessWidget {
   final String? initialVideoUrl;
   final String? initialStreamSource;
   final String? initialStreamRef;
+
+  /// Add-video mode: the form adds the video to this existing empty room
+  /// (only the source type and its field are shown).
+  final String? targetSlug;
+
+  /// The room was created as stream-only: only a stream link is offered.
+  final bool streamOnly;
+
+  /// Nothing was entered for the chosen source type.
+  bool _blank(CreateRoomFormCubit form) {
+    final st = form.state;
+    return switch (st.type) {
+      RoomType.torrent => form.magnet.text.trim().isEmpty,
+      RoomType.download => form.videoUrl.text.trim().isEmpty,
+      RoomType.stream => form.streamUrl.text.trim().isEmpty,
+      RoomType.youtube => form.youtubeUrl.text.trim().isEmpty,
+      RoomType.telegram => form.telegramUrl.text.trim().isEmpty,
+      RoomType.external => form.externalUrl.text.trim().isEmpty,
+      RoomType.upload || RoomType.local => st.videoPath == null,
+      RoomType.empty || RoomType.tv => true,
+    };
+  }
 
   Future<void> _pickVideo(BuildContext context) async {
     final file = await ImagePicker().pickVideo(source: ImageSource.gallery);
@@ -197,12 +251,29 @@ class _CreateRoomForm extends StatelessWidget {
     final form = context.read<CreateRoomFormCubit>();
     final state = form.state;
     if (!form.formKey.currentState!.validate()) return;
-    final groupId = state.groupId;
+    final adding = targetSlug != null;
+    final groupId = adding ? (state.groupId ?? 0) : state.groupId;
     if (groupId == null) {
       context.showSnack(context.tr(TranslationKeys.chooseGroup));
       return;
     }
-    sl<KeyValueStorage>().setString(StorageKeys.lastGroupId, '$groupId');
+    if (!adding) sl<KeyValueStorage>().setString(StorageKeys.lastGroupId, '$groupId');
+    if (allowEmpty && _blank(form)) {
+      // No video chosen: an empty room; the host adds the video inside it.
+      context.read<CreateRoomCubit>().submit(
+        CreateRoomParams(
+          name: form.name.text.trim(),
+          type: RoomType.empty,
+          groupId: groupId,
+          password: form.password.text.trim().isEmpty ? null : form.password.text.trim(),
+          reactions: state.reactions.isEmpty ? null : List.of(state.reactions),
+          category: state.category,
+          imdbId: initialImdbId,
+          thumbnail: initialThumbnail,
+        ),
+      );
+      return;
+    }
     final needsLocalFile =
         state.type == RoomType.upload || state.type == RoomType.local;
     if (needsLocalFile && state.videoPath == null) {
@@ -268,9 +339,11 @@ class _CreateRoomForm extends StatelessWidget {
         videoUrl: isTelegram
             ? form.telegramUrl.text.trim()
             : state.type == RoomType.stream
-                ? form.streamUrl.text.trim()
+                ? directVideoUrl(form.streamUrl.text.trim())
+            : state.type == RoomType.youtube
+                ? form.youtubeUrl.text.trim()
                 : (state.type == RoomType.download && !downloadIsMagnet
-                      ? downloadText
+                      ? directVideoUrl(downloadText)
                       : null),
         // The script ref belongs only to the link it came with; an edited link
         // is a pasted one.
@@ -293,6 +366,8 @@ class _CreateRoomForm extends StatelessWidget {
         // The movie/series poster (from the catalogue). Null → server picks a
         // random placeholder.
         thumbnail: initialThumbnail,
+        videoMode: state.type == RoomType.empty ? form.videoMode : null,
+        targetSlug: targetSlug,
       ),
     );
   }
@@ -301,10 +376,13 @@ class _CreateRoomForm extends StatelessWidget {
   Widget build(BuildContext context) {
     final form = context.read<CreateRoomFormCubit>();
     return Scaffold(
-      appBar: AppBar(title: Text(context.tr(TranslationKeys.createRoomTitle))),
+      appBar: AppBar(title: Text(context.tr(targetSlug != null ? TranslationKeys.addVideo : TranslationKeys.createRoomTitle))),
       body: BlocConsumer<CreateRoomCubit, CreateRoomState>(
         listener: (context, state) {
-          if (state.status == CreateRoomStatus.success &&
+          if (state.status == CreateRoomStatus.success && targetSlug != null) {
+            // The room page is underneath; `room_video_ready` reloads it.
+            if (context.canPop()) context.pop();
+          } else if (state.status == CreateRoomStatus.success &&
               state.createdSlug != null) {
             context.pushReplacementNamed(
               RoutesNames.room,
@@ -336,6 +414,15 @@ class _CreateRoomForm extends StatelessWidget {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
+                          if (targetSlug != null) ...[
+                            // Add-video mode: only the usual source choice.
+                            if (!streamOnly) ...[
+                              _label(context, TranslationKeys.sourceType),
+                              _typeSelector(context),
+                              const SizedBox(height: 16),
+                            ],
+                            _sourceField(context),
+                          ] else ...[
                           _label(context, TranslationKeys.group),
                           _groupSelector(context),
                           const SizedBox(height: 20),
@@ -355,6 +442,20 @@ class _CreateRoomForm extends StatelessWidget {
                           const SizedBox(height: 20),
 
                           if (form.state.type == RoomType.empty) ...[
+                            // Same choice as when a video is picked; Stream
+                            // stays for the room's whole life.
+                            _label(context, TranslationKeys.streamOrDownload),
+                            StatefulBuilder(
+                              builder: (context, setLocal) => SegmentedButton<String>(
+                                segments: [
+                                  ButtonSegment(value: 'stream', icon: const Icon(Icons.public_rounded), label: Text(context.tr(TranslationKeys.streamAction))),
+                                  ButtonSegment(value: 'download', icon: const Icon(Icons.download_rounded), label: Text(context.tr(TranslationKeys.downloadAction))),
+                                ],
+                                selected: {form.videoMode},
+                                onSelectionChanged: (v) => setLocal(() => form.videoMode = v.first),
+                              ),
+                            ),
+                            const SizedBox(height: 12),
                             Text(
                               context.tr(TranslationKeys.emptyRoomHint),
                               style: context.text.bodySmall?.copyWith(color: context.colors.onSurfaceVariant),
@@ -366,6 +467,13 @@ class _CreateRoomForm extends StatelessWidget {
                             const SizedBox(height: 16),
 
                             _sourceField(context),
+                            if (allowEmpty) ...[
+                              const SizedBox(height: 8),
+                              Text(
+                                context.tr(TranslationKeys.emptyRoomOptional),
+                                style: context.text.bodySmall?.copyWith(color: context.colors.onSurfaceVariant),
+                              ),
+                            ],
                             const SizedBox(height: 20),
                           ],
 
@@ -391,6 +499,7 @@ class _CreateRoomForm extends StatelessWidget {
                           _reactionsHeader(context),
                           _selectedReactionsRow(context),
                           _collapsibleReactionsPicker(context),
+                          ],
                         ],
                       ),
                     ),
@@ -746,7 +855,7 @@ class _CreateRoomForm extends StatelessWidget {
                 ),
                 // "Play locally" needs the on-device cache, which is disabled on
                 // web — so the option is native-only.
-                if (!kIsWeb)
+                if (!kIsWeb && targetSlug == null)
                   _typeItem(
                     context,
                     RoomType.local,
@@ -816,6 +925,7 @@ class _CreateRoomForm extends StatelessWidget {
                   ),
                   validator: (v) =>
                       (type == RoomType.torrent &&
+                          !(allowEmpty && (v ?? '').trim().isEmpty) &&
                           (v == null || !v.trim().startsWith('magnet:')))
                       ? context.tr(TranslationKeys.magnetUrlHint)
                       : null,
@@ -868,6 +978,7 @@ class _CreateRoomForm extends StatelessWidget {
                   ),
                   validator: (v) {
                     if (type != RoomType.download) return null;
+                    if (allowEmpty && (v ?? '').trim().isEmpty) return null;
                     final t = v?.trim() ?? '';
                     // Accept a direct http(s) link or a magnet — the server fetches
                     // either to a file.
@@ -900,6 +1011,7 @@ class _CreateRoomForm extends StatelessWidget {
                   ),
                   validator: (v) {
                     if (type != RoomType.youtube) return null;
+                    if (allowEmpty && (v ?? '').trim().isEmpty) return null;
                     final t = v?.trim().toLowerCase() ?? '';
                     final ok =
                         t.startsWith('http') &&
@@ -933,6 +1045,7 @@ class _CreateRoomForm extends StatelessWidget {
                   ),
                   validator: (v) {
                     if (type != RoomType.telegram) return null;
+                    if (allowEmpty && (v ?? '').trim().isEmpty) return null;
                     final t = v?.trim().toLowerCase() ?? '';
                     final ok =
                         t.startsWith('http') &&
@@ -1020,6 +1133,7 @@ class _CreateRoomForm extends StatelessWidget {
                   ),
                   validator: (v) {
                     if (type != RoomType.stream) return null;
+                    if (allowEmpty && (v ?? '').trim().isEmpty) return null;
                     final t = v?.trim() ?? '';
                     return RegExp(r'^https?://', caseSensitive: false).hasMatch(t)
                         ? null
@@ -1083,7 +1197,7 @@ class _CreateRoomForm extends StatelessWidget {
               child: CircularProgressIndicator(strokeWidth: 2),
             )
           : const Icon(Icons.check_rounded),
-      label: Text(context.tr(TranslationKeys.create)),
+      label: Text(context.tr(targetSlug != null ? TranslationKeys.add : TranslationKeys.create)),
     );
   }
 

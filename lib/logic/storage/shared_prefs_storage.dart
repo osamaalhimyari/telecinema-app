@@ -55,6 +55,10 @@ class StorageKeys {
   /// When the release-alerts list was last opened (ISO time).
   static const releasesSeenAt = 'releases_seen_at';
 
+  /// Room volume on this device: video 0..1, voice call 0..2.
+  static const videoVolume = 'video_volume';
+  static const voiceVolume = 'voice_volume';
+
   /// Prefixes of keys that belong to the signed-in account, wiped on sign-out
   /// so a second account on the same device starts clean.
   static const perUserPrefixes = ['room_unlocked_', 'bookmarks_'];

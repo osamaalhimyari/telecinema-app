@@ -28,7 +28,16 @@ class CreateRoomParams {
     this.thumbnail,
     this.streamSource,
     this.streamRef,
+    this.videoMode,
+    this.targetSlug,
   });
+
+  /// Empty rooms: `stream` (kept for good) or `download`.
+  final String? videoMode;
+
+  /// Set when the video is added to an existing (empty) room instead of
+  /// creating one: the same form posts to `/rooms/:slug/source`.
+  final String? targetSlug;
 
   /// `stream` from a source script: its key and the ref the server runs again
   /// for the link (and later for a fresh one). Null for a pasted stream link.

@@ -1,3 +1,4 @@
+import '/core/utils/size_label.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
@@ -252,7 +253,8 @@ class _SourcePickerView extends StatelessWidget {
           context,
           leading: _badge(context, q),
           title: t.name.replaceAll('.', ' '),
-          subtitle: _meta(t),
+          subtitle: sizeText(t.sizeBytes),
+          seeders: t.seeders,
           onTap: () => _pickMovie(context, t, '$title — $q'),
         ));
       }
@@ -265,7 +267,8 @@ class _SourcePickerView extends StatelessWidget {
           context,
           leading: _badge(context, t.quality),
           title: t.name.replaceAll('.', ' '),
-          subtitle: _meta(t),
+          subtitle: sizeText(t.sizeBytes),
+          seeders: t.seeders,
           onTap: () => _pickMovie(context, t, '$title — ${t.quality}'),
         ));
       }
@@ -314,6 +317,7 @@ Widget _tile(
   required Widget leading,
   required String title,
   required String subtitle,
+  required int seeders,
   required VoidCallback onTap,
 }) {
   return Card(
@@ -322,20 +326,11 @@ Widget _tile(
     child: ListTile(
       leading: leading,
       title: Text(title, maxLines: 2, overflow: TextOverflow.ellipsis),
-      subtitle: Text(subtitle),
-      trailing: const Icon(Icons.add_rounded),
+      subtitle: subtitle.isEmpty ? null : Text(subtitle),
+      trailing: RateBadge(seeders),
       onTap: onTap,
     ),
   );
-}
-
-/// `1080p · 3.2 GB · 166 ↑` — the size and swarm health for a single option.
-String _meta(TorrentOption t) {
-  final parts = <String>[
-    if (t.humanSize.isNotEmpty) t.humanSize,
-    '${t.seeders} ↑',
-  ];
-  return parts.join('  ·  ');
 }
 
 String _pad(int n) => n.toString().padLeft(2, '0');
@@ -422,7 +417,8 @@ class _EpisodeQualityDialog extends StatelessWidget {
           context,
           leading: _badge(context, q),
           title: t.name.replaceAll('.', ' '),
-          subtitle: _meta(t),
+          subtitle: sizeText(t.sizeBytes),
+          seeders: t.seeders,
           onTap: () => Navigator.of(context).pop(t),
         ));
       }

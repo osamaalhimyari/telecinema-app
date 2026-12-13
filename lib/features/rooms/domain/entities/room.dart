@@ -37,6 +37,7 @@ class Room extends Equatable {
     this.streamUrl,
     this.streamKind,
     this.streamSource,
+    this.videoMode,
   });
 
   final int id;
@@ -101,6 +102,12 @@ class Room extends Equatable {
   /// `stream` rooms: the source script key (null for a pasted link). Only such
   /// rooms can ask the server for a fresh link when theirs expires.
   final String? streamSource;
+
+  /// Empty rooms: `stream` or `download`, chosen at creation. `stream` stays
+  /// for the room's whole life: every video added later is streamed.
+  final String? videoMode;
+
+  bool get isStreamOnly => videoMode == 'stream';
 
   bool get isSeries => currentEpisodeId != null;
 
@@ -217,6 +224,7 @@ class Room extends Equatable {
     streamUrl: streamUrl,
     streamKind: streamKind,
     streamSource: streamSource,
+    videoMode: videoMode,
   );
 
   @override

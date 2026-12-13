@@ -1,3 +1,4 @@
+import 'core/theme/app_theme.dart';
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -179,8 +180,9 @@ class App extends StatelessWidget {
                 title: AppConstants.appName,
                 debugShowCheckedModeBanner: false,
                 themeMode: themeService.themeMode,
-                theme: themeService.lightTheme,
-                darkTheme: themeService.darkTheme,
+                // Rebuilt with the language: Arabic uses the Cairo font.
+                theme: AppTheme.build(false, arabic: localeState.locale.languageCode == 'ar'),
+                darkTheme: AppTheme.build(true, arabic: localeState.locale.languageCode == 'ar'),
                 locale: localeState.locale,
                 supportedLocales: sl<LocaleService>().supportedLocales,
                 localizationsDelegates: const [

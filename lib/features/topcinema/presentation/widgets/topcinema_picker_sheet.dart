@@ -31,7 +31,15 @@ Future<void> showTopcinemaPicker(
   String? category,
   String? imdbId,
   String? poster,
+
+  /// When set, the picked link is handed to this instead of opening the
+  /// Create Room screen.
+  void Function(String url, String roomName)? onPicked,
 }) async {
+  void done(_TopcinemaChoice choice) => onPicked != null
+      ? onPicked(choice.source.url, choice.roomName)
+      : _openCreateRoom(context, choice, category, imdbId, poster);
+
   // One field takes either the name or a pasted topcinema link (movie, episode
   // or series/season page) — only one is needed.
   final input = await _askName(context, _slugify(title));
@@ -41,7 +49,7 @@ Future<void> showTopcinemaPicker(
   if (link != null) {
     final choice = await _fromLink(context, datasource, link, title);
     if (choice != null && context.mounted) {
-      _openCreateRoom(context, choice, category, imdbId, poster);
+      done(choice);
     }
     return;
   }
@@ -73,7 +81,7 @@ Future<void> showTopcinemaPicker(
     choice = await _pickMovie(context, datasource, name, title, host);
   }
   if (choice == null || !context.mounted) return;
-  _openCreateRoom(context, choice, category, imdbId, poster);
+  done(choice);
 }
 
 /// Hand off to the existing Create Room screen with the resolved link in the
@@ -564,23 +572,8 @@ Widget _qualityTile(BuildContext context, TopcinemaSource s, VoidCallback onTap)
     margin: const EdgeInsets.only(bottom: 8),
     clipBehavior: Clip.antiAlias,
     child: ListTile(
-      leading: Container(
-        width: 56,
-        height: 40,
-        alignment: Alignment.center,
-        decoration: BoxDecoration(
-          color: context.colors.primary.withValues(alpha: 0.12),
-          borderRadius: BorderRadius.circular(8),
-        ),
-        child: Text(
-          s.shortLabel,
-          style: context.text.labelSmall?.copyWith(
-            color: context.colors.primary,
-            fontWeight: FontWeight.w700,
-          ),
-        ),
-      ),
-      title: Text(s.label, maxLines: 2, overflow: TextOverflow.ellipsis),
+      leading: Icon(Icons.movie_outlined, color: context.colors.primary),
+      title: Text(s.title, maxLines: 2, overflow: TextOverflow.ellipsis),
       subtitle: s.meta.isEmpty ? null : Text(s.meta),
       trailing: const Icon(Icons.download_rounded),
       onTap: onTap,

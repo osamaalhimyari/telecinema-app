@@ -184,6 +184,9 @@ class RoomsRemoteDataSourceImpl implements RoomsRemoteDataSource {
         params.type == RoomType.upload ||
         (params.type == RoomType.local && params.uploadToServer);
 
+    // Adding the video to an existing empty room uses the same body.
+    final path = params.targetSlug == null ? '/rooms' : '/rooms/${Uri.encodeComponent(params.targetSlug!)}/source';
+
     if (useMultipart) {
       final form = FormData.fromMap({
         'name': params.name,
@@ -197,7 +200,7 @@ class RoomsRemoteDataSourceImpl implements RoomsRemoteDataSource {
         'video': await MultipartFile.fromFile(params.localVideoPath!),
       });
       final res = await _client.postMultipart(
-        '/rooms',
+        path,
         data: form,
         onSendProgress: onUploadProgress,
         cancelToken: cancelToken,
@@ -206,7 +209,7 @@ class RoomsRemoteDataSourceImpl implements RoomsRemoteDataSource {
       return (room: _roomFrom(res.data), jobId: null);
     }
 
-    final res = await _client.post('/rooms', data: {
+    final res = await _client.post(path, data: {
       'name': params.name,
       'roomType': type,
       'groupId': params.groupId,
@@ -224,6 +227,7 @@ class RoomsRemoteDataSourceImpl implements RoomsRemoteDataSource {
       if (params.reactions != null) 'reactions': _encodeReactions(params.reactions!),
       if (params.streamSource != null) 'streamSource': params.streamSource,
       if (params.streamRef != null) 'streamRef': params.streamRef,
+      if (params.videoMode != null) 'videoMode': params.videoMode,
     });
     if (!res.success) throw ServerException(res.message ?? 'room_create_failed');
 

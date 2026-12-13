@@ -515,6 +515,9 @@ class TranslationKeys {
   static const roomEpisodes = 'room_episodes';
   static const roomEpisodeIsCurrent = 'room_episode_is_current';
   static const deleteVideo = 'delete_video';
+  static const volume = 'volume';
+  static const videoVolume = 'video_volume';
+  static const voiceVolume = 'voice_volume';
   static const deleteVideoHint = 'delete_video_hint';
   static const deleteVideoChoose = 'delete_video_choose';
   static const deleteVideoCurrent = 'delete_video_current';
@@ -530,6 +533,7 @@ class TranslationKeys {
   static const roomEpisodeAddFailed = 'room_episode_add_failed';
   static const roomEpisodeAddFile = 'room_episode_add_file';
   static const roomEpisodeAddLink = 'room_episode_add_link';
+  static const roomEpisodeAddFromShow = 'room_episode_add_from_show';
   static const roomEpisodeTitleHint = 'room_episode_title_hint';
   static const roomEpisodeLinkHint = 'room_episode_link_hint';
   static const roomEpisodeAddConfirm = 'room_episode_add_confirm';
@@ -604,6 +608,9 @@ class TranslationKeys {
   static const addVideoLink = 'add_video_link';
   static const addVideoMagnet = 'add_video_magnet';
   static const addVideoSources = 'add_video_sources';
+  static const useTitle = 'use_title';
+  static const emptyRoomOptional = 'empty_room_optional';
+  static const chooseSource = 'choose_source';
   static const videoAdded = 'video_added';
   static const needLink = 'need_link';
   static const sourceNotFound = 'source_not_found';
@@ -622,6 +629,7 @@ class TranslationKeys {
   static const streamDisabled = 'stream_disabled';
   static const streamFailed = 'stream_failed';
   static const roomHasVideo = 'room_has_video';
+  static const roomStreamOnly = 'room_stream_only';
 
   // Release alerts (English only; Arabic falls back to English)
   static const releasesTitle = 'releases_title';

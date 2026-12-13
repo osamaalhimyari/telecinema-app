@@ -2,7 +2,9 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:go_router/go_router.dart';
 
+import '/core/utils/drive_link.dart';
 import '/core/errors/exceptions.dart';
 import '/core/extensions/context_extensions.dart';
 import '/core/localization/translation_keys.dart';
@@ -12,6 +14,7 @@ import '/features/sources/domain/entities/link_source.dart';
 import '/features/sources/presentation/widgets/source_picker.dart';
 import '/injections/injection.dart';
 import '/logic/localization/locale_cubit.dart';
+import '/routes/routes_names.dart';
 import '../bloc/watch_cubit.dart';
 
 /// Stage of an `empty` room: "No video yet". The host gets "Add video"
@@ -59,6 +62,20 @@ class _EmptyRoomGateState extends State<EmptyRoomGate> {
     });
   }
 
+  void _addWithForm(BuildContext context) {
+    final room = context.read<WatchCubit>().state.room;
+    if (room == null) return;
+    context.pushNamed(
+      RoutesNames.createRoom,
+      extra: {
+        'name': room.name,
+        'targetSlug': room.slug,
+        'streamOnly': room.isStreamOnly,
+        if (room.isStreamOnly) 'type': 'stream',
+      },
+    );
+  }
+
   Future<void> _add(BuildContext context) async {
     final state = context.read<WatchCubit>().state;
     final room = state.room;
@@ -71,6 +88,7 @@ class _EmptyRoomGateState extends State<EmptyRoomGate> {
         title: room.name,
         imdbId: room.imdbId,
         isSeries: room.category == 'series',
+        streamOnly: room.isStreamOnly,
       ),
     );
     if (body == null || !context.mounted) return;
@@ -87,6 +105,7 @@ class _EmptyRoomGateState extends State<EmptyRoomGate> {
   @override
   Widget build(BuildContext context) {
     final isHost = context.select<WatchCubit, bool>((c) => c.state.isHost);
+    final hasTitle = context.select<WatchCubit, bool>((c) => (c.state.room?.imdbId ?? '').isNotEmpty);
     const muted = TextStyle(color: Colors.white70);
     return Center(
       child: Padding(
@@ -110,11 +129,20 @@ class _EmptyRoomGateState extends State<EmptyRoomGate> {
               ),
             ] else if (isHost) ...[
               const SizedBox(height: 10),
+              // The usual create-room source choice (torrent, link, stream,
+              // YouTube, Telegram, file), adding to this room.
               FilledButton.icon(
-                onPressed: () => _add(context),
+                onPressed: () => _addWithForm(context),
                 icon: const Icon(Icons.add_rounded),
                 label: Text(context.tr(TranslationKeys.addVideo)),
               ),
+              if (hasTitle) ...[
+                const SizedBox(height: 8),
+                TextButton(
+                  onPressed: () => _add(context),
+                  child: Text(context.tr(TranslationKeys.addVideoSources)),
+                ),
+              ],
             ] else
               Text(context.tr(TranslationKeys.emptyRoomWaiting), style: muted, textAlign: TextAlign.center),
           ],
@@ -128,18 +156,21 @@ enum _Kind { link, stream, magnet }
 
 /// Host's "Add video" sheet. Pops the body for `POST /rooms/:slug/source`.
 class _AddVideoSheet extends StatefulWidget {
-  const _AddVideoSheet({required this.title, required this.isSeries, this.imdbId});
+  const _AddVideoSheet({required this.title, required this.isSeries, this.imdbId, this.streamOnly = false});
 
   final String title;
   final String? imdbId;
   final bool isSeries;
+
+  /// Created as a stream room: only stream links, sources stream directly.
+  final bool streamOnly;
 
   @override
   State<_AddVideoSheet> createState() => _AddVideoSheetState();
 }
 
 class _AddVideoSheetState extends State<_AddVideoSheet> {
-  _Kind _kind = _Kind.link;
+  late _Kind _kind = widget.streamOnly ? _Kind.stream : _Kind.link;
   final _text = TextEditingController();
   Future<List<LinkSource>>? _sources;
 
@@ -170,8 +201,8 @@ class _AddVideoSheetState extends State<_AddVideoSheet> {
       return;
     }
     Navigator.of(context).pop(switch (_kind) {
-      _Kind.link => {'roomType': 'download', 'videoUrl': t},
-      _Kind.stream => {'roomType': 'stream', 'videoUrl': t},
+      _Kind.link => {'roomType': 'download', 'videoUrl': directVideoUrl(t)},
+      _Kind.stream => {'roomType': 'stream', 'videoUrl': directVideoUrl(t)},
       _Kind.magnet => {'roomType': 'torrent', 'magnet': t},
     });
   }
@@ -187,7 +218,11 @@ class _AddVideoSheetState extends State<_AddVideoSheet> {
     );
     if (pick == null || !mounted) return;
     final r = pick.result;
-    final how = await askStreamOrDownload(context, r);
+    if (widget.streamOnly && r.isMagnet) {
+      context.showSnack(context.tr(TranslationKeys.roomStreamOnly));
+      return;
+    }
+    final how = widget.streamOnly ? 'stream' : await askStreamOrDownload(context, r);
     if (how == null || !mounted) return;
     if (r.isMagnet) {
       Navigator.of(context).pop({'roomType': 'torrent', 'magnet': r.url});
@@ -223,7 +258,7 @@ class _AddVideoSheetState extends State<_AddVideoSheet> {
               Wrap(
                 spacing: 8,
                 children: [
-                  for (final k in _Kind.values)
+                  for (final k in widget.streamOnly ? const [_Kind.stream] : _Kind.values)
                     ChoiceChip(
                       label: Text(context.tr(switch (k) {
                         _Kind.link => TranslationKeys.addVideoLink,

@@ -43,6 +43,7 @@ class RoomModel {
         streamUrl: _nullableString(json['streamUrl']),
         streamKind: _nullableString(json['streamKind']),
         streamSource: _nullableString(json['streamSource']),
+        videoMode: _nullableString(json['videoMode']),
       ),
     );
   }

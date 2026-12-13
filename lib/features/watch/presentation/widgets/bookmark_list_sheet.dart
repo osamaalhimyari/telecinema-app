@@ -73,22 +73,19 @@ class BookmarkListSheet extends StatelessWidget {
     await cubit.deleteBookmark(b.id);
   }
 
-  String _format(Duration d) {
-    final h = d.inHours;
-    final m = d.inMinutes.remainder(60);
-    final s = d.inSeconds.remainder(60);
-    if (h > 0) return '${h}h ${m}m ${s}s';
-    return '${m}m ${s}s';
-  }
-
   @override
   Widget build(BuildContext context) {
     final cubit = context.read<WatchCubit>();
 
     return BlocBuilder<WatchCubit, WatchState>(
-      buildWhen: (a, b) => a.bookmarkVersion != b.bookmarkVersion,
+      buildWhen: (a, b) =>
+          a.bookmarkVersion != b.bookmarkVersion ||
+          a.room?.currentEpisodeId != b.room?.currentEpisodeId ||
+          a.episodes != b.episodes,
       builder: (context, state) {
-        final bookmarks = cubit.loadBookmarks();
+        // Each video keeps its own bookmarks.
+        final bookmarks = cubit.currentBookmarks();
+        final videoName = state.currentVideoLabel;
 
         return Padding(
           padding: const EdgeInsets.fromLTRB(20, 0, 20, 16),
@@ -131,6 +128,8 @@ class BookmarkListSheet extends StatelessWidget {
                       final b = bookmarks[i];
                       return ListTile(
                         key: ValueKey(b.id),
+                        contentPadding: EdgeInsets.zero,
+                        horizontalTitleGap: 12,
                         leading: CircleAvatar(
                           backgroundColor: context.colors.primaryContainer,
                           child: Icon(
@@ -139,20 +138,17 @@ class BookmarkListSheet extends StatelessWidget {
                             color: context.colors.onPrimaryContainer,
                           ),
                         ),
-                        title: Text(
-                          b.name ?? _format(b.position),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                        subtitle: Text(_format(b.position)),
+                        title: BookmarkLabel(bookmark: b, videoName: videoName),
                         trailing: Row(
                           mainAxisSize: MainAxisSize.min,
                           children: [
                             IconButton(
+                              visualDensity: VisualDensity.compact,
                               icon: const Icon(Icons.edit_outlined, size: 20),
                               onPressed: () => _rename(context, b),
                             ),
                             IconButton(
+                              visualDensity: VisualDensity.compact,
                               icon: const Icon(
                                 Icons.delete_outline_rounded,
                                 size: 20,
@@ -170,6 +166,41 @@ class BookmarkListSheet extends StatelessWidget {
           ),
         );
       },
+    );
+  }
+}
+
+/// `20:04 · name`: the time, then the bookmark's name — or the video's name
+/// when the bookmark has none. The time is its own left-to-right text, so the
+/// line reads the same in Arabic.
+class BookmarkLabel extends StatelessWidget {
+  const BookmarkLabel({super.key, required this.bookmark, this.videoName, this.style});
+
+  final Bookmark bookmark;
+  final String? videoName;
+  final TextStyle? style;
+
+  @override
+  Widget build(BuildContext context) {
+    final own = bookmark.name?.trim() ?? '';
+    final name = own.isNotEmpty ? own : (videoName ?? '');
+    return Row(
+      children: [
+        Text(
+          bookmark.timeLabel,
+          textDirection: TextDirection.ltr,
+          style: (style ?? const TextStyle()).copyWith(
+            fontWeight: FontWeight.w600,
+            fontFeatures: const [FontFeature.tabularFigures()],
+          ),
+        ),
+        if (name.isNotEmpty) ...[
+          Text('  ·  ', style: style),
+          Expanded(
+            child: Text(name, maxLines: 1, overflow: TextOverflow.ellipsis, style: style),
+          ),
+        ],
+      ],
     );
   }
 }

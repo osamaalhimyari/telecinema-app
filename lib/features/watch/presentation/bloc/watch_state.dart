@@ -192,6 +192,16 @@ class WatchState extends Equatable {
     return null;
   }
 
+  /// The name of the video now playing when the room has several: its title,
+  /// or its number in the list when it has none. Null in a single-video room.
+  String? get currentVideoLabel {
+    if (episodes.length < 2) return null;
+    final cur = currentEpisode;
+    if (cur == null) return null;
+    final title = cur.title.trim();
+    return title.isNotEmpty ? title : '${cur.position}';
+  }
+
   /// The episode before / after the current one, by position.
   Episode? get previousEpisode => _neighbour(-1);
   Episode? get nextEpisode => _neighbour(1);

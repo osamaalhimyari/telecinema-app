@@ -30,10 +30,15 @@ class DetailPage extends StatelessWidget {
     required this.type,
     required this.id,
     this.initial,
+    this.pickMode = false,
   });
 
   final String type;
   final String id;
+
+  /// Opened from a room ("add a video from the show page"): choosing a link
+  /// pops this page with `{url, title}` instead of creating a room.
+  final bool pickMode;
 
   /// Optional catalogue item passed via `extra` so the header can render
   /// instantly while the full metadata loads.
@@ -43,14 +48,16 @@ class DetailPage extends StatelessWidget {
   Widget build(BuildContext context) {
     return BlocProvider<DetailCubit>(
       create: (_) => sl<DetailCubit>()
-        ..load(type: type, id: id, title: initial?.name ?? ''),
-      child: _DetailView(id: id, initial: initial),
+        ..load(type: type, id: id, title: initial?.name ?? '', tryOtherType: pickMode),
+      child: _DetailView(id: id, initial: initial, pickMode: pickMode),
     );
   }
 }
 
 class _DetailView extends StatelessWidget {
-  const _DetailView({required this.id, this.initial});
+  const _DetailView({required this.id, this.initial, this.pickMode = false});
+
+  final bool pickMode;
 
   /// IMDB id of this title (the route param) — carried into the created room so
   /// it can later search subtitles by IMDB id.
@@ -100,12 +107,12 @@ class _DetailView extends StatelessWidget {
             // Release alerts for this title: on / off (kept on the server).
             if (_looksLikeImdbId(id)) _ReleaseToggle(mediaId: id),
             // A room with no video yet: the host adds the video inside it.
-            Padding(
+            if (!pickMode) Padding(
               padding: const EdgeInsetsDirectional.only(end: 8),
               child: FilledButton.tonalIcon(
                 onPressed: name.isEmpty ? null : () => _createEmpty(context, state),
                 icon: const Icon(Icons.add_rounded, size: 18),
-                label: Text(context.tr(TranslationKeys.createRoom)),
+                label: Text(context.tr(TranslationKeys.useTitle)),
                 style: FilledButton.styleFrom(visualDensity: VisualDensity.compact),
               ),
             ),
@@ -277,8 +284,14 @@ class _DetailView extends StatelessWidget {
               )
             : context.tr(TranslationKeys.torrentNotAvailable);
 
-    final torrentButton = FilledButton.icon(
-      onPressed: canPick ? () => _openPicker(context, state) : null,
+    // [before] runs first (closes the sources sheet when shown inside it).
+    Widget torrentButton([VoidCallback? before]) => FilledButton.icon(
+      onPressed: canPick
+          ? () {
+              before?.call();
+              _openPicker(context, state);
+            }
+          : null,
       icon: searching
           ? const SizedBox(
               width: 18,
@@ -301,6 +314,8 @@ class _DetailView extends StatelessWidget {
       child: _SourceButtons(
         isSeries: state.isSeries,
         torrentButton: torrentButton,
+        // A video added to a room needs a direct link, not a torrent.
+        linksOnly: pickMode,
         onTap: (src) => _openSource(context, state, src),
       ),
     );
@@ -324,6 +339,15 @@ class _DetailView extends StatelessWidget {
     );
     if (pick == null || !context.mounted) return;
     final r = pick.result;
+    if (pickMode) {
+      // A video added to a room is downloaded from a plain file link.
+      if (r.isMagnet || r.kind == 'hls' || !r.isPlayable) {
+        context.showSnack(context.tr(TranslationKeys.roomEpisodeNeedsSource));
+        return;
+      }
+      context.pop(<String, String>{'url': r.url!, 'title': pick.roomName});
+      return;
+    }
     final how = await askStreamOrDownload(context, r);
     if (how == null || !context.mounted) return;
     final stream = how == 'stream' ? r.streamRef : null;
@@ -369,6 +393,9 @@ class _DetailView extends StatelessWidget {
       category: state.isSeries ? 'series' : 'movies',
       imdbId: id,
       poster: state.detail?.poster ?? initial?.poster,
+      onPicked: pickMode
+          ? (url, roomName) => context.pop(<String, String>{'url': url, 'title': roomName})
+          : null,
     );
   }
 
@@ -408,10 +435,20 @@ class _DetailView extends StatelessWidget {
 /// in the admin's order. A magnet source shows as [torrentButton]; until the
 /// list arrives only the torrent button is shown. Loaded once per page.
 class _SourceButtons extends StatefulWidget {
-  const _SourceButtons({required this.isSeries, required this.torrentButton, required this.onTap});
+  const _SourceButtons({
+    required this.isSeries,
+    required this.torrentButton,
+    required this.onTap,
+    this.linksOnly = false,
+  });
 
   final bool isSeries;
-  final Widget torrentButton;
+
+  /// Only sources that give a direct link (no torrent button).
+  final bool linksOnly;
+
+  /// Builds the torrent button; its argument runs before the button's action.
+  final Widget Function([VoidCallback? before]) torrentButton;
   final void Function(LinkSource source) onTap;
 
   @override
@@ -441,38 +478,73 @@ class _SourceButtonsState extends State<_SourceButtons> {
     _future = sl<SourcesRemoteDataSource>().list(series: widget.isSeries, lang: lang);
   }
 
+  /// One button per source, in the admin's order. [before] runs before each
+  /// button's action.
+  List<Widget> _buttons(List<LinkSource> list, [VoidCallback? before]) {
+    final children = <Widget>[];
+    var torrentShown = false;
+    for (final src in list) {
+      if (src.isMagnet) {
+        if (torrentShown || widget.linksOnly) continue;
+        torrentShown = true;
+        children.add(widget.torrentButton(before));
+      } else {
+        children.add(
+          OutlinedButton.icon(
+            onPressed: () {
+              before?.call();
+              widget.onTap(src);
+            },
+            icon: Icon(src.iconData),
+            label: Text(src.label),
+            style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(50)),
+          ),
+        );
+      }
+    }
+    return children;
+  }
+
+  void _showAll(BuildContext context, List<LinkSource> list) {
+    showModalBottomSheet<void>(
+      context: context,
+      showDragHandle: true,
+      isScrollControlled: true,
+      builder: (sheet) => SafeArea(
+        minimum: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+        child: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              for (final b in _buttons(list, () => Navigator.of(sheet).pop())) Padding(padding: const EdgeInsets.only(bottom: 8), child: b),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     return FutureBuilder<List<LinkSource>>(
       future: _future,
       builder: (context, snap) {
-        if (!snap.hasData && !snap.hasError) return widget.torrentButton;
-        final list = snap.data ?? const <LinkSource>[];
-        final children = <Widget>[];
-        var torrentShown = false;
-        for (final src in list) {
-          if (children.isNotEmpty) children.add(const SizedBox(height: 8));
-          if (src.isMagnet) {
-            if (torrentShown) {
-              children.removeLast();
-              continue;
-            }
-            torrentShown = true;
-            children.add(widget.torrentButton);
-          } else {
-            children.add(
-              OutlinedButton.icon(
-                onPressed: () => widget.onTap(src),
-                icon: Icon(src.iconData),
-                label: Text(src.label),
-                style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(50)),
-              ),
-            );
-          }
+        // Loading, or the list failed: keep the phone's torrent search usable.
+        if (!snap.hasData) {
+          return widget.linksOnly ? const LinearProgressIndicator() : widget.torrentButton();
         }
-        // The list failed to load: keep the phone's torrent search usable.
-        if (snap.hasError) return widget.torrentButton;
-        return Column(mainAxisSize: MainAxisSize.min, children: children);
+        final list = snap.data ?? const <LinkSource>[];
+        final direct = _buttons(list);
+        if (direct.isEmpty) return const SizedBox.shrink();
+        if (direct.length == 1) return direct.first;
+        // Several sources: one button that opens the list.
+        return FilledButton.icon(
+          onPressed: () => _showAll(context, list),
+          icon: const Icon(Icons.playlist_play_rounded),
+          label: Text(context.tr(TranslationKeys.chooseSource)),
+          style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(50)),
+        );
       },
     );
   }

@@ -1,3 +1,4 @@
+import '/core/utils/size_label.dart';
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -171,6 +172,7 @@ Future<String?> _pickMirror(BuildContext context, LinkSource source) {
           title: source.sites[i].label ?? '${context.tr(TranslationKeys.sourceMirror)} ${i + 1}',
           subtitle: null,
           badge: null,
+          rate: null,
         ),
     ],
   );
@@ -203,7 +205,7 @@ Future<T?> _withLoading<T>(BuildContext context, Future<T> Function() task) asyn
 Future<T?> _choose<T>(
   BuildContext context,
   String heading,
-  List<({T value, String title, String? subtitle, String? badge})> items, {
+  List<({T value, String title, String? subtitle, String? badge, int? rate})> items, {
   String? subheading,
 }) {
   return showDialog<T>(
@@ -250,6 +252,7 @@ Future<T?> _choose<T>(
                               ),
                         title: Text(it.title, maxLines: 2, overflow: TextOverflow.ellipsis),
                         subtitle: (it.subtitle == null || it.subtitle!.isEmpty) ? null : Text(it.subtitle!),
+                        trailing: it.rate == null ? null : RateBadge(it.rate!),
                         onTap: () => Navigator.of(dialogContext).pop(it.value),
                       ),
                     ),
@@ -285,7 +288,7 @@ Future<SourceResult?> _chooseResult(
       context.tr(TranslationKeys.chooseQuality),
       [
         for (final r in current)
-          (value: r, title: r.label, subtitle: r.meta, badge: r.quality ?? (r.kind == 'hls' ? 'HLS' : r.kind.toUpperCase())),
+          (value: r, title: r.title, subtitle: r.meta, badge: r.isMagnet ? r.quality : null, rate: r.seeders),
       ],
       subheading: heading,
     );
@@ -334,7 +337,7 @@ Future<SourcePick?> _episodesFlow(
       season = await _choose<SourceSeason>(
         context,
         context.tr(TranslationKeys.season),
-        [for (final s in first.seasons) (value: s, title: s.title.isNotEmpty ? s.title : '${context.tr(TranslationKeys.season)} ${s.number}', subtitle: null, badge: 'S${_pad(s.number)}')],
+        [for (final s in first.seasons) (value: s, title: s.title.isNotEmpty ? s.title : '${context.tr(TranslationKeys.season)} ${s.number}', subtitle: null, badge: 'S${_pad(s.number)}', rate: null)],
         subheading: title,
       );
       if (season == null || !context.mounted) return null;
@@ -361,7 +364,7 @@ Future<SourcePick?> _episodesFlow(
     final episode = await _choose<SourceEpisode>(
       context,
       context.tr(TranslationKeys.chooseEpisode),
-      [for (final e in episodes) (value: e, title: e.title.isNotEmpty ? e.title : 'E${_pad(e.number)}', subtitle: null, badge: 'E${_pad(e.number)}')],
+      [for (final e in episodes) (value: e, title: e.title.isNotEmpty ? e.title : 'E${_pad(e.number)}', subtitle: null, badge: 'E${_pad(e.number)}', rate: null)],
       subheading: season == null ? title : '$title  ›  ${season.title.isNotEmpty ? season.title : 'S${_pad(season.number)}'}',
     );
     if (episode == null || !context.mounted) {

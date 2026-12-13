@@ -43,7 +43,13 @@ class AppTheme {
   static const double _radiusMd = 14;
   static const double _radiusLg = 20;
 
-  static ThemeData build(bool isDark) {
+  /// Arabic text is always drawn in Cairo: the whole UI when [arabic] (the
+  /// app is in Arabic), otherwise only the Arabic letters (as a fallback).
+  static const _arabicFont = 'Cairo';
+
+  static ThemeData build(bool isDark, {bool arabic = false}) {
+    final String? font = arabic ? _arabicFont : null;
+    const fallback = [_arabicFont];
     final AppColors c = isDark ? DarkColors() : LightColors();
 
     final colorScheme = ColorScheme(
@@ -61,30 +67,32 @@ class AppTheme {
     );
 
     final textTheme = TextTheme(
-      headlineMedium: TextStyle(
+      headlineMedium: TextStyle(fontFamily: font, fontFamilyFallback: fallback, 
         fontSize: 24,
         fontWeight: FontWeight.w700,
         color: c.textPrimary,
         letterSpacing: -0.3,
         height: 1.25,
       ),
-      titleLarge: TextStyle(fontSize: 20, fontWeight: FontWeight.w700, color: c.textPrimary),
-      titleMedium: TextStyle(fontSize: 16, fontWeight: FontWeight.w600, color: c.textPrimary),
-      titleSmall: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: c.textPrimary),
-      bodyLarge: TextStyle(fontSize: 16, color: c.textPrimary, height: 1.5),
-      bodyMedium: TextStyle(fontSize: 14, color: c.textPrimary, height: 1.45),
-      bodySmall: TextStyle(fontSize: 12, color: c.textHint, height: 1.4),
-      labelLarge: TextStyle(
+      titleLarge: TextStyle(fontFamily: font, fontFamilyFallback: fallback, fontSize: 20, fontWeight: FontWeight.w700, color: c.textPrimary),
+      titleMedium: TextStyle(fontFamily: font, fontFamilyFallback: fallback, fontSize: 16, fontWeight: FontWeight.w600, color: c.textPrimary),
+      titleSmall: TextStyle(fontFamily: font, fontFamilyFallback: fallback, fontSize: 14, fontWeight: FontWeight.w600, color: c.textPrimary),
+      bodyLarge: TextStyle(fontFamily: font, fontFamilyFallback: fallback, fontSize: 16, color: c.textPrimary, height: 1.5),
+      bodyMedium: TextStyle(fontFamily: font, fontFamilyFallback: fallback, fontSize: 14, color: c.textPrimary, height: 1.45),
+      bodySmall: TextStyle(fontFamily: font, fontFamilyFallback: fallback, fontSize: 12, color: c.textHint, height: 1.4),
+      labelLarge: TextStyle(fontFamily: font, fontFamilyFallback: fallback, 
         fontSize: 14,
         fontWeight: FontWeight.w600,
         color: c.onPrimary,
         letterSpacing: 0.2,
       ),
-      labelMedium: TextStyle(fontSize: 12, fontWeight: FontWeight.w500, color: c.textSecondary),
+      labelMedium: TextStyle(fontFamily: font, fontFamilyFallback: fallback, fontSize: 12, fontWeight: FontWeight.w500, color: c.textSecondary),
     );
 
     return ThemeData(
       useMaterial3: true,
+      fontFamily: font,
+      fontFamilyFallback: fallback,
       brightness: isDark ? Brightness.dark : Brightness.light,
       scaffoldBackgroundColor: c.scaffoldBackground,
       colorScheme: colorScheme,
@@ -102,7 +110,7 @@ class AppTheme {
         scrolledUnderElevation: 0.5,
         centerTitle: false,
         iconTheme: IconThemeData(color: c.textPrimary, size: 22),
-        titleTextStyle: TextStyle(
+        titleTextStyle: TextStyle(fontFamily: font, fontFamilyFallback: fallback, 
           fontSize: 18,
           fontWeight: FontWeight.w700,
           color: c.textPrimary,
@@ -122,7 +130,7 @@ class AppTheme {
           minimumSize: const Size(0, 50),
           padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(_radiusSm)),
-          textStyle: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
+          textStyle: TextStyle(fontFamily: font, fontFamilyFallback: fallback, fontSize: 15, fontWeight: FontWeight.w700),
         ),
       ),
       filledButtonTheme: FilledButtonThemeData(
@@ -152,10 +160,10 @@ class AppTheme {
         filled: true,
         fillColor: c.inputFill,
         contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-        hintStyle: TextStyle(color: c.textHint, fontSize: 14),
-        labelStyle: TextStyle(color: c.textSecondary, fontSize: 14),
-        floatingLabelStyle: TextStyle(color: c.primary, fontSize: 14),
-        errorStyle: TextStyle(color: c.error, fontSize: 12),
+        hintStyle: TextStyle(fontFamily: font, fontFamilyFallback: fallback, color: c.textHint, fontSize: 14),
+        labelStyle: TextStyle(fontFamily: font, fontFamilyFallback: fallback, color: c.textSecondary, fontSize: 14),
+        floatingLabelStyle: TextStyle(fontFamily: font, fontFamilyFallback: fallback, color: c.primary, fontSize: 14),
+        errorStyle: TextStyle(fontFamily: font, fontFamilyFallback: fallback, color: c.error, fontSize: 12),
         border: OutlineInputBorder(
           borderRadius: BorderRadius.circular(_radiusSm),
           borderSide: BorderSide(color: c.border),
@@ -212,7 +220,7 @@ class AppTheme {
           ),
         ),
         labelTextStyle: WidgetStateProperty.resolveWith(
-          (states) => TextStyle(
+          (states) => TextStyle(fontFamily: font, fontFamilyFallback: fallback, 
             fontSize: 12,
             fontWeight: states.contains(WidgetState.selected) ? FontWeight.w700 : FontWeight.w500,
             color: states.contains(WidgetState.selected) ? c.primary : c.textSecondary,
@@ -224,14 +232,14 @@ class AppTheme {
 
       snackBarTheme: SnackBarThemeData(
         backgroundColor: c.surfaceVariant,
-        contentTextStyle: TextStyle(color: c.textPrimary, fontSize: 14),
+        contentTextStyle: TextStyle(fontFamily: font, fontFamilyFallback: fallback, color: c.textPrimary, fontSize: 14),
         actionTextColor: c.primary,
         behavior: SnackBarBehavior.floating,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(_radiusSm)),
       ),
       chipTheme: ChipThemeData(
         backgroundColor: c.surfaceVariant,
-        labelStyle: TextStyle(fontSize: 12, color: c.textPrimary),
+        labelStyle: TextStyle(fontFamily: font, fontFamilyFallback: fallback, fontSize: 12, color: c.textPrimary),
         side: BorderSide(color: c.border),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(99)),
       ),

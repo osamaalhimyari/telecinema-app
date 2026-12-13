@@ -63,6 +63,7 @@ class SilenceGate {
   final int hangoverMs;
 
   int _quietMs = 0;
+  Uint8List? _lastQuiet;
 
   /// True when [frame] should be sent.
   bool pass(Uint8List frame) {
@@ -74,7 +75,23 @@ class SilenceGate {
     return _quietMs <= hangoverMs;
   }
 
-  void reset() => _quietMs = 0;
+  /// The frames to send for [frame]: none while quiet; when voice returns,
+  /// the quiet frame just before it too (so the first syllable is not cut).
+  List<Uint8List> filter(Uint8List frame) {
+    final wasClosed = _quietMs > hangoverMs;
+    if (pass(frame)) {
+      final lead = wasClosed ? _lastQuiet : null;
+      _lastQuiet = null;
+      return [if (lead != null) lead, frame];
+    }
+    _lastQuiet = frame;
+    return const [];
+  }
+
+  void reset() {
+    _quietMs = 0;
+    _lastQuiet = null;
+  }
 }
 
 /// Decodes PCM16LE bytes (any offset / alignment) into samples. A trailing odd
@@ -90,33 +107,41 @@ Int16List pcmFromBytes(List<int> bytes) {
   return out;
 }
 
-/// Per-speaker jitter buffer. Playback starts once [primeSamples] (~100 ms)
-/// are queued; if the backlog grows past [maxSamples] (~300 ms) the oldest
-/// audio is dropped back down to the prime level, so the talk stays live. An
-/// underrun (gap) plays silence and re-primes.
+/// Per-speaker jitter buffer (same rules as the website's mixer).
+///  - Playback starts once the cushion is buffered (180 ms at first), or
+///    after waiting 250 ms so a short word still plays.
+///  - Each time it runs dry the cushion grows by 60 ms (up to 400 ms); 8 s
+///    without a gap shrinks it by 20 ms (down to 120 ms): low delay on a good
+///    network, smooth voice on a jittery one.
+///  - A backlog far over the cushion (a stall then a burst) drops the oldest
+///    audio, keeping 100 ms above the cushion, so the talk stays live.
+///  - 6 ms fades at every start and before running dry: no clicks.
 class JitterBuffer {
-  JitterBuffer({
-    this.primeSamples = kLiveSampleRate * 100 ~/ 1000,
-    this.maxSamples = kLiveSampleRate * 300 ~/ 1000,
-  });
-
-  final int primeSamples;
-  final int maxSamples;
+  static const int _ms = kLiveSampleRate ~/ 1000;
+  static const int minPrime = 120 * _ms;
+  static const int maxPrime = 400 * _ms;
+  static const int _fade = 6 * _ms;
 
   final ListQueue<Int16List> _chunks = ListQueue<Int16List>();
   int _headOffset = 0;
   int _buffered = 0;
   bool _primed = false;
+  int _prime = 180 * _ms;
+  int _waited = 0;
+  int _calm = 0;
+  int _fadeIn = _fade;
 
   int get buffered => _buffered;
   bool get primed => _primed;
+
+  /// Current cushion, in samples.
+  int get prime => _prime;
 
   void push(Int16List samples) {
     if (samples.isEmpty) return;
     _chunks.add(samples);
     _buffered += samples.length;
-    if (_buffered > maxSamples) _drop(_buffered - primeSamples);
-    if (!_primed && _buffered >= primeSamples) _primed = true;
+    if (_buffered > _prime + 450 * _ms) _drop(_buffered - (_prime + 100 * _ms));
   }
 
   void _drop(int count) {
@@ -138,16 +163,36 @@ class JitterBuffer {
   }
 
   /// Adds up to `mix.length` samples into [mix]. Returns false (and adds
-  /// nothing) while not primed. Running short mid-frame leaves the rest
-  /// silent and re-primes.
+  /// nothing) while buffering. Running short mid-frame leaves the rest
+  /// silent, grows the cushion and buffers up again.
   bool mixInto(Int32List mix) {
-    if (!_primed) return false;
+    if (!_primed) {
+      if (_buffered == 0) {
+        _waited = 0;
+        return false;
+      }
+      _waited += mix.length;
+      if (_buffered < _prime && _waited < 250 * _ms) return false;
+      _primed = true;
+      _waited = 0;
+      _fadeIn = 0;
+    }
+    _calm += mix.length;
+    if (_calm > 8000 * _ms && _prime > minPrime) {
+      _prime -= 20 * _ms;
+      _calm = 0;
+    }
     var i = 0;
     while (i < mix.length && _chunks.isNotEmpty) {
       final head = _chunks.first;
       final take = math.min(head.length - _headOffset, mix.length - i);
       for (var k = 0; k < take; k++) {
-        mix[i + k] += head[_headOffset + k];
+        var g = 1.0;
+        if (_fadeIn < _fade) g = ++_fadeIn / _fade;
+        final left = _buffered - k;
+        if (left < _fade) g = math.min(g, left / _fade);
+        final v = head[_headOffset + k];
+        mix[i + k] += g == 1.0 ? v : (v * g).round();
       }
       i += take;
       _headOffset += take;
@@ -157,7 +202,12 @@ class JitterBuffer {
         _headOffset = 0;
       }
     }
-    if (i < mix.length) _primed = false; // underrun → re-prime
+    if (i < mix.length) {
+      // Ran dry: a bigger cushion next time.
+      _primed = false;
+      _calm = 0;
+      if (_prime < maxPrime) _prime = math.min(maxPrime, _prime + 60 * _ms);
+    }
     return true;
   }
 
@@ -166,6 +216,7 @@ class JitterBuffer {
     _headOffset = 0;
     _buffered = 0;
     _primed = false;
+    _waited = 0;
   }
 }
 
@@ -192,6 +243,9 @@ class LiveMixer {
 
   final Int32List _acc = Int32List(kLiveFrameSamples);
 
+  /// Voice volume (0..2), applied before the clamp.
+  double gain = 1.0;
+
   /// Next mixed frame; silence when no speaker is primed.
   Int16List mixFrame() {
     _acc.fillRange(0, _acc.length, 0);
@@ -199,8 +253,9 @@ class LiveMixer {
       b.mixInto(_acc);
     }
     final out = Int16List(kLiveFrameSamples);
+    final g = gain;
     for (var i = 0; i < out.length; i++) {
-      final v = _acc[i];
+      final v = g == 1.0 ? _acc[i] : (_acc[i] * g).round();
       out[i] = v > 32767 ? 32767 : (v < -32768 ? -32768 : v);
     }
     return out;

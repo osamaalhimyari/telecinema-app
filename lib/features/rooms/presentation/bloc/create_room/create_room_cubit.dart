@@ -33,8 +33,12 @@ class CreateRoomCubit extends Cubit<CreateRoomState> {
 
   Timer? _pollTimer;
 
+  /// The existing room the video is being added to (null when creating one).
+  String? _targetSlug;
+
   Future<void> submit(CreateRoomParams params) async {
     if (state.isBusy) return;
+    _targetSlug = params.targetSlug;
 
     // A real file goes to the server for an upload room, or for a local room
     // whose creator opted to also upload it. A plain local room does no server
@@ -132,10 +136,10 @@ class CreateRoomCubit extends Cubit<CreateRoomState> {
           emit(state.copyWith(status: CreateRoomStatus.failure, errorKey: failure.message));
         },
         (progress) {
-          if (progress.isDone && progress.slug != null) {
+          if (progress.isDone && (progress.slug ?? _targetSlug) != null) {
             _pollTimer?.cancel();
             emit(
-              state.copyWith(status: CreateRoomStatus.success, createdSlug: progress.slug),
+              state.copyWith(status: CreateRoomStatus.success, createdSlug: progress.slug ?? _targetSlug),
             );
           } else if (progress.isError) {
             _pollTimer?.cancel();

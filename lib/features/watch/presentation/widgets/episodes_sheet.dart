@@ -1,9 +1,11 @@
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:go_router/go_router.dart';
 
 import '/core/extensions/context_extensions.dart';
 import '/core/localization/translation_keys.dart';
+import '/routes/routes_names.dart';
 import '../../domain/entities/room_extras.dart';
 import '../bloc/watch_cubit.dart';
 import '../bloc/watch_state.dart';
@@ -141,6 +143,20 @@ class _EpisodesSheetState extends State<_EpisodesSheet> {
                 if (task != null) _TaskRow(task: task),
                 if (manager) ...[
                   const Divider(height: 1),
+                  // The show's own page: pick a link there and it comes back
+                  // here as a new video.
+                  if ((state.room?.imdbId ?? '').isNotEmpty)
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(12, 8, 12, 0),
+                      child: FilledButton.tonalIcon(
+                        onPressed: task != null ? null : () => _addFromShowPage(cubit),
+                        icon: const Icon(Icons.movie_outlined, size: 18),
+                        label: Text(
+                          context.tr(TranslationKeys.roomEpisodeAddFromShow),
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
+                    ),
                   Padding(
                     padding: const EdgeInsets.fromLTRB(12, 8, 12, 8),
                     child: Row(
@@ -189,6 +205,23 @@ class _EpisodesSheetState extends State<_EpisodesSheet> {
     );
     if (title == null || !mounted) return;
     await _run(() => cubit.addEpisodeFile(path, title: title.trim(), fileName: file.name));
+  }
+
+  /// Opens the show's page in "pick a link" mode; the link chosen there is
+  /// added to this room as a new video.
+  Future<void> _addFromShowPage(WatchCubit cubit) async {
+    final room = cubit.state.room;
+    final imdbId = room?.imdbId ?? '';
+    if (room == null || imdbId.isEmpty) return;
+    final picked = await context.pushNamed<Map<String, String>>(
+      RoutesNames.browseDetail,
+      pathParameters: {'type': room.category == 'movies' ? 'movie' : 'series', 'id': imdbId},
+      queryParameters: const {'pick': '1'},
+    );
+    final url = picked?['url'] ?? '';
+    if (!mounted || url.isEmpty) return;
+    final title = (picked?['title'] ?? '').trim();
+    await _run(() => cubit.addEpisodeLink(url, title: title.length > 120 ? title.substring(0, 120) : title));
   }
 
   Future<void> _addLink(WatchCubit cubit) async {

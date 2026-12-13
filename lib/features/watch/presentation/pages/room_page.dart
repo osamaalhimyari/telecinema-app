@@ -412,23 +412,40 @@ class _RoomScaffold extends StatelessWidget {
             // make incoming reactions/chat feel laggy).
             title: BlocBuilder<WatchCubit, WatchState>(
               buildWhen: (a, b) =>
-                  a.room != b.room || a.viewerCount != b.viewerCount,
+                  a.room != b.room ||
+                  a.viewerCount != b.viewerCount ||
+                  a.currentVideoLabel != b.currentVideoLabel,
               builder: (context, state) => Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
                   // Tapping the (possibly truncated) name surfaces it in full as
                   // a snack — handy when the room title is ellipsized.
-                  GestureDetector(
-                    onTap: () {
-                      final name = state.room?.name ?? '';
-                      if (name.isNotEmpty) context.showSnack(name);
-                    },
-                    child: Text(
-                      state.room?.name ?? '',
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                    ),
+                  Row(
+                    children: [
+                      Flexible(
+                        child: GestureDetector(
+                          onTap: () {
+                            final name = state.room?.name ?? '';
+                            if (name.isNotEmpty) context.showSnack(name);
+                          },
+                          child: Text(
+                            state.room?.name ?? '',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ),
+                      ),
+                      // Several videos: the one playing, beside the room name.
+                      // Tapping it opens the list to jump to another.
+                      if (state.currentVideoLabel != null)
+                        Flexible(
+                          child: _VideoNameChip(
+                            label: state.currentVideoLabel!,
+                            onTap: () => showEpisodesSheet(context, context.read<WatchCubit>()),
+                          ),
+                        ),
+                    ],
                   ),
                   Row(
                     children: [
@@ -806,6 +823,14 @@ class _RoomMenu extends StatelessWidget {
               context.tr(TranslationKeys.deleteRoom),
             ),
           ),
+        // Everyone: video and voice-call volume on this device.
+        PopupMenuItem(
+          value: 'volume',
+          child: _item(
+            Icons.tune_rounded,
+            context.tr(TranslationKeys.volume),
+          ),
+        ),
         PopupMenuItem(
           value: 'leave',
           child: _item(
@@ -829,6 +854,8 @@ class _RoomMenu extends StatelessWidget {
     switch (value) {
       case 'resync':
         cubit.requestResync();
+      case 'volume':
+        await _volumeSheet(context, cubit);
       case 'leave':
         if (context.canPop()) context.pop();
       case 'source':
@@ -885,6 +912,55 @@ class _RoomMenu extends StatelessWidget {
       case 'delete_video':
         await _deleteVideo(context, cubit);
     }
+  }
+
+  /// Video and voice-call volume, kept on this device.
+  Future<void> _volumeSheet(BuildContext context, WatchCubit cubit) async {
+    final voice = context.read<VoiceCubit>();
+    var video = cubit.videoVolume;
+    var call = voice.voiceVolume;
+    await showModalBottomSheet<void>(
+      context: context,
+      showDragHandle: true,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setLocal) => SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(ctx.tr(TranslationKeys.volume), style: ctx.text.titleMedium),
+                const SizedBox(height: 12),
+                _volumeRow(ctx, Icons.movie_outlined, TranslationKeys.videoVolume, video, 1, (v) {
+                  setLocal(() => video = v);
+                  cubit.setVideoVolume(v);
+                }),
+                _volumeRow(ctx, Icons.mic_none_rounded, TranslationKeys.voiceVolume, call, 2, (v) {
+                  setLocal(() => call = v);
+                  voice.setVoiceVolume(v);
+                }),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _volumeRow(BuildContext context, IconData icon, String label, double value, double max, ValueChanged<double> onChanged) {
+    return Row(
+      children: [
+        Icon(icon, size: 20),
+        const SizedBox(width: 8),
+        SizedBox(width: 96, child: Text(context.tr(label))),
+        Expanded(child: Slider(value: value, max: max, divisions: (max * 20).round(), onChanged: onChanged)),
+        SizedBox(
+          width: 44,
+          child: Text('${(value * 100).round()}%', textDirection: TextDirection.ltr, textAlign: TextAlign.end),
+        ),
+      ],
+    );
   }
 
   /// Host: confirm and delete the room's video. With several episodes, the
@@ -1209,5 +1285,47 @@ class _RoomMenu extends StatelessWidget {
     } else {
       context.showSnack(context.tr(error));
     }
+  }
+}
+
+/// The playing video's name in the top bar: a small tappable chip that opens
+/// the video list.
+class _VideoNameChip extends StatelessWidget {
+  const _VideoNameChip({required this.label, required this.onTap});
+
+  final String label;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final color = context.colors.primary;
+    return Padding(
+      padding: const EdgeInsetsDirectional.only(start: 8),
+      child: Material(
+        color: color.withValues(alpha: 0.14),
+        borderRadius: BorderRadius.circular(8),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: onTap,
+          child: Padding(
+            padding: const EdgeInsetsDirectional.fromSTEB(8, 3, 4, 3),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Flexible(
+                  child: Text(
+                    label,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: context.text.labelMedium?.copyWith(color: color, fontWeight: FontWeight.w700),
+                  ),
+                ),
+                Icon(Icons.arrow_drop_down_rounded, size: 18, color: color),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
   }
 }

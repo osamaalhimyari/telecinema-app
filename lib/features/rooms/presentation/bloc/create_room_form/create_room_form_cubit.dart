@@ -96,6 +96,9 @@ class CreateRoomFormCubit extends Cubit<CreateRoomFormState> {
   final streamUrl = TextEditingController();
   final password = TextEditingController();
 
+  /// Empty rooms: `stream` or `download` (same choice as when a video is picked).
+  String videoMode = 'download';
+
   void setType(RoomType type) => emit(state.copyWith(type: type));
 
   void setGroup(int groupId) => emit(state.copyWith(groupId: groupId));

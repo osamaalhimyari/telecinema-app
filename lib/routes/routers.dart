@@ -198,6 +198,8 @@ final router = GoRouter(
           initialType: prefill['type'] as String?,
           initialStreamSource: prefill['streamSource'] as String?,
           initialStreamRef: prefill['streamRef'] as String?,
+          targetSlug: prefill['targetSlug'] as String?,
+          streamOnly: prefill['streamOnly'] == true,
         );
       },
     ),
@@ -245,6 +247,9 @@ final router = GoRouter(
         type: state.pathParameters['type'] ?? 'movie',
         id: state.pathParameters['id'] ?? '',
         initial: state.extra is CatalogItem ? state.extra as CatalogItem : null,
+        // Opened from a room to fetch a link for a new video: the picked
+        // link is handed back instead of creating a room.
+        pickMode: state.uri.queryParameters['pick'] == '1',
       ),
     ),
     GoRoute(

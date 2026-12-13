@@ -1,3 +1,4 @@
+import 'bookmark_list_sheet.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
@@ -71,23 +72,19 @@ class FullscreenBookmarksPanel extends StatelessWidget {
     await cubit.deleteBookmark(b.id);
   }
 
-  String _format(Duration d) {
-    final h = d.inHours;
-    final m = d.inMinutes.remainder(60);
-    final s = d.inSeconds.remainder(60);
-    if (h > 0) return '${h}h ${m}m ${s}s';
-    return '${m}m ${s}s';
-  }
-
   @override
   Widget build(BuildContext context) {
     final width = MediaQuery.sizeOf(context).width;
     final panelWidth = (width * 0.30).clamp(230.0, 320.0);
 
     return BlocBuilder<WatchCubit, WatchState>(
-      buildWhen: (a, b) => a.bookmarkVersion != b.bookmarkVersion,
+      buildWhen: (a, b) =>
+          a.bookmarkVersion != b.bookmarkVersion ||
+          a.room?.currentEpisodeId != b.room?.currentEpisodeId ||
+          a.episodes != b.episodes,
       builder: (context, state) {
-        final bookmarks = context.read<WatchCubit>().loadBookmarks();
+        final bookmarks = context.read<WatchCubit>().currentBookmarks();
+        final videoName = state.currentVideoLabel;
 
         return Align(
           alignment: Alignment.centerRight,
@@ -110,7 +107,7 @@ class FullscreenBookmarksPanel extends StatelessWidget {
                       child: Column(
                         children: [
                           _header(context),
-                          Expanded(child: _body(context, bookmarks)),
+                          Expanded(child: _body(context, bookmarks, videoName)),
                         ],
                       ),
                     ),
@@ -157,7 +154,7 @@ class FullscreenBookmarksPanel extends StatelessWidget {
     );
   }
 
-  Widget _body(BuildContext context, List<Bookmark> bookmarks) {
+  Widget _body(BuildContext context, List<Bookmark> bookmarks, String? videoName) {
     if (bookmarks.isEmpty) {
       return Center(
         child: Padding(
@@ -196,27 +193,10 @@ class FullscreenBookmarksPanel extends StatelessWidget {
                 ),
                 const SizedBox(width: 8),
                 Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Text(
-                        b.name ?? _format(b.position),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
-                          color: Colors.white,
-                          fontSize: 13,
-                        ),
-                      ),
-                      Text(
-                        _format(b.position),
-                        style: const TextStyle(
-                          color: Colors.white54,
-                          fontSize: 11,
-                        ),
-                      ),
-                    ],
+                  child: BookmarkLabel(
+                    bookmark: b,
+                    videoName: videoName,
+                    style: const TextStyle(color: Colors.white, fontSize: 13),
                   ),
                 ),
                 IconButton(

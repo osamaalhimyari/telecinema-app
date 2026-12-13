@@ -1,3 +1,4 @@
+import '/core/utils/size_label.dart';
 import 'dart:convert';
 
 /// One result of a source step (find / episodes / resolve). A result with a
@@ -11,6 +12,7 @@ class SourceResult {
     this.url,
     this.ref,
     this.via,
+    this.seeders,
   });
 
   final String label;
@@ -22,6 +24,9 @@ class SourceResult {
   final String? url;
   final Object? ref;
 
+  /// Download rate (a torrent's seeders), when the source reports one.
+  final int? seeders;
+
   /// How it was found: `{key, op, input}` — lets a Stream room ask the server
   /// to run the same step again for a fresh link.
   final ({String key, String op, Object? input})? via;
@@ -31,6 +36,8 @@ class SourceResult {
 
   factory SourceResult.fromJson(Map<String, dynamic> j, ({String key, String op, Object? input})? via) {
     final size = j['size'];
+    final extra = j['extra'];
+    final seeders = extra is Map ? extra['seeders'] : null;
     return SourceResult(
       label: (j['label'] ?? '').toString(),
       kind: (j['kind'] ?? 'mp4').toString(),
@@ -39,6 +46,7 @@ class SourceResult {
       url: j['url']?.toString(),
       ref: j['ref'],
       via: via,
+      seeders: seeders is num ? seeders.toInt() : null,
     );
   }
 
@@ -50,15 +58,15 @@ class SourceResult {
     return s.length <= 4096 ? (source: v.key, ref: s) : null;
   }
 
-  /// Short meta line: size and format.
+  /// The tile's title: only the quality (`1080p FHD`). A torrent keeps its
+  /// release name — that is what tells two of them apart.
+  String get title => isMagnet ? label : qualityText(label, quality);
+
+  /// The tile's second line: the size (`3.4 GB`), or `HLS` for a stream
+  /// playlist (it has no size).
   String get meta {
-    final parts = <String>[];
-    final s = size;
-    if (s != null && s > 0) {
-      parts.add(s >= 1 << 30 ? '${(s / (1 << 30)).toStringAsFixed(1)} GB' : '${(s / (1 << 20)).round()} MB');
-    }
-    if (kind == 'hls') parts.add('HLS');
-    return parts.join(' · ');
+    final s = sizeText(size);
+    return s.isNotEmpty ? s : (kind == 'hls' ? 'HLS' : '');
   }
 }
 
