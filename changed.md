@@ -1,6 +1,6 @@
 # 🎬 التغييرات
 
-## 🚀 الإصدار الجديد
+## 🚀 الإصدار 1.0.5 (build 22)
 
 > ⚠️ **مهم:** هذه النسخة تحتاج رفع السيرفر الجديد أولاً (شاشة الصلاحيات والبحث في TopCinema يعملان من السيرفر).
 
@@ -33,7 +33,7 @@
 
 # 🎬 Changes
 
-## 🚀 New build
+## 🚀 Version 1.0.5 (build 22)
 
 > ⚠️ **Important:** This build needs the new server uploaded first (the Privileges screen and the TopCinema search run on the server).
 
