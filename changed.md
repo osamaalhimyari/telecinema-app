@@ -1,84 +1,66 @@
 # 🎬 التغييرات / Changes
 
-## 🚀 الإصدار 1.0.5 (build 21) / Version 1.0.5 (build 21)
+## 🚀 الإصدار الجديد / New build
 
-> ⚠️ **مهم / Important:** حجب الإعلانات وروابط Google Drive على الموقع تحتاج رفع السيرفر الجديد.
-> Ad blocking and Google Drive links on the website need the new server build uploaded.
+> ⚠️ **مهم / Important:** هذه النسخة تحتاج رفع السيرفر الجديد أولاً (شاشة الصلاحيات والبحث في TopCinema يعملان من السيرفر).
+> This build needs the new server uploaded first (the Privileges screen and the TopCinema search run on the server).
 
-### 🔤 خط Cairo / Cairo font
-
-**🇸🇦 عربي**
-- ✍️ النص العربي يظهر بخط **Cairo** في كل التطبيق.
-
-**🇬🇧 English**
-- ✍️ Arabic text is drawn in the **Cairo** font across the app.
-
-### ➕ زر «استخدام» وإنشاء الغرفة / "Use" button and creating a room
+### 🌍 TopCinema خارج السعودية / TopCinema outside Saudi Arabia
 
 **🇸🇦 عربي**
-- 🎬 زر **إنشاء غرفة** في صفحة الفيلم أو المسلسل صار اسمه **استخدام**.
-- 🧾 يفتح شاشة إنشاء الغرفة العادية مع قائمة المصادر كاملة: تورنت، رابط تحميل، بث، YouTube، Telegram، رفع ملف، تشغيل محلي.
-- ⏳ الرابط اختياري: اتركه فارغاً لإنشاء الغرفة الآن وإضافة الفيديو من داخلها.
-- 🎞️ زر **إضافة فيديو** داخل الغرفة الفارغة يفتح نفس قائمة المصادر.
-- 🔘 أزرار المصادر في صفحة العنوان صارت داخل زر واحد **اختر المصدر**.
-- ▶️ غرفة YouTube ترسل الرابط الآن (كان لا يُرسل).
+- 🛠️ إصلاح: إنشاء غرفة من «تحميل مباشر» كان يعمل فقط في السعودية أو مع VPN.
+- 🖥️ البحث في TopCinema صار يتم من السيرفر مثل باقي المصادر، وليس من الجوال.
 
 **🇬🇧 English**
-- 🎬 The **Create room** button on a movie or series page is now called **Use**.
-- 🧾 It opens the normal create-room screen with the full source list: Torrent, Download link, Stream, YouTube, Telegram, Upload file, Play locally.
-- ⏳ The link is optional: leave it blank to create the room now and add the video inside it.
-- 🎞️ **Add video** inside an empty room opens the same source list.
-- 🔘 The source buttons on a title page are now behind one **Choose a source** button.
-- ▶️ A YouTube room now sends its link (it was not sent before).
+- 🛠️ Fix: creating a room from "Direct download" worked only in Saudi Arabia or with a VPN.
+- 🖥️ The TopCinema search now runs on the server like the other sources, not on the phone.
 
-### 🎞️ عدة فيديوهات في الغرفة / Several videos in a room
+### 🔐 صلاحيات الأعضاء / Member privileges
 
 **🇸🇦 عربي**
-- 🏷️ اسم الفيديو الذي يعمل الآن يظهر في الأعلى بجانب اسم الغرفة. إذا لم يكن له اسم يظهر رقمه.
-- ⚡ اضغط على الاسم لفتح قائمة الفيديوهات والانتقال إلى غيره بسرعة.
-- 🎬 زر جديد في القائمة **جلبه من صفحة العمل**: يفتح صفحة المسلسل، والرابط الذي تختاره هناك يُضاف للغرفة كفيديو جديد.
-- ℹ️ هذا الزر يعرض مصادر الروابط المباشرة فقط (بدون تورنت)، ويظهر في الغرف التي أُنشئت من صفحة عمل.
+- 👑 منشئ الغرفة يحدد ماذا يستطيع كل عضو أن يفعل: القائمة ← **الصلاحيات**.
+- 🎚️ أربع صلاحيات لكل عضو: **التشغيل**، **إضافة فيديوهات وحلقات**، **تعديل وحذف الفيديوهات والحلقات**، **الترجمة العامة**.
+- 👥 سطر **كل الأعضاء** يغيّر الصلاحية للجميع مرة واحدة.
+- ⚡ التغيير يصل لكل من في الغرفة فوراً بدون إعادة فتحها.
+- 🔒 بشكل افتراضي: التشغيل والترجمة العامة مفعّلة، والإضافة والتعديل لمنشئ الغرفة فقط.
 
 **🇬🇧 English**
-- 🏷️ The playing video's name shows at the top beside the room name. If it has no name, its number shows.
-- ⚡ Tap the name to open the video list and jump to another one quickly.
-- 🎬 A new button in the list, **Get it from the show page**: it opens the show's page, and the link you pick there is added to the room as a new video.
-- ℹ️ That button offers direct-link sources only (no torrents), and appears in rooms created from a show page.
+- 👑 The room's creator chooses what each member can do: menu → **Privileges**.
+- 🎚️ Four privileges per member: **Playback**, **Add videos & episodes**, **Edit / delete videos & episodes**, **General subtitle**.
+- 👥 The **All members** row changes a privilege for everyone at once.
+- ⚡ Changes reach everyone in the room at once, without reopening it.
+- 🔒 By default: playback and the general subtitle are on; adding and editing stay with the creator.
 
-### 🔖 الإشارات المرجعية / Bookmarks
+### 💬 ترجمة خاصة بك / Your own subtitle
 
 **🇸🇦 عربي**
-- 🎞️ كل فيديو له إشاراته الخاصة.
-- 🕒 السطر يظهر هكذا: `20:04 · الاسم` (اسم الإشارة، أو اسم الفيديو إذا لم يكن لها اسم).
-- 🛠️ إصلاح: أول إشارة تحفظها كانت لا تظهر.
+- 🙋 اختر ترجمة **لي فقط**: من البحث أو من ملف `.srt` / `.vtt`. تظهر على جهازك فقط ولا تُحفظ على السيرفر.
+- ↩️ **استخدام الترجمة العامة** يرجعك لترجمة الغرفة.
+- 💾 **حفظ ملف الترجمة** يحفظ الترجمة الظاهرة على جهازك.
+- 🔤 ملفات الترجمة العربية القديمة (Windows-1256) تظهر بشكل صحيح.
 
 **🇬🇧 English**
-- 🎞️ Each video has its own bookmarks.
-- 🕒 A row reads `20:04 · name` (the bookmark's name, or the video's name when it has none).
-- 🛠️ Fix: the first bookmark you saved did not appear.
+- 🙋 Pick a subtitle **for me only**: from the search or from an `.srt` / `.vtt` file. It shows on your device only and is not saved on the server.
+- ↩️ **Use the general subtitle** goes back to the room's subtitle.
+- 💾 **Save subtitle file** saves the subtitle now on screen to your device.
+- 🔤 Old Arabic subtitle files (Windows-1256) show correctly.
 
-### 📥 قائمة روابط التحميل / Download links list
+### 🙈 إخفاء الترجمة وخلفيتها / Hide subtitles and their background
 
 **🇸🇦 عربي**
-- 📋 كل رابط في سطرين: الجودة (`1080p FHD`) وتحتها الحجم (`3.4 GB` أو `596 MB`).
-- ⬆️ معدل التحميل (seeders) يظهر كرقم منفصل في طرف السطر، للتورنت فقط.
-- 🔗 رابط مشاركة Google Drive يُقبل كما هو في **بث** و**رابط تحميل**، ويتحول تلقائياً إلى رابط الملف المباشر.
+- 👁️ القائمة ← **إخفاء الترجمة** / **إظهار الترجمة**.
+- ⬛ إعدادات الترجمة ← **الخلفية**: بدون، أسود شفاف، أسود.
+- 📱 الاختيار لجهازك فقط ويبقى محفوظاً.
 
 **🇬🇧 English**
-- 📋 Each link takes two lines: the quality (`1080p FHD`) and under it the size (`3.4 GB` or `596 MB`).
-- ⬆️ The download rate (seeders) is a separate number at the end of the row, for torrents only.
-- 🔗 A Google Drive share link is accepted as it is in **Stream** and **Download link**, and is turned into the direct file link automatically.
+- 👁️ Menu → **Hide subtitles** / **Show subtitles**.
+- ⬛ Subtitle settings → **Background**: None, See-through black, Black.
+- 📱 The choice is for your device only and is remembered.
 
-### 🛡️ حجب الإعلانات في المتصفح / Ad blocking in the browser
+### 🏷️ اسم الفيديو / Video name
 
 **🇸🇦 عربي**
-- 🚫 المتصفح داخل التطبيق يحجب طلبات مواقع الإعلانات والنوافذ المنبثقة (قائمة من 3,577 موقعاً).
-- 📃 قائمة الروابط لا تعرض روابط الإعلانات.
-- ↩️ إذا حاولت الصفحة تحويلك إلى موقع إعلاني، يبقى المتصفح على الصفحة.
-- ⚙️ من لوحة الإدارة: الإعدادات ← In-app browser ← تشغيل أو إيقاف الحجب، وإضافة مواقع أخرى للحجب.
+- 🎞️ في الغرف ذات الفيديو الواحد يظهر اسم الملف بجانب اسم الغرفة أيضاً.
 
 **🇬🇧 English**
-- 🚫 The in-app browser drops requests to ad and popup sites (a list of 3,577 hosts).
-- 📃 The links list does not show ad links.
-- ↩️ If a page tries to send you to an ad site, the browser stays on the page.
-- ⚙️ In the admin: Settings → In-app browser → turn blocking on or off, and add more hosts to block.
+- 🎞️ In rooms with a single video, the file name now shows beside the room name too.
