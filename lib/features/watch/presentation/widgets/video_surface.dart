@@ -127,18 +127,21 @@ class _VideoSurfaceState extends State<VideoSurface> {
               // The Video widget letterboxes to the real aspect ratio on black.
               // media_kit renders the active subtitle via this Flutter overlay, so
               // the room's shared weight/size drive its style. (Timing is applied
-              // separately through libmpv's `sub-delay`.)
+              // separately through libmpv's `sub-delay`.) Hidden / background
+              // are this device's own choice.
               Video(
                 controller: controller,
                 controls: NoVideoControls,
                 fit: BoxFit.contain,
                 subtitleViewConfiguration: SubtitleViewConfiguration(
+                  visible: !state.subtitleLook.hidden,
                   style: TextStyle(
                     color: Colors.white,
                     fontSize: state.subtitleSettings.size.toDouble(),
                     fontWeight: state.subtitleSettings.fontWeight,
                     height: 1.3,
-                    backgroundColor: const Color(0xAA000000),
+                    backgroundColor: state.subtitleLook.backgroundColor,
+                    shadows: state.subtitleLook.textShadows,
                   ),
                 ),
               ),

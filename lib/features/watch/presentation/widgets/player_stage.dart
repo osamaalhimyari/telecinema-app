@@ -41,6 +41,7 @@ class PlayerStage extends StatelessWidget {
             a.externalUrl != b.externalUrl ||
             a.subtitleUrl != b.subtitleUrl ||
             a.subtitleSettings != b.subtitleSettings ||
+            a.subtitleLook != b.subtitleLook ||
             a.resyncTick != b.resyncTick ||
             a.lastSync != b.lastSync ||
             a.needsLocalFile != b.needsLocalFile ||
@@ -61,11 +62,12 @@ class PlayerStage extends StatelessWidget {
       fit: StackFit.expand,
       children: [
         ExternalPlayerView(url: url, resyncTick: state.resyncTick),
-        if (state.subtitleUrl != null)
+        if (state.subtitleUrl != null && !state.subtitleLook.hidden)
           SubtitleOverlay(
             subtitleUrl: state.subtitleUrl!,
             lastSync: state.lastSync,
             settings: state.subtitleSettings,
+            look: state.subtitleLook,
           ),
       ],
     );

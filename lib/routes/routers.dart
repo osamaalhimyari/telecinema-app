@@ -236,6 +236,7 @@ final router = GoRouter(
           title: extra['title'] as String?,
           release: extra['release'] as String?,
           magnet: extra['magnet'] as String?,
+          canShare: extra['canShare'] == true,
         );
       },
     ),

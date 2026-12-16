@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:typed_data';
 
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/foundation.dart'
@@ -44,6 +45,7 @@ import '../bloc/voice/voice_cubit.dart';
 import '../bloc/voice_playback/voice_playback_cubit.dart';
 import '../bloc/watch_cubit.dart';
 import '../bloc/watch_state.dart';
+import '../../domain/entities/room_extras.dart' show RoomAction;
 import '../widgets/bookmark_button.dart';
 import '../widgets/chat_panel.dart';
 import '../widgets/controls_lock_button.dart';
@@ -55,6 +57,7 @@ import '../widgets/episodes_sheet.dart';
 import '../widgets/floating_chat_overlay.dart';
 import '../widgets/floating_reactions.dart';
 import '../widgets/hand_widgets.dart';
+import '../widgets/permissions_sheet.dart';
 import '../widgets/player_stage.dart';
 import '../widgets/presence_notices.dart';
 import '../widgets/reaction_bar.dart';
@@ -414,7 +417,7 @@ class _RoomScaffold extends StatelessWidget {
               buildWhen: (a, b) =>
                   a.room != b.room ||
                   a.viewerCount != b.viewerCount ||
-                  a.currentVideoLabel != b.currentVideoLabel,
+                  a.videoNameLabel != b.videoNameLabel,
               builder: (context, state) => Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 mainAxisAlignment: MainAxisAlignment.center,
@@ -436,13 +439,21 @@ class _RoomScaffold extends StatelessWidget {
                           ),
                         ),
                       ),
-                      // Several videos: the one playing, beside the room name.
-                      // Tapping it opens the list to jump to another.
-                      if (state.currentVideoLabel != null)
+                      // The video playing, beside the room name. In a series
+                      // room tapping it opens the list to jump to another;
+                      // otherwise it shows the full name.
+                      if (state.videoNameLabel != null)
                         Flexible(
                           child: _VideoNameChip(
-                            label: state.currentVideoLabel!,
-                            onTap: () => showEpisodesSheet(context, context.read<WatchCubit>()),
+                            label: state.videoNameLabel!,
+                            showArrow: state.room?.isSeries ?? false,
+                            onTap: () {
+                              if (state.room?.isSeries ?? false) {
+                                showEpisodesSheet(context, context.read<WatchCubit>());
+                              } else {
+                                context.showSnack(state.videoNameLabel!);
+                              }
+                            },
                           ),
                         ),
                     ],
@@ -474,6 +485,8 @@ class _RoomScaffold extends StatelessWidget {
                     a.room != b.room ||
                     a.subtitleUrl != b.subtitleUrl ||
                     a.hostUserIds != b.hostUserIds ||
+                    a.permissions != b.permissions ||
+                    a.personalSubtitle != b.personalSubtitle ||
                     a.myUserId != b.myUserId ||
                     a.replayOn != b.replayOn ||
                     a.episodes.isEmpty != b.episodes.isEmpty,
@@ -697,6 +710,26 @@ class _RoomMenu extends StatelessWidget {
             context.tr(TranslationKeys.downloadSubtitle),
           ),
         ),
+        // Back from this viewer's own subtitle to the room's general one.
+        if (state.personalSubtitle)
+          PopupMenuItem(
+            value: 'general_subtitle',
+            child: _item(
+              Icons.groups_outlined,
+              context.tr(TranslationKeys.subtitleUseGeneral),
+            ),
+          ),
+        // Hide / show the subtitles on this device.
+        if (state.subtitleUrl != null)
+          PopupMenuItem(
+            value: 'toggle_subtitles',
+            child: _item(
+              state.subtitleLook.hidden ? Icons.subtitles_outlined : Icons.subtitles_off_outlined,
+              context.tr(
+                state.subtitleLook.hidden ? TranslationKeys.subtitleShow : TranslationKeys.subtitleHide,
+              ),
+            ),
+          ),
         // Tune the loaded subtitle (timing/thickness/size), shared with the room.
         if (state.subtitleUrl != null)
           PopupMenuItem(
@@ -706,9 +739,20 @@ class _RoomMenu extends StatelessWidget {
               context.tr(TranslationKeys.subtitleSettings),
             ),
           ),
-        // Series rooms: the episode list (switch / add / rename / delete). The
-        // host can also start a series from a plain upload/download/local room.
-        if ((room?.isSeries ?? false) || (manager && _supportsEpisodes(room)))
+        // Keep a copy of the subtitle now on screen on this device.
+        if (state.subtitleUrl != null)
+          PopupMenuItem(
+            value: 'save_subtitle',
+            child: _item(
+              Icons.file_download_outlined,
+              context.tr(TranslationKeys.subtitleSaveFile),
+            ),
+          ),
+        // Series rooms: the episode list (switch / add / rename / delete).
+        // Whoever may add videos can also start a series from a plain
+        // upload/download/local room.
+        if ((room?.isSeries ?? false) ||
+            (state.can(RoomAction.add) && _supportsEpisodes(room)))
           PopupMenuItem(
             value: 'episodes',
             child: _item(
@@ -755,7 +799,7 @@ class _RoomMenu extends StatelessWidget {
             ),
           ),
         // The room's creator (its host): schedule a watch time and choose
-        // whether only the hosts control playback.
+        // what the other members may do.
         if (manager) ...[
           PopupMenuItem(
             value: 'schedule',
@@ -765,28 +809,10 @@ class _RoomMenu extends StatelessWidget {
             ),
           ),
           PopupMenuItem(
-            value: 'host_only',
-            child: Row(
-              children: [
-                Icon(
-                  (room?.hostOnly ?? false)
-                      ? Icons.lock_rounded
-                      : Icons.lock_open_rounded,
-                  size: 18,
-                ),
-                const SizedBox(width: 10),
-                Flexible(child: Text(context.tr(TranslationKeys.roomHostOnly))),
-                const SizedBox(width: 8),
-                Icon(
-                  (room?.hostOnly ?? false)
-                      ? Icons.check_box_rounded
-                      : Icons.check_box_outline_blank_rounded,
-                  size: 20,
-                  color: (room?.hostOnly ?? false)
-                      ? context.colors.primary
-                      : null,
-                ),
-              ],
+            value: 'privileges',
+            child: _item(
+              Icons.admin_panel_settings_outlined,
+              context.tr(TranslationKeys.roomPrivileges),
             ),
           ),
         ],
@@ -806,8 +832,12 @@ class _RoomMenu extends StatelessWidget {
               context.tr(TranslationKeys.share),
             ),
           ),
-        // Host: delete the video, keep the room (a series room picks the episode).
-        if (manager && room?.roomType != RoomType.empty && room?.roomType != RoomType.tv)
+        // Creator, or a member allowed to edit: delete the video, keep the
+        // room (a series room picks the episode).
+        if ((room?.slug ?? '').isNotEmpty &&
+            state.can(RoomAction.edit) &&
+            room?.roomType != RoomType.empty &&
+            room?.roomType != RoomType.tv)
           PopupMenuItem(
             value: 'delete_video',
             child: _item(
@@ -863,9 +893,16 @@ class _RoomMenu extends StatelessWidget {
       case 'subtitle':
         await _pickSubtitle(context, cubit);
       case 'online_subtitle':
-        _openOnlineSubtitles(context);
+        await _openOnlineSubtitles(context, cubit);
+      case 'general_subtitle':
+        cubit.useRoomSubtitle();
+        context.showSnack(context.tr(TranslationKeys.subtitleGeneralOn));
+      case 'toggle_subtitles':
+        cubit.setSubtitlesHidden(!state.subtitleLook.hidden);
       case 'subtitle_settings':
         await showSubtitleSettingsSheet(context, cubit);
+      case 'save_subtitle':
+        await _saveSubtitle(context, cubit);
       case 'invite':
         final room = state.room;
         if (room?.groupId != null) {
@@ -895,18 +932,8 @@ class _RoomMenu extends StatelessWidget {
         );
       case 'schedule':
         await showScheduleSheet(context, cubit);
-      case 'host_only':
-        final on = !(state.room?.hostOnly ?? false);
-        final error = await cubit.setHostOnly(on);
-        if (!context.mounted) return;
-        context.showSnack(
-          context.tr(
-            error ??
-                (on
-                    ? TranslationKeys.roomHostOnlyOn
-                    : TranslationKeys.roomHostOnlyOff),
-          ),
-        );
+      case 'privileges':
+        await showPermissionsSheet(context, cubit);
       case 'delete':
         await _delete(context, cubit);
       case 'delete_video':
@@ -1202,13 +1229,13 @@ class _RoomMenu extends StatelessWidget {
     if (url != null && url.isNotEmpty) cubit.changeSource(url);
   }
 
-  /// Opens the OpenSubtitles search page for this room. The chosen subtitle is
-  /// uploaded there and arrives back through the room's `subtitle_changed`
-  /// listener — so no result needs to flow back to this page.
-  void _openOnlineSubtitles(BuildContext context) {
+  /// Opens the OpenSubtitles search page for this room. A "For everyone" pick
+  /// is uploaded there and arrives back through the room's `subtitle_changed`
+  /// listener; a "For me only" pick comes back as a file shown on this device.
+  Future<void> _openOnlineSubtitles(BuildContext context, WatchCubit cubit) async {
     final room = state.room;
     if (room == null || room.slug.isEmpty) return;
-    context.pushNamed(
+    final result = await context.pushNamed<Map<String, String>>(
       RoutesNames.subtitles,
       pathParameters: {'slug': room.slug},
       // `videoFilename` is the torrent/file release name (carries the `SxxExx`
@@ -1219,8 +1246,18 @@ class _RoomMenu extends StatelessWidget {
         'title': room.name,
         'release': room.videoFilename,
         'magnet': room.magnet,
+        'canShare': cubit.state.can(RoomAction.subtitles),
       },
     );
+    if (result == null || cubit.isClosed) return;
+    final personal = result['personal'];
+    if (personal != null) {
+      final error = await cubit.applyPersonalSubtitle(personal);
+      if (context.mounted) context.showSnack(context.tr(error ?? TranslationKeys.subtitlePersonalOn));
+    } else if (result['shared'] != null) {
+      // The room's new subtitle replaces a personal one here too.
+      cubit.useRoomSubtitle();
+    }
   }
 
   Future<void> _pickSubtitle(BuildContext context, WatchCubit cubit) async {
@@ -1229,7 +1266,20 @@ class _RoomMenu extends StatelessWidget {
       allowedExtensions: ['srt', 'vtt'],
     );
     final path = file?.path;
-    if (path == null) return;
+    if (path == null || !context.mounted) return;
+    // With the `subtitles` privilege: for this viewer or the whole room.
+    // Without it the subtitle is for this viewer only.
+    var forEveryone = false;
+    if (cubit.state.can(RoomAction.subtitles)) {
+      final choice = await _askSubtitleTarget(context);
+      if (choice == null || !context.mounted) return;
+      forEveryone = choice;
+    }
+    if (!forEveryone) {
+      final error = await cubit.applyPersonalSubtitle(path);
+      if (context.mounted) context.showSnack(context.tr(error ?? TranslationKeys.subtitlePersonalOn));
+      return;
+    }
     final error = await cubit.uploadSubtitle(path);
     if (!context.mounted) return;
     context.showSnack(
@@ -1237,6 +1287,67 @@ class _RoomMenu extends StatelessWidget {
           ? context.tr(TranslationKeys.subtitleAdded)
           : context.tr(error),
     );
+  }
+
+  /// "For me only" (false) or "For everyone" (true); null when dismissed.
+  Future<bool?> _askSubtitleTarget(BuildContext context) {
+    return showModalBottomSheet<bool>(
+      context: context,
+      showDragHandle: true,
+      builder: (ctx) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
+              child: Text(
+                ctx.tr(TranslationKeys.subtitleChooseTarget),
+                style: ctx.text.titleMedium,
+              ),
+            ),
+            ListTile(
+              leading: const Icon(Icons.person_outline_rounded),
+              title: Text(ctx.tr(TranslationKeys.subtitleForMe)),
+              onTap: () => Navigator.of(ctx).pop(false),
+            ),
+            ListTile(
+              leading: const Icon(Icons.groups_outlined),
+              title: Text(ctx.tr(TranslationKeys.subtitleForEveryone)),
+              onTap: () => Navigator.of(ctx).pop(true),
+            ),
+            const SizedBox(height: 8),
+          ],
+        ),
+      ),
+    );
+  }
+
+  /// Saves the subtitle now on screen (the room's or a personal one) to a
+  /// place the viewer picks on this device.
+  Future<void> _saveSubtitle(BuildContext context, WatchCubit cubit) async {
+    final url = cubit.state.subtitleUrl;
+    if (url == null || url.isEmpty) return;
+    final dialogTitle = context.tr(TranslationKeys.subtitleSaveFile);
+    try {
+      final bytes = Uint8List.fromList(await cubit.currentSubtitleBytes());
+      final ext = Uri.parse(url).path.toLowerCase().endsWith('.vtt') ? 'vtt' : 'srt';
+      final base = WatchState.readableVideoName(cubit.state.room?.videoFilename, slug: cubit.state.room?.slug) ??
+          cubit.state.room?.name ??
+          'subtitle';
+      final safe = base.replaceAll(RegExp(r'[\\/:*?"<>|]+'), ' ').trim();
+      final saved = await FilePicker.saveFile(
+        fileName: '${safe.isEmpty ? 'subtitle' : safe}.$ext',
+        bytes: bytes,
+        dialogTitle: dialogTitle,
+        type: FileType.custom,
+        allowedExtensions: [ext],
+      );
+      if (saved == null || !context.mounted) return;
+      context.showSnack(context.tr(TranslationKeys.subtitleSaved));
+    } catch (_) {
+      if (context.mounted) context.showSnack(context.tr(TranslationKeys.subtitleSaveFailed));
+    }
   }
 
   Future<void> _delete(BuildContext context, WatchCubit cubit) async {
@@ -1291,10 +1402,13 @@ class _RoomMenu extends StatelessWidget {
 /// The playing video's name in the top bar: a small tappable chip that opens
 /// the video list.
 class _VideoNameChip extends StatelessWidget {
-  const _VideoNameChip({required this.label, required this.onTap});
+  const _VideoNameChip({required this.label, required this.onTap, this.showArrow = true});
 
   final String label;
   final VoidCallback onTap;
+
+  /// The drop-down arrow, when tapping opens the video list.
+  final bool showArrow;
 
   @override
   Widget build(BuildContext context) {
@@ -1320,7 +1434,10 @@ class _VideoNameChip extends StatelessWidget {
                     style: context.text.labelMedium?.copyWith(color: color, fontWeight: FontWeight.w700),
                   ),
                 ),
-                Icon(Icons.arrow_drop_down_rounded, size: 18, color: color),
+                if (showArrow)
+                  Icon(Icons.arrow_drop_down_rounded, size: 18, color: color)
+                else
+                  const SizedBox(width: 4),
               ],
             ),
           ),

@@ -33,12 +33,174 @@ class RaisedHand extends Equatable {
   List<Object?> get props => [id, name, avatarUrl];
 }
 
-/// `room_host`: whether only the hosts may control playback, and who they are.
+/// What a member other than the room's creator may be allowed to do.
+enum RoomAction { control, add, edit, subtitles }
+
+/// One member's (or "all members") privileges: playback, add videos, edit /
+/// delete videos, and the room's general subtitle.
+class RoomActionSet extends Equatable {
+  const RoomActionSet({
+    this.control = true,
+    this.add = false,
+    this.edit = false,
+    this.subtitles = true,
+  });
+
+  /// Everything allowed (the room's creator).
+  const RoomActionSet.everything()
+    : control = true,
+      add = true,
+      edit = true,
+      subtitles = true;
+
+  final bool control;
+  final bool add;
+  final bool edit;
+  final bool subtitles;
+
+  bool can(RoomAction action) => switch (action) {
+    RoomAction.control => control,
+    RoomAction.add => add,
+    RoomAction.edit => edit,
+    RoomAction.subtitles => subtitles,
+  };
+
+  RoomActionSet withAction(RoomAction action, bool on) => RoomActionSet(
+    control: action == RoomAction.control ? on : control,
+    add: action == RoomAction.add ? on : add,
+    edit: action == RoomAction.edit ? on : edit,
+    subtitles: action == RoomAction.subtitles ? on : subtitles,
+  );
+
+  /// Missing keys keep [base]'s value.
+  factory RoomActionSet.fromJson(dynamic raw, {RoomActionSet base = const RoomActionSet()}) {
+    if (raw is! Map) return base;
+    bool pick(String key, bool fallback) => raw[key] is bool ? raw[key] as bool : fallback;
+    return RoomActionSet(
+      control: pick('control', base.control),
+      add: pick('add', base.add),
+      edit: pick('edit', base.edit),
+      subtitles: pick('subtitles', base.subtitles),
+    );
+  }
+
+  Map<String, bool> toJson() => {
+    'control': control,
+    'add': add,
+    'edit': edit,
+    'subtitles': subtitles,
+  };
+
+  @override
+  List<Object?> get props => [control, add, edit, subtitles];
+}
+
+/// The room's privileges from `room_host`: the "all members" set plus the
+/// members who have their own set (keyed by user id).
+class RoomPermissions extends Equatable {
+  const RoomPermissions({required this.all, this.users = const {}});
+
+  final RoomActionSet all;
+  final Map<int, RoomActionSet> users;
+
+  /// What [userId] may do (a guest follows "all members").
+  RoomActionSet forUser(int? userId) => (userId == null ? null : users[userId]) ?? all;
+
+  /// Null when [raw] isn't a permissions object (an older server).
+  static RoomPermissions? tryParse(dynamic raw) {
+    if (raw is! Map) return null;
+    final all = RoomActionSet.fromJson(raw['all']);
+    final users = <int, RoomActionSet>{};
+    final rawUsers = raw['users'];
+    if (rawUsers is Map) {
+      rawUsers.forEach((k, v) {
+        final id = int.tryParse('$k');
+        if (id != null && v is Map) users[id] = RoomActionSet.fromJson(v, base: all);
+      });
+    }
+    return RoomPermissions(all: all, users: users);
+  }
+
+  @override
+  List<Object?> get props => [all, users];
+}
+
+/// A group member in the creator's privileges sheet
+/// (`GET /rooms/:slug/permissions`).
+class RoomPermissionMember extends Equatable {
+  const RoomPermissionMember({
+    required this.id,
+    required this.name,
+    this.avatarUrl,
+    this.custom = false,
+    required this.permissions,
+  });
+
+  final int id;
+  final String name;
+  final String? avatarUrl;
+
+  /// True when the member has their own set (else they follow "all members").
+  final bool custom;
+  final RoomActionSet permissions;
+
+  RoomPermissionMember copyWith({RoomActionSet? permissions}) => RoomPermissionMember(
+    id: id,
+    name: name,
+    avatarUrl: avatarUrl,
+    custom: custom,
+    permissions: permissions ?? this.permissions,
+  );
+
+  @override
+  List<Object?> get props => [id, name, avatarUrl, custom, permissions];
+}
+
+/// `GET/PUT /rooms/:slug/permissions` data: "all members" plus every member
+/// (the creator is not listed).
+class RoomPermissionsData extends Equatable {
+  const RoomPermissionsData({required this.all, this.members = const []});
+
+  final RoomActionSet all;
+  final List<RoomPermissionMember> members;
+
+  factory RoomPermissionsData.fromJson(dynamic raw) {
+    final map = raw is Map ? raw : const {};
+    final all = RoomActionSet.fromJson(map['all']);
+    final rawMembers = map['members'];
+    final members = <RoomPermissionMember>[];
+    if (rawMembers is List) {
+      for (final m in rawMembers.whereType<Map>()) {
+        final id = m['id'] is num ? (m['id'] as num).toInt() : int.tryParse('${m['id']}');
+        if (id == null) continue;
+        members.add(
+          RoomPermissionMember(
+            id: id,
+            name: (m['name'] ?? '').toString(),
+            avatarUrl: _str(m['avatarUrl']),
+            custom: m['custom'] == true,
+            permissions: RoomActionSet.fromJson(m['permissions'], base: all),
+          ),
+        );
+      }
+    }
+    return RoomPermissionsData(all: all, members: members);
+  }
+
+  @override
+  List<Object?> get props => [all, members];
+}
+
+/// `room_host`: whether only the hosts may control playback, who they are, and
+/// (newer servers) the members' privileges.
 class RoomHostInfo extends Equatable {
-  const RoomHostInfo({required this.hostOnly, required this.hostUserIds});
+  const RoomHostInfo({required this.hostOnly, required this.hostUserIds, this.permissions});
 
   final bool hostOnly;
   final List<int> hostUserIds;
+
+  /// Null from an older server that sends no `permissions`.
+  final RoomPermissions? permissions;
 
   factory RoomHostInfo.fromJson(Map<String, dynamic> json) {
     final raw = json['hostUserIds'];
@@ -50,11 +212,12 @@ class RoomHostInfo extends Equatable {
                 .whereType<int>()
                 .toList(growable: false)
           : const [],
+      permissions: RoomPermissions.tryParse(json['permissions']),
     );
   }
 
   @override
-  List<Object?> get props => [hostOnly, hostUserIds];
+  List<Object?> get props => [hostOnly, hostUserIds, permissions];
 }
 
 /// One viewer's answer in a running ready check: true / false / null (waiting).

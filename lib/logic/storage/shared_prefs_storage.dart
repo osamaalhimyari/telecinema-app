@@ -59,6 +59,10 @@ class StorageKeys {
   static const videoVolume = 'video_volume';
   static const voiceVolume = 'voice_volume';
 
+  /// Subtitles on this device: hidden or shown, and the background behind them.
+  static const subtitleHidden = 'subtitle_hidden';
+  static const subtitleBackground = 'subtitle_background';
+
   /// Prefixes of keys that belong to the signed-in account, wiped on sign-out
   /// so a second account on the same device starts clean.
   static const perUserPrefixes = ['room_unlocked_', 'bookmarks_'];

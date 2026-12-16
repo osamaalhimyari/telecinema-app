@@ -12,8 +12,11 @@ import '../bloc/subtitles_cubit.dart';
 import '../bloc/subtitles_state.dart';
 
 /// "Download subtitle" page: pick a language, browse OpenSubtitles results for
-/// the room's title, tap one to apply it to the room (broadcast to all viewers)
-/// and return to the video. Reached from the room menu's *Download subtitle*.
+/// the room's title, tap one to apply it — for this viewer only, or for the
+/// whole room with the `subtitles` privilege — and return to the video.
+/// Reached from the room menu's *Download subtitle*. Pops with
+/// `{'personal': <path>}` for a "For me only" pick, `{'shared': '1'}` after a
+/// room-wide upload.
 class SubtitlesPage extends StatelessWidget {
   const SubtitlesPage({
     super.key,
@@ -22,9 +25,13 @@ class SubtitlesPage extends StatelessWidget {
     this.title,
     this.release,
     this.magnet,
+    this.canShare = false,
   });
 
   final String slug;
+
+  /// May set the room's general subtitle ("For everyone").
+  final bool canShare;
   final String? imdbId;
   final String? title;
 
@@ -48,6 +55,7 @@ class SubtitlesPage extends StatelessWidget {
           release: release,
           magnet: magnet,
           langId: langId,
+          canShare: canShare,
         ),
       child: _SubtitlesView(imdbId: imdbId),
     );
@@ -69,12 +77,24 @@ class _SubtitlesView extends StatelessWidget {
             (prev.applyingId != null && curr.applyingId == null),
         listener: (context, state) {
           if (state.appliedOk) {
+            final personal = state.personalPath;
+            if (personal != null) {
+              // The room page shows it on this device and confirms.
+              context.pop(<String, String>{'personal': personal});
+              return;
+            }
             // Single app-level messenger survives the pop, so the toast shows
             // back on the room page.
             context.showSnack(context.tr(TranslationKeys.subtitleAdded));
-            context.pop();
+            context.pop(<String, String>{'shared': '1'});
           } else if (state.errorKey != null) {
-            context.showSnack(context.tr(TranslationKeys.subtitleApplyFailed));
+            context.showSnack(
+              context.tr(
+                state.errorKey == TranslationKeys.roomNoPermission
+                    ? TranslationKeys.roomNoPermission
+                    : TranslationKeys.subtitleApplyFailed,
+              ),
+            );
           }
         },
         builder: (context, state) {
@@ -164,6 +184,29 @@ class _SubtitlesView extends StatelessWidget {
                 : (id) {
                     if (id != null) cubit.selectLanguage(id);
                   },
+          ),
+          // Who gets the picked subtitle. "For everyone" needs the room
+          // creator's permission; without it only "For me only" is possible.
+          const SizedBox(height: 12),
+          SegmentedButton<bool>(
+            segments: [
+              ButtonSegment(
+                value: false,
+                icon: const Icon(Icons.person_outline_rounded),
+                label: Text(context.tr(TranslationKeys.subtitleForMe)),
+              ),
+              ButtonSegment(
+                value: true,
+                enabled: state.canShare,
+                icon: const Icon(Icons.groups_outlined),
+                label: Text(context.tr(TranslationKeys.subtitleForEveryone)),
+              ),
+            ],
+            selected: {state.forEveryone},
+            showSelectedIcon: false,
+            onSelectionChanged: state.isApplying
+                ? null
+                : (v) => cubit.setForEveryone(v.first),
           ),
         ],
       ),

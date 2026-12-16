@@ -1,10 +1,12 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
 
 import '../../../domain/entities/playback_sync.dart';
+import '../../../domain/entities/subtitle_look.dart';
 import '../../../domain/entities/subtitle_settings.dart';
 import 'subtitle_cue.dart';
 
@@ -18,6 +20,7 @@ class SubtitleOverlay extends StatefulWidget {
     required this.subtitleUrl,
     required this.lastSync,
     required this.settings,
+    this.look = const SubtitleLook(),
   });
 
   final String subtitleUrl;
@@ -26,6 +29,9 @@ class SubtitleOverlay extends StatefulWidget {
   /// The room's shared subtitle settings — timing offset shifts the active cue,
   /// weight/size style the text.
   final SubtitleSettings settings;
+
+  /// This device's background choice.
+  final SubtitleLook look;
 
   @override
   State<SubtitleOverlay> createState() => _SubtitleOverlayState();
@@ -54,6 +60,14 @@ class _SubtitleOverlayState extends State<SubtitleOverlay> {
 
   Future<void> _load() async {
     try {
+      final uri = Uri.parse(widget.subtitleUrl);
+      // A subtitle kept on this device (a personal one): read the file.
+      if (uri.scheme == 'file') {
+        final bytes = await File.fromUri(uri).readAsBytes();
+        if (!mounted) return;
+        setState(() => _cues = SubtitleParser.parse(utf8.decode(bytes, allowMalformed: true)));
+        return;
+      }
       final res = await http.get(Uri.parse(widget.subtitleUrl));
       if (res.statusCode == 200 && mounted) {
         // Decode the bytes as UTF-8 explicitly: `http`'s `.body` falls back to
@@ -96,7 +110,7 @@ class _SubtitleOverlayState extends State<SubtitleOverlay> {
         child: Container(
           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
           decoration: BoxDecoration(
-            color: Colors.black.withValues(alpha: 0.72),
+            color: widget.look.backgroundColor,
             borderRadius: BorderRadius.circular(6),
           ),
           child: Text(
@@ -107,6 +121,7 @@ class _SubtitleOverlayState extends State<SubtitleOverlay> {
               fontSize: widget.settings.size.toDouble(),
               height: 1.3,
               fontWeight: widget.settings.fontWeight,
+              shadows: widget.look.textShadows,
             ),
           ),
         ),

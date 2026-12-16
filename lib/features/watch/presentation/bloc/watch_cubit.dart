@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:io' show File;
 import 'dart:ui' show Offset;
 
 import 'package:flutter/foundation.dart' show kIsWeb;
@@ -8,6 +9,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:http/http.dart' as http;
 import 'package:media_kit/media_kit.dart';
 import 'package:media_kit_video/media_kit_video.dart';
+import 'package:path_provider/path_provider.dart';
 
 import '/core/auth/auth_session.dart';
 import '/core/config/app_config.dart';
@@ -31,6 +33,7 @@ import '/features/rooms/domain/usecases/upload_subtitle_usecase.dart';
 import '/features/rooms/domain/usecases/upload_voice_usecase.dart';
 import '/features/rooms/domain/entities/room.dart';
 import '/features/rooms/domain/entities/room_type.dart';
+import '/features/subtitles/data/subtitle_text.dart';
 import '/injections/injection.dart';
 import '/logic/auth/auth_cubit.dart';
 import '/logic/favorites/favorites_cubit.dart';
@@ -47,6 +50,7 @@ import '../../domain/entities/presence_user.dart';
 import '../../domain/entities/reaction_event.dart';
 import '../../domain/entities/room_extras.dart';
 import '../../domain/entities/source_change.dart';
+import '../../domain/entities/subtitle_look.dart';
 import '../../domain/entities/subtitle_settings.dart';
 import '../../domain/entities/typing_event.dart';
 import '../../domain/repositories/watch_repository.dart';
@@ -334,6 +338,7 @@ class WatchCubit extends Cubit<WatchState> {
     _startVideoSource();
     if (room.startsAt != null) loadRsvp();
     if (_mayHaveEpisodes) loadEpisodes();
+    emit(state.copyWith(subtitleLook: _savedSubtitleLook()));
     if (_storage.getBool(_replayPrefKey) ?? false) {
       emit(state.copyWith(replayOn: true));
       _startReplay();
@@ -392,7 +397,13 @@ class WatchCubit extends Cubit<WatchState> {
       // not a bare path.
       final subPath = _cache.cachedSubtitlePath(CacheManager.keyFor(room));
       if (subPath != null) {
-        emit(state.copyWith(subtitleUrl: Uri.file(subPath).toString()));
+        final url = Uri.file(subPath).toString();
+        // A personal subtitle stays on screen; the room's copy is remembered.
+        if (state.personalSubtitle) {
+          _roomSubtitleUrl = url;
+        } else {
+          emit(state.copyWith(subtitleUrl: url));
+        }
       }
       _initVideo(Uri.file(cachedPath).toString());
       return;
@@ -700,7 +711,15 @@ class WatchCubit extends Cubit<WatchState> {
       _repo.hands.listen((h) => emit(state.copyWith(hands: h))),
       _repo.handRaised.listen(_onHandRaised),
       _repo.roomHost.listen(_onRoomHost),
-      _repo.controlDenied.listen((_) => _denied()),
+      // `no_permission`: the creator hasn't allowed this (e.g. the room's
+      // subtitle settings); anything else is a refused playback command.
+      _repo.controlDenied.listen((reason) {
+        if (reason == 'no_permission') {
+          _notice(TranslationKeys.roomNoPermission);
+        } else {
+          _denied();
+        }
+      }),
       _repo.readyCheck.listen(_onReadyCheck),
       _repo.readyDone.listen((started) {
         _readyExpiry?.cancel();
@@ -716,12 +735,8 @@ class WatchCubit extends Cubit<WatchState> {
       _repo.waitState.listen((u) => emit(state.copyWith(waiting: u))),
       _repo.sourceChanged.listen(_onSourceChanged),
       _repo.subtitleChanged.listen((f) {
-        final url = AppConfig.subtitleUrl(f);
         // '' = the room (e.g. the new episode) has no subtitle any more.
-        emit(state.copyWith(subtitleUrl: url, clearSubtitleUrl: url == null));
-        // External rooms render their own overlay; file rooms hand the track
-        // straight to the player.
-        if (!state.isExternal) _applySubtitleToPlayer(url);
+        _setRoomSubtitle(AppConfig.subtitleUrl(f));
       }),
       _repo.subtitleSettings.listen(_applyRemoteSubtitleSettings),
       _repo.reaction.listen((r) {
@@ -1006,7 +1021,13 @@ class WatchCubit extends Cubit<WatchState> {
 
   /// Applies a settings update that arrived from another client (or the join
   /// seed): reflect it in state and on the player, without rebroadcasting.
+  /// Only remembered while a personal subtitle is on: the room's timing
+  /// belongs to the room's file.
   void _applyRemoteSubtitleSettings(SubtitleSettings s) {
+    if (state.personalSubtitle) {
+      _roomSubtitleSettings = s;
+      return;
+    }
     emit(state.copyWith(subtitleSettings: s));
     _applySubtitleOffsetToPlayer(s.offset);
   }
@@ -1025,6 +1046,109 @@ class WatchCubit extends Cubit<WatchState> {
         size: s.size,
       );
     }
+  }
+
+  // ---- Subtitle look (this device only) -------------------------------------
+
+  SubtitleLook _savedSubtitleLook() {
+    final bg = _storage.getString(StorageKeys.subtitleBackground);
+    return SubtitleLook(
+      hidden: _storage.getBool(StorageKeys.subtitleHidden) ?? false,
+      background: SubtitleBackground.values.firstWhere(
+        (b) => b.name == bg,
+        orElse: () => SubtitleBackground.dim,
+      ),
+    );
+  }
+
+  /// Hides or shows the subtitles on this device (remembered).
+  void setSubtitlesHidden(bool hidden) {
+    _storage.setBool(StorageKeys.subtitleHidden, hidden);
+    emit(state.copyWith(subtitleLook: state.subtitleLook.copyWith(hidden: hidden)));
+  }
+
+  /// The background behind the subtitles on this device (remembered).
+  void setSubtitleBackground(SubtitleBackground background) {
+    _storage.setString(StorageKeys.subtitleBackground, background.name);
+    emit(state.copyWith(subtitleLook: state.subtitleLook.copyWith(background: background)));
+  }
+
+  // ---- Personal subtitle (this device only) ---------------------------------
+
+  /// The room's general subtitle while a personal one is shown (to go back).
+  String? _roomSubtitleUrl;
+
+  /// The subtitle settings that go with it.
+  SubtitleSettings? _roomSubtitleSettings;
+
+  /// The room's general subtitle changed (`subtitle_changed`). Shown at once,
+  /// unless this viewer uses their own subtitle: then it's only remembered for
+  /// "Use the general subtitle".
+  void _setRoomSubtitle(String? url) {
+    if (state.personalSubtitle) {
+      _roomSubtitleUrl = url;
+      return;
+    }
+    emit(state.copyWith(subtitleUrl: url, clearSubtitleUrl: url == null));
+    // External rooms render their own overlay; file rooms hand the track
+    // straight to the player.
+    if (!state.isExternal) _applySubtitleToPlayer(url);
+  }
+
+  /// Shows the subtitle file at [path] for this viewer only — nothing is
+  /// uploaded and the others keep the room's subtitle. It starts in sync (the
+  /// room's timing belongs to the room's file). Returns null on success, or a
+  /// translation key when the file can't be read.
+  Future<String?> applyPersonalSubtitle(String path) async {
+    final String url;
+    try {
+      // A UTF-8 copy, so the player and the overlay both read Arabic files.
+      final text = decodeSubtitleBytes(await File(path).readAsBytes());
+      final ext = path.toLowerCase().endsWith('.vtt') ? 'vtt' : 'srt';
+      final dir = await getTemporaryDirectory();
+      final copy = File('${dir.path}/personal_${DateTime.now().millisecondsSinceEpoch}.$ext');
+      await copy.writeAsString(text, flush: true);
+      url = Uri.file(copy.path).toString();
+    } catch (_) {
+      return TranslationKeys.subtitleApplyFailed;
+    }
+    if (isClosed) return null;
+    if (!state.personalSubtitle) {
+      _roomSubtitleUrl = state.subtitleUrl;
+      _roomSubtitleSettings = state.subtitleSettings;
+    }
+    final settings = state.subtitleSettings.copyWith(offset: 0);
+    emit(state.copyWith(subtitleUrl: url, personalSubtitle: true, subtitleSettings: settings));
+    if (!state.isExternal) _applySubtitleToPlayer(url);
+    return null;
+  }
+
+  /// The bytes of the subtitle now on screen (the room's or a personal one),
+  /// to save on this device. Throws when it can't be read.
+  Future<List<int>> currentSubtitleBytes() async {
+    final uri = Uri.parse(state.subtitleUrl ?? '');
+    if (uri.scheme == 'file') return File.fromUri(uri).readAsBytes();
+    final res = await http.get(uri);
+    if (res.statusCode != 200) throw ServerException('error_request_failed', statusCode: res.statusCode);
+    return res.bodyBytes;
+  }
+
+  /// Drops this viewer's own subtitle and returns to the room's general one.
+  void useRoomSubtitle() {
+    if (!state.personalSubtitle) return;
+    final url = _roomSubtitleUrl;
+    final settings = _roomSubtitleSettings;
+    _roomSubtitleUrl = null;
+    _roomSubtitleSettings = null;
+    emit(
+      state.copyWith(
+        personalSubtitle: false,
+        subtitleSettings: settings,
+        subtitleUrl: url,
+        clearSubtitleUrl: url == null,
+      ),
+    );
+    if (!state.isExternal) _applySubtitleToPlayer(url);
   }
 
   /// Best-effort libmpv tuning for streamed file/torrent playback. No-op on web
@@ -1162,6 +1286,8 @@ class WatchCubit extends Cubit<WatchState> {
     final url = change.url;
     final s = change.sync;
     _resetReplay();
+    // A new video: a personal subtitle (made for the old one) is dropped.
+    useRoomSubtitle();
     emit(
       state.copyWith(
         externalUrl: url,
@@ -1689,12 +1815,18 @@ class WatchCubit extends Cubit<WatchState> {
     _repo.changeSource(trimmed);
   }
 
+  /// Sets the room's general subtitle for everyone (needs the `subtitles`
+  /// privilege). A personal subtitle is dropped so the new one shows here too.
   /// Returns null on success, or a translation key on failure.
   Future<String?> uploadSubtitle(String filePath) async {
+    if (!state.can(RoomAction.subtitles)) return TranslationKeys.roomNoPermission;
     final res = await _uploadSubtitle(
       UploadSubtitleParams(slug: state.room!.slug, filePath: filePath),
     );
-    return res.fold((f) => f.message, (_) => null);
+    return res.fold((f) => f.message, (_) {
+      useRoomSubtitle();
+      return null;
+    });
   }
 
   /// Returns null on success, or a translation key on failure.
@@ -1768,6 +1900,7 @@ class WatchCubit extends Cubit<WatchState> {
       state.copyWith(
         hostUserIds: info.hostUserIds,
         room: room?.copyWith(hostOnly: info.hostOnly),
+        permissions: info.permissions,
       ),
     );
     // A non-host can't act on a resume offer in a host-only room.
@@ -1879,6 +2012,8 @@ class WatchCubit extends Cubit<WatchState> {
           return TranslationKeys.roomEpisodeTitleRequired;
         case 'host_only':
           return TranslationKeys.roomHostOnlyLocked;
+        case 'no_permission':
+          return TranslationKeys.roomNoPermission;
         case 'operation_canceled':
           return TranslationKeys.operationCanceled;
       }
@@ -1891,16 +2026,26 @@ class WatchCubit extends Cubit<WatchState> {
     return TranslationKeys.errorUnknown;
   }
 
-  /// Room creator (host) only: turn host-only playback on/off. Null on success, else a
-  /// translation key.
-  Future<String?> setHostOnly(bool on) async {
-    final room = state.room;
-    if (room == null) return TranslationKeys.errorUnknown;
+  /// Room creator only: the members' privileges for the privileges sheet.
+  /// Returns the data, or a translation key on failure.
+  Future<({RoomPermissionsData? data, String? error})> loadPermissions() async {
+    final slug = state.room?.slug;
+    if (slug == null || slug.isEmpty) return (data: null, error: TranslationKeys.errorUnknown);
     try {
-      final saved = await _extras.updateSettings(room.slug, hostOnly: on);
-      if (isClosed) return null;
-      final current = state.room;
-      if (current != null) emit(state.copyWith(room: current.copyWith(hostOnly: saved.hostOnly)));
+      return (data: await _extras.getPermissions(slug), error: null);
+    } catch (e) {
+      return (data: null, error: _extrasError(e));
+    }
+  }
+
+  /// Room creator only: saves the privileges ("all members" + each member's
+  /// set). The server then tells everyone (`room_host`). Null on success, else
+  /// a translation key.
+  Future<String?> savePermissions(RoomActionSet all, Map<int, RoomActionSet> users) async {
+    final slug = state.room?.slug;
+    if (slug == null || slug.isEmpty) return TranslationKeys.errorUnknown;
+    try {
+      await _extras.savePermissions(slug, all: all, users: users);
       return null;
     } catch (e) {
       return _extrasError(e);
@@ -2086,6 +2231,10 @@ class WatchCubit extends Cubit<WatchState> {
     }
     final at = c.currentTime;
     final subtitle = AppConfig.subtitleUrl(c.subtitleFilename);
+    // A personal subtitle belongs to the old episode: back to the room's.
+    final settings = _roomSubtitleSettings;
+    _roomSubtitleUrl = null;
+    _roomSubtitleSettings = null;
     _watchOnline = false;
     _resetReplay();
     emit(
@@ -2106,6 +2255,8 @@ class WatchCubit extends Cubit<WatchState> {
         duration: Duration.zero,
         subtitleUrl: subtitle,
         clearSubtitleUrl: subtitle == null,
+        personalSubtitle: false,
+        subtitleSettings: settings,
         clearResumeOffer: true,
       ),
     );

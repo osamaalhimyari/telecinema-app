@@ -11,9 +11,9 @@ import '../bloc/watch_cubit.dart';
 import '../bloc/watch_state.dart';
 
 /// Opens the room's episode list. Everyone sees the episodes (current one
-/// marked, with where the group stopped) and may switch — except in a
-/// host-only room, where only the host can. The host (room creator) can also
-/// add an episode from a file or a link, rename and delete episodes.
+/// marked, with where the group stopped) and may switch when allowed to
+/// control playback. Adding episodes (file / link) and renaming / deleting
+/// them follow the `add` / `edit` privileges (the creator may always).
 Future<void> showEpisodesSheet(BuildContext context, WatchCubit cubit) {
   cubit.loadEpisodes();
   return showModalBottomSheet<void>(
@@ -68,10 +68,14 @@ class _EpisodesSheetState extends State<_EpisodesSheet> {
           a.episodes != b.episodes ||
           a.episodeTask != b.episodeTask ||
           a.room != b.room ||
-          a.hostUserIds != b.hostUserIds,
+          a.hostUserIds != b.hostUserIds ||
+          a.permissions != b.permissions ||
+          a.myUserId != b.myUserId,
       builder: (context, state) {
         final cubit = context.read<WatchCubit>();
-        final manager = state.isHost;
+        // The creator may do everything; other members per their privileges.
+        final canAdd = state.can(RoomAction.add);
+        final canEdit = state.can(RoomAction.edit);
         final canSwitch = state.canControl;
         final task = state.episodeTask;
         final episodes = state.episodes;
@@ -134,14 +138,14 @@ class _EpisodesSheetState extends State<_EpisodesSheet> {
                               onPlay: current || !canSwitch || _busy
                                   ? null
                                   : () => _run(() => cubit.playEpisode(e)),
-                              onRename: manager ? () => _rename(cubit, e) : null,
-                              onDelete: manager && !current ? () => _delete(cubit, e) : null,
+                              onRename: canEdit ? () => _rename(cubit, e) : null,
+                              onDelete: canEdit && !current ? () => _delete(cubit, e) : null,
                             );
                           },
                         ),
                 ),
                 if (task != null) _TaskRow(task: task),
-                if (manager) ...[
+                if (canAdd) ...[
                   const Divider(height: 1),
                   // The show's own page: pick a link there and it comes back
                   // here as a new video.

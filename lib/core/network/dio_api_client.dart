@@ -79,6 +79,8 @@ class DioApiClient implements ApiClient {
     'source_timeout',
     'source_not_available',
     'source_blocked_host',
+    // Room privileges: the creator hasn't allowed this member to do it.
+    'no_permission',
   };
 
   static Dio _buildDio() => Dio(

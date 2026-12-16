@@ -26,7 +26,8 @@ class SourcesRemoteDataSourceImpl implements SourcesRemoteDataSource {
       return res.data;
     } on ServerException catch (e) {
       final key = e.serverMessage ?? e.message;
-      throw ServerException(key.startsWith('source_') || key.startsWith('cinema_') ? key : 'source_unavailable');
+      const known = ['source_', 'cinema_', 'topcinema_'];
+      throw ServerException(known.any(key.startsWith) ? key : 'source_unavailable');
     }
   }
 

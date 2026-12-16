@@ -6,6 +6,7 @@ import '../../domain/entities/hls_quality.dart';
 import '../../domain/entities/playback_sync.dart';
 import '../../domain/entities/presence_user.dart';
 import '../../domain/entities/room_extras.dart';
+import '../../domain/entities/subtitle_look.dart';
 import '../../domain/entities/subtitle_settings.dart';
 
 /// `noAccess`: the room doesn't exist for this user, or they aren't (or are no
@@ -55,6 +56,9 @@ class WatchState extends Equatable {
     this.episodes = const [],
     this.episodeTask,
     this.replayOn = false,
+    this.subtitleLook = const SubtitleLook(),
+    this.permissions,
+    this.personalSubtitle = false,
   });
 
   final WatchPhase phase;
@@ -182,6 +186,17 @@ class WatchState extends Equatable {
   /// moment they were sent. Remembered on this device.
   final bool replayOn;
 
+  /// Subtitles hidden / shown and their background, on this device only.
+  final SubtitleLook subtitleLook;
+
+  /// The members' privileges from `room_host`; null from an older server
+  /// (then only host-only matters, see [can]).
+  final RoomPermissions? permissions;
+
+  /// True while this viewer watches with their own subtitle (on this device
+  /// only); [subtitleUrl] is then that file, not the room's general one.
+  final bool personalSubtitle;
+
   /// The episode now playing, from [episodes] (null when unknown / not a series).
   Episode? get currentEpisode {
     final id = room?.currentEpisodeId;
@@ -200,6 +215,45 @@ class WatchState extends Equatable {
     if (cur == null) return null;
     final title = cur.title.trim();
     return title.isNotEmpty ? title : '${cur.position}';
+  }
+
+  /// The name shown beside the room name in the top bar: the current
+  /// episode's title in a series room, else a readable name from the room's
+  /// video file. Null when there is nothing meaningful to show (no video, or
+  /// a server-generated file name).
+  String? get videoNameLabel {
+    final r = room;
+    if (r == null) return null;
+    if (r.isSeries) {
+      final cur = currentEpisode;
+      if (cur != null) {
+        final title = cur.title.trim();
+        return title.isNotEmpty ? title : '${cur.position}';
+      }
+    }
+    return readableVideoName(r.videoFilename, slug: r.slug);
+  }
+
+  /// Turns a stored video file name into a readable title: the last path
+  /// segment without its extension, dots / underscores as spaces. Null for
+  /// names the server generated (`<slug>.mp4`, `<slug>-1a2b3c4d.mp4`,
+  /// `<slug>-ep-…`, `shared-…`) or random-looking ids.
+  static String? readableVideoName(String? filename, {String? slug}) {
+    var name = (filename ?? '').trim();
+    if (name.isEmpty) return null;
+    name = name.split(RegExp(r'[/\\]')).last;
+    // The extension: a short tail with a letter (`.mkv`, `.mp4`), not `.2020`.
+    name = name.replaceFirst(RegExp(r'\.(?=[a-z0-9]{2,5}$)[0-9]*[a-z][a-z0-9]*$', caseSensitive: false), '');
+    final lower = name.toLowerCase();
+    final s = (slug ?? '').toLowerCase();
+    if (s.isNotEmpty && lower == s) return null;
+    // `<slug>-<hex>`, `<slug>-ep-<hex>`, `shared-<hex>` (what the server names).
+    final prefix = s.isEmpty ? 'shared' : '(?:${RegExp.escape(s)}|shared)';
+    if (RegExp('^$prefix(?:-ep)?-[0-9a-f-]{8,}\$').hasMatch(lower)) return null;
+    // A bare id: hex / uuid.
+    if (RegExp(r'^[0-9a-f-]{8,}$').hasMatch(lower) && RegExp(r'\d').hasMatch(lower)) return null;
+    final readable = name.replaceAll(RegExp(r'[._]+'), ' ').replaceAll(RegExp(r'\s+'), ' ').trim();
+    return readable.isEmpty ? null : readable;
   }
 
   /// The episode before / after the current one, by position.
@@ -226,8 +280,26 @@ class WatchState extends Equatable {
     return hostUserIds.contains(me);
   }
 
-  /// Whether this viewer may play / pause / seek / change speed.
-  bool get canControl => !hostOnly || isHost;
+  /// What this viewer may do: everything for the host; otherwise their own
+  /// set from `room_host`, else "all members". An older server sends no
+  /// privileges (or none arrived yet): playback follows host-only, the
+  /// general subtitle is open to everyone, adding/editing is the host's.
+  bool can(RoomAction action) {
+    if (isHost) return true;
+    final p = permissions;
+    if (p == null) {
+      return switch (action) {
+        RoomAction.control => !hostOnly,
+        RoomAction.subtitles => true,
+        _ => false,
+      };
+    }
+    return p.forUser(myUserId).can(action);
+  }
+
+  /// Whether this viewer may play / pause / seek / change speed, switch
+  /// episode and run a ready check.
+  bool get canControl => can(RoomAction.control);
 
   bool get isExternal => room?.isExternal ?? false;
 
@@ -283,6 +355,9 @@ class WatchState extends Equatable {
     EpisodeTask? episodeTask,
     bool clearEpisodeTask = false,
     bool? replayOn,
+    SubtitleLook? subtitleLook,
+    RoomPermissions? permissions,
+    bool? personalSubtitle,
   }) {
     return WatchState(
       phase: phase ?? this.phase,
@@ -328,6 +403,9 @@ class WatchState extends Equatable {
       episodes: episodes ?? this.episodes,
       episodeTask: clearEpisodeTask ? null : (episodeTask ?? this.episodeTask),
       replayOn: replayOn ?? this.replayOn,
+      subtitleLook: subtitleLook ?? this.subtitleLook,
+      permissions: permissions ?? this.permissions,
+      personalSubtitle: personalSubtitle ?? this.personalSubtitle,
     );
   }
 
@@ -374,5 +452,8 @@ class WatchState extends Equatable {
     episodes,
     episodeTask,
     replayOn,
+    subtitleLook,
+    permissions,
+    personalSubtitle,
   ];
 }

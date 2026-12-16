@@ -3,6 +3,8 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '/core/extensions/context_extensions.dart';
 import '/core/localization/translation_keys.dart';
+import '../../../domain/entities/room_extras.dart' show RoomAction;
+import '../../../domain/entities/subtitle_look.dart';
 import '../../../domain/entities/subtitle_settings.dart';
 import '../../bloc/watch_cubit.dart';
 import '../../bloc/watch_state.dart';
@@ -39,17 +41,26 @@ class _SubtitleSettingsSheet extends StatelessWidget {
     cubit.setSubtitleSettings(next, broadcast: false);
   }
 
+  /// On release: shared with the room only with the `subtitles` privilege and
+  /// while the room's general subtitle is shown; otherwise it stays on this
+  /// device (a personal subtitle has its own timing).
   void _commit(SubtitleSettings next) {
-    cubit.setSubtitleSettings(next, broadcast: true);
+    final st = cubit.state;
+    cubit.setSubtitleSettings(
+      next,
+      broadcast: st.can(RoomAction.subtitles) && !st.personalSubtitle,
+    );
   }
 
   @override
   Widget build(BuildContext context) {
     return BlocProvider<WatchCubit>.value(
       value: cubit,
-      child: BlocSelector<WatchCubit, WatchState, SubtitleSettings>(
-        selector: (s) => s.subtitleSettings,
-        builder: (context, s) {
+      child: BlocBuilder<WatchCubit, WatchState>(
+        buildWhen: (a, b) => a.subtitleSettings != b.subtitleSettings || a.subtitleLook != b.subtitleLook,
+        builder: (context, state) {
+          final s = state.subtitleSettings;
+          final look = state.subtitleLook;
           return SafeArea(
             child: Padding(
               padding: const EdgeInsets.fromLTRB(20, 4, 20, 20),
@@ -65,7 +76,38 @@ class _SubtitleSettingsSheet extends StatelessWidget {
                     ],
                   ),
                   const SizedBox(height: 16),
-                  _preview_(context, s),
+                  _preview_(context, s, look),
+                  const SizedBox(height: 8),
+
+                  // ---- This device: show / hide, background --------------------
+                  SwitchListTile(
+                    contentPadding: EdgeInsets.zero,
+                    title: Text(context.tr(TranslationKeys.subtitleShow)),
+                    subtitle: Text(context.tr(TranslationKeys.subtitleThisDevice)),
+                    value: !look.hidden,
+                    onChanged: (on) => cubit.setSubtitlesHidden(!on),
+                  ),
+                  Text(context.tr(TranslationKeys.subtitleBackground), style: context.text.labelLarge),
+                  const SizedBox(height: 8),
+                  SegmentedButton<SubtitleBackground>(
+                    segments: [
+                      ButtonSegment(
+                        value: SubtitleBackground.none,
+                        label: Text(context.tr(TranslationKeys.subtitleBgNone)),
+                      ),
+                      ButtonSegment(
+                        value: SubtitleBackground.dim,
+                        label: Text(context.tr(TranslationKeys.subtitleBgDim)),
+                      ),
+                      ButtonSegment(
+                        value: SubtitleBackground.solid,
+                        label: Text(context.tr(TranslationKeys.subtitleBgSolid)),
+                      ),
+                    ],
+                    selected: {look.background},
+                    showSelectedIcon: false,
+                    onSelectionChanged: (v) => cubit.setSubtitleBackground(v.first),
+                  ),
                   const SizedBox(height: 20),
 
                   // ---- Timing ------------------------------------------------------
@@ -144,22 +186,33 @@ class _SubtitleSettingsSheet extends StatelessWidget {
   }
 
   /// A small, live preview of how the subtitle now looks (weight + size).
-  Widget _preview_(BuildContext context, SubtitleSettings s) {
+  /// The sample on a mid-grey "picture", so each background choice shows.
+  Widget _preview_(BuildContext context, SubtitleSettings s, SubtitleLook look) {
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 14),
       decoration: BoxDecoration(
-        color: Colors.black,
+        color: const Color(0xFF6B7280),
         borderRadius: BorderRadius.circular(8),
       ),
-      child: Text(
-        'AaBb — أبجد',
-        textAlign: TextAlign.center,
-        style: TextStyle(
-          color: Colors.white,
-          fontSize: s.size.toDouble(),
-          fontWeight: s.fontWeight,
-          height: 1.3,
+      child: Center(
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+          decoration: BoxDecoration(
+            color: look.backgroundColor,
+            borderRadius: BorderRadius.circular(6),
+          ),
+          child: Text(
+            'AaBb — أبجد',
+            textAlign: TextAlign.center,
+            style: TextStyle(
+              color: Colors.white,
+              fontSize: s.size.toDouble(),
+              fontWeight: s.fontWeight,
+              height: 1.3,
+              shadows: look.textShadows,
+            ),
+          ),
         ),
       ),
     );

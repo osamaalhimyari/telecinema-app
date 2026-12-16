@@ -15,6 +15,7 @@ import '/features/sources/presentation/widgets/source_picker.dart';
 import '/injections/injection.dart';
 import '/logic/localization/locale_cubit.dart';
 import '/routes/routes_names.dart';
+import '../../domain/entities/room_extras.dart' show RoomAction;
 import '../bloc/watch_cubit.dart';
 
 /// Stage of an `empty` room: "No video yet". The host gets "Add video"
@@ -104,7 +105,8 @@ class _EmptyRoomGateState extends State<EmptyRoomGate> {
 
   @override
   Widget build(BuildContext context) {
-    final isHost = context.select<WatchCubit, bool>((c) => c.state.isHost);
+    // The creator, or a member allowed to add videos.
+    final canAdd = context.select<WatchCubit, bool>((c) => c.state.can(RoomAction.add));
     final hasTitle = context.select<WatchCubit, bool>((c) => (c.state.room?.imdbId ?? '').isNotEmpty);
     const muted = TextStyle(color: Colors.white70);
     return Center(
@@ -127,7 +129,7 @@ class _EmptyRoomGateState extends State<EmptyRoomGate> {
                 width: 180,
                 child: LinearProgressIndicator(value: _percent == null ? null : _percent! / 100),
               ),
-            ] else if (isHost) ...[
+            ] else if (canAdd) ...[
               const SizedBox(height: 10),
               // The usual create-room source choice (torrent, link, stream,
               // YouTube, Telegram, file), adding to this room.

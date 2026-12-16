@@ -10,8 +10,9 @@ import 'subtitles_state.dart';
 
 /// Drives the "Download subtitle" page: searches OpenSubtitles by the room's
 /// IMDB id (plus season/episode for TV) in the chosen language, then — when a
-/// result is tapped — downloads it and reuses the room's existing subtitle
-/// upload so it broadcasts to everyone.
+/// result is tapped — downloads it and either keeps it on this device ("For
+/// me only") or reuses the room's subtitle upload so it broadcasts to everyone
+/// ("For everyone", only with the `subtitles` privilege).
 class SubtitlesCubit extends Cubit<SubtitlesState> {
   SubtitlesCubit(this._search, this._download, this._upload) : super(const SubtitlesState());
 
@@ -34,8 +35,10 @@ class SubtitlesCubit extends Cubit<SubtitlesState> {
     String? release,
     String? magnet,
     required String langId,
+    bool canShare = false,
   }) {
     _slug = slug;
+    emit(state.copyWith(canShare: canShare, forEveryone: canShare));
     _imdbId = imdbId;
     // Prefer the resolved file name (richest), fall back to the magnet's `dn=`
     // name (works for a just-pasted magnet, before the file is named), then the
@@ -47,6 +50,12 @@ class SubtitlesCubit extends Cubit<SubtitlesState> {
     final se = parseSeasonEpisode(source);
     emit(state.copyWith(langId: langId, season: se.season, episode: se.episode));
     search();
+  }
+
+  /// "For everyone" (true) or "For me only" (false); everyone needs [SubtitlesState.canShare].
+  void setForEveryone(bool value) {
+    if (state.isApplying) return;
+    emit(state.copyWith(forEveryone: value && state.canShare));
   }
 
   Future<void> selectLanguage(String langId) async {
@@ -100,8 +109,10 @@ class SubtitlesCubit extends Cubit<SubtitlesState> {
     );
   }
 
-  /// Downloads [result] and uploads it to the room. On success [appliedOk]
-  /// flips true so the page pops back to the video.
+  /// Downloads [result]; "For everyone" then uploads it to the room, "For me
+  /// only" hands the file back ([SubtitlesState.personalPath]) without any
+  /// upload. On success [appliedOk] flips true so the page pops back to the
+  /// video.
   Future<void> apply(SubtitleResult result) async {
     if (state.isApplying) return;
     emit(state.copyWith(applyingId: result.id, clearError: true));
@@ -110,6 +121,10 @@ class SubtitlesCubit extends Cubit<SubtitlesState> {
     await dl.fold(
       (f) async => emit(state.copyWith(clearApplying: true, errorKey: f.message)),
       (path) async {
+        if (!state.forEveryone) {
+          emit(state.copyWith(clearApplying: true, personalPath: path, appliedOk: true));
+          return;
+        }
         final up = await _upload(UploadSubtitleParams(slug: _slug, filePath: path));
         up.fold(
           (f) => emit(state.copyWith(clearApplying: true, errorKey: f.message)),

@@ -40,6 +40,33 @@ class RoomExtrasRemoteDataSource {
     );
   }
 
+  // ---- Privileges (room creator only) --------------------------------------
+
+  /// `GET /rooms/:slug/permissions`: "all members" and every member's set.
+  Future<RoomPermissionsData> getPermissions(String slug) async {
+    final res = await _api.get('/rooms/$slug/permissions');
+    _check(res.success, res.message);
+    return RoomPermissionsData.fromJson(res.data);
+  }
+
+  /// `PUT /rooms/:slug/permissions`. The server keeps only the members whose
+  /// set differs from [all] and tells the room (`room_host`).
+  Future<RoomPermissionsData> savePermissions(
+    String slug, {
+    required RoomActionSet all,
+    required Map<int, RoomActionSet> users,
+  }) async {
+    final res = await _api.put(
+      '/rooms/$slug/permissions',
+      data: {
+        'all': all.toJson(),
+        'users': {for (final e in users.entries) '${e.key}': e.value.toJson()},
+      },
+    );
+    _check(res.success, res.message);
+    return RoomPermissionsData.fromJson(res.data);
+  }
+
   Future<List<RsvpItem>> getRsvp(String slug) async {
     final res = await _api.get('/rooms/$slug/rsvp');
     if (!res.success) {

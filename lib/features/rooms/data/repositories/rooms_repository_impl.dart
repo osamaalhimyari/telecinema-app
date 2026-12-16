@@ -118,6 +118,8 @@ class RoomsRepositoryImpl implements RoomsRepository {
         return const NotFoundFailure(TranslationKeys.shareLinkInvalid);
       case 'group_not_found':
         return const NotFoundFailure(TranslationKeys.groupNotFound);
+      case 'no_permission':
+        return const ServerFailure(TranslationKeys.roomNoPermission);
     }
     if (e.statusCode == 404) return const NotFoundFailure(TranslationKeys.errorNotFound);
     // Otherwise `message` is already a stable transport key (error_timeout…).
