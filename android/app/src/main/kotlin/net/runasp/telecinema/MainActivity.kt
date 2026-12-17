@@ -23,6 +23,8 @@ class MainActivity : PipCallbackHelperActivityWrapper() {
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
+        // Room cameras: H.264 through the phone's video chip (CameraVideo.kt).
+        CameraVideo(flutterEngine)
         // Push notifications (new room / invite to watch) use this channel;
         // high importance makes them pop up as an alert with sound.
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {

@@ -19,8 +19,12 @@ class ChatDividerCubit extends Cubit<ChatDividerState> {
   /// Height the chat panel was last laid out with.
   double panelHeight = 0;
 
-  /// Whether the chat is too small to read new messages in it.
-  bool get chatCollapsed => panelHeight < _readablePanelHeight;
+  /// Whether the chat is too small (or hidden) to read new messages in it.
+  bool get chatCollapsed => state.chatHidden || state.fullCall || panelHeight < _readablePanelHeight;
+
+  void toggleChat() => emit(state.copyWith(chatHidden: !state.chatHidden));
+
+  void setFullCall(bool on) => emit(state.copyWith(fullCall: on));
 
   void setFraction(double value, {double availableHeight = 0}) {
     final min = availableHeight > 0

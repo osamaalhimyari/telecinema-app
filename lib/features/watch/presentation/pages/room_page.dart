@@ -70,6 +70,8 @@ import '../widgets/viewers_panel.dart';
 import '../widgets/voice_button.dart';
 import '../widgets/wait_banner.dart';
 import '../widgets/room_key_shortcuts.dart';
+import '../widgets/camera_widgets.dart';
+import '../bloc/camera/camera_cubit.dart';
 
 /// The synchronized room: video/embed stage, chat, presence, reactions and
 /// push-to-talk. Reachable from the grid (with the [Room] passed via `extra`)
@@ -88,6 +90,9 @@ class RoomPage extends StatelessWidget {
           create: (_) => sl<WatchCubit>()..init(room: initialRoom, slug: slug),
         ),
         BlocProvider<VoiceCubit>(create: (_) => sl<VoiceCubit>()),
+        // Room cameras (separate from the voice); off when the room closes.
+        // Eager: the list of cameras arrives as soon as the room is joined.
+        BlocProvider<CameraCubit>(lazy: false, create: (_) => sl<CameraCubit>()),
         // Room-scoped soundboard: pressing a pad fires the clip on every device
         // here. Closed with the room, which stops any clip still sounding.
         BlocProvider<MemeBoardCubit>(create: (_) => sl<MemeBoardCubit>()),
@@ -259,7 +264,10 @@ class _RoomViewState extends State<_RoomView> {
               body: const UnlockOverlay(),
             ),
             WatchPhase.noAccess => const _NoAccessView(),
-            WatchPhase.deleted || WatchPhase.ready => const _RoomScaffold(),
+            // Cameras taken out of the group float over the whole room.
+            WatchPhase.deleted || WatchPhase.ready => const CameraNotices(
+              child: Stack(children: [_RoomScaffold(), Positioned.fill(child: FloatingCameras())]),
+            ),
           };
         },
       ),
@@ -275,9 +283,11 @@ class _RoomViewState extends State<_RoomView> {
       child: PipWidget(
         pipLayout: PipActionsLayout.mediaWithSeek10,
         onPipAction: _onPipAction,
-        onPipEntered: () => SimplePip().setIsPlaying(
-          context.read<WatchCubit>().state.isPlaying,
-        ),
+        onPipEntered: () {
+          SimplePip().setIsPlaying(context.read<WatchCubit>().state.isPlaying);
+          // The small window shows only the movie: my camera turns off.
+          context.read<CameraCubit>().stopMine();
+        },
         pipChild: const _PipVideoView(),
         child: content,
       ),
@@ -509,6 +519,12 @@ class _RoomScaffold extends StatelessWidget {
 
               return BlocBuilder<ChatDividerCubit, ChatDividerState>(
                 builder: (context, divider) {
+                  // Full call: the cameras fill the room and the movie stays
+                  // small at the top (same place, so playback never restarts).
+                  final camerasOn = context.select<CameraCubit, bool>((c) => c.state.anyOn);
+                  final fullCall = divider.fullCall && camerasOn;
+                  // Chat hidden or full call: the cameras take the chat's space.
+                  final camerasFill = fullCall || divider.chatHidden;
                   final minFraction =
                       (ChatDividerCubit.minBottomHeight / availableHeight)
                           .clamp(0.0, ChatDividerCubit.maxFraction);
@@ -516,7 +532,7 @@ class _RoomScaffold extends StatelessWidget {
                     minFraction,
                     ChatDividerCubit.maxFraction,
                   );
-                  final bottomHeight = availableHeight * clampedFraction;
+                  final bottomHeight = availableHeight * (fullCall ? 0.72 : clampedFraction);
                   final videoHeight = availableHeight - bottomHeight;
 
                   return Column(
@@ -572,7 +588,7 @@ class _RoomScaffold extends StatelessWidget {
                         ),
                       ),
                       // Drag handle
-                      GestureDetector(
+                      if (!fullCall) GestureDetector(
                         onVerticalDragUpdate: (details) {
                           context.read<ChatDividerCubit>().setFraction(
                             ((bottomHeight - details.delta.dy) /
@@ -603,6 +619,22 @@ class _RoomScaffold extends StatelessWidget {
                             const WaitBanner(),
                             // Answers to an invite, or to the scheduled time.
                             const RsvpBar(),
+                            // Cameras: a row while the chat is open; the whole
+                            // space when the chat is hidden or in a full call.
+                            if (!camerasFill)
+                              const CameraStrip()
+                            else if (camerasOn)
+                              const Expanded(child: CameraGrid())
+                            else
+                              Expanded(
+                                child: Center(
+                                  child: TextButton.icon(
+                                    onPressed: context.read<ChatDividerCubit>().toggleChat,
+                                    icon: const Icon(Icons.chat_bubble_outline_rounded),
+                                    label: Text(context.tr(TranslationKeys.chatShow)),
+                                  ),
+                                ),
+                              ),
                             // Action buttons row — emojis moved to their own row
                             // below it. Scrolls sideways on narrow screens rather
                             // than overflowing.
@@ -615,6 +647,9 @@ class _RoomScaffold extends StatelessWidget {
                                   child: Row(
                                     mainAxisSize: MainAxisSize.min,
                                     children: [
+                                      const CameraButton(),
+                                      const FullCallButton(),
+                                      const ChatToggleButton(),
                                       const HandRaiseButton(),
                                       const ReadyCheckButton(),
                                       const EpisodeNavButtons(),
@@ -634,11 +669,16 @@ class _RoomScaffold extends StatelessWidget {
                               ),
                             ),
                             // Emoji reaction strip, on its own row under the buttons.
-                            const Padding(
-                              padding: EdgeInsets.only(top: 2, bottom: 6),
-                              child: ReactionBar(),
+                            Padding(
+                              // With the chat hidden nothing sits under the
+                              // emojis, so keep them off the phone's bottom edge.
+                              padding: EdgeInsets.only(
+                                top: 2,
+                                bottom: 6 + (camerasFill ? MediaQuery.paddingOf(context).bottom : 0),
+                              ),
+                              child: const ReactionBar(),
                             ),
-                            TabBar(
+                            if (!camerasFill) TabBar(
                               tabs: [
                                 Tab(text: context.tr(TranslationKeys.chatTab)),
                                 Tab(
@@ -646,7 +686,7 @@ class _RoomScaffold extends StatelessWidget {
                                 ),
                               ],
                             ),
-                            Expanded(
+                            if (!camerasFill) Expanded(
                               child: LayoutBuilder(
                                 builder: (context, panel) {
                                   context.read<ChatDividerCubit>().panelHeight =

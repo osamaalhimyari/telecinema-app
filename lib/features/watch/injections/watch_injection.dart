@@ -20,6 +20,8 @@ import '../data/repositories/watch_repository_impl.dart';
 import '../domain/repositories/watch_repository.dart';
 import '../presentation/bloc/voice/voice_cubit.dart';
 import '../presentation/bloc/watch_cubit.dart';
+import '../data/camera/camera_video_channel.dart';
+import '../presentation/bloc/camera/camera_cubit.dart';
 
 /// The socket datasource + repository are singletons — there is only one room
 /// open at a time and one shared connection, so re-using the same instance
@@ -59,4 +61,5 @@ Future<void> injectWatchFactories(GetIt sl) async {
     ),
   );
   sl.registerFactory<VoiceCubit>(() => VoiceCubit(sl<WatchRepository>(), sl<IdentityCubit>()));
+  sl.registerFactory<CameraCubit>(() => CameraCubit(sl<WatchRepository>(), CameraVideoChannel()));
 }

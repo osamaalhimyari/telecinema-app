@@ -15,6 +15,8 @@ import 'empty_room_gate.dart';
 import 'local_file_gate.dart';
 import 'subtitle/subtitle_overlay.dart';
 import 'video_surface.dart';
+import '../bloc/chat_divider/chat_divider_cubit.dart';
+import '../bloc/camera/camera_cubit.dart';
 
 /// The 16:9 stage at the top of a room. For file rooms it shows the
 /// [VideoSurface] (sync-aware video + controls, with a fullscreen toggle); for
@@ -127,6 +129,9 @@ class PlayerStage extends StatelessWidget {
     // otherwise the fullscreen view has no board to press. (MemeLibraryCubit is
     // an app-root singleton and is already in scope on any pushed route.)
     final memes = context.read<MemeBoardCubit>();
+    // The room's cameras and layout carry over to the horizontal view.
+    final cameras = context.read<CameraCubit>();
+    final divider = context.read<ChatDividerCubit>();
     Navigator.of(context).push(
       MaterialPageRoute(
         builder: (_) => MultiBlocProvider(
@@ -136,6 +141,8 @@ class PlayerStage extends StatelessWidget {
             BlocProvider<DrawModeCubit>.value(value: draw),
             BlocProvider<VoicePlaybackCubit>.value(value: playback),
             BlocProvider<MemeBoardCubit>.value(value: memes),
+            BlocProvider<CameraCubit>.value(value: cameras),
+            BlocProvider<ChatDividerCubit>.value(value: divider),
           ],
           child: const FullscreenPlayerPage(),
         ),

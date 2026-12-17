@@ -49,6 +49,7 @@ class WatchSocketDataSource {
   final _accessRevoked = StreamController<void>.broadcast();
   final _voice = StreamController<VoiceEvent>.broadcast();
   final _live = StreamController<LiveEvent>.broadcast();
+  final _camera = StreamController<CameraEvent>.broadcast();
   final _hands = StreamController<List<RaisedHand>>.broadcast();
   final _handRaised = StreamController<RaisedHand>.broadcast();
   final _roomHost = StreamController<RoomHostInfo>.broadcast();
@@ -99,6 +100,13 @@ class WatchSocketDataSource {
   /// Live talk (real-time PCM): `live_start` / `live_frame` / `live_end` /
   /// `live_talkers` from the other viewers.
   Stream<LiveEvent> get live => _live.stream;
+
+  /// Room cameras: `cam_list` / `cam_start` / `cam_end` / `cam_frame` /
+  /// `cam_key` / `cam_full` / `cam_off`.
+  Stream<CameraEvent> get camera => _camera.stream;
+
+  /// This connection's id, to tell my own camera apart in `cam_list`.
+  String? get mySocketId => _socket.rawSocket?.id;
 
   /// Everyone with a raised hand (`hands`), on every change and after join.
   Stream<List<RaisedHand>> get hands => _hands.stream;
@@ -180,6 +188,17 @@ class WatchSocketDataSource {
       _socket.on('live_frame').listen((d) => _onLive(LivePhase.frame, d)),
       _socket.on('live_end').listen((d) => _onLive(LivePhase.end, d)),
       _socket.on('live_talkers').listen(_onLiveTalkers),
+      _socket.on('cam_list').listen(_onCamList),
+      _socket.on('cam_start').listen((d) {
+        if (d is Map) _add(_camera, CameraEvent(phase: CamPhase.start, camera: RemoteCamera.fromJson(d)));
+      }),
+      _socket.on('cam_end').listen((d) {
+        if (d is Map) _add(_camera, CameraEvent(phase: CamPhase.end, id: d['id']?.toString() ?? ''));
+      }),
+      _socket.on('cam_frame').listen(_onCamFrame),
+      _socket.on('cam_key').listen((_) => _add(_camera, const CameraEvent(phase: CamPhase.key))),
+      _socket.on('cam_full').listen((_) => _add(_camera, const CameraEvent(phase: CamPhase.full))),
+      _socket.on('cam_off').listen((_) => _add(_camera, const CameraEvent(phase: CamPhase.off))),
       _socket.on('hands').listen((d) {
         if (d is Map) _add(_hands, RaisedHand.listFrom(d['users']));
       }),
@@ -285,6 +304,29 @@ class WatchSocketDataSource {
 
   void liveEnd() {
     if (_socket.isConnected) _socket.emitEvent('live_end');
+  }
+
+  // Room cameras. Like live talk, only sent while connected (no stale burst
+  // on reconnect); the cubit re-sends `cam_start` after `cam_list`.
+  void camStart({required int width, required int height, required int rotation}) {
+    if (_socket.isConnected) _socket.emitEvent('cam_start', {'width': width, 'height': height, 'rotation': rotation});
+  }
+
+  /// One H.264 piece; [data] must be a [Uint8List] to travel as binary.
+  void camFrame(bool key, Uint8List data) {
+    if (_socket.isConnected) _socket.emitEvent('cam_frame', {'key': key, 'data': data});
+  }
+
+  void camWatch(List<String> ids) {
+    if (_socket.isConnected) _socket.emitEvent('cam_watch', {'ids': ids});
+  }
+
+  void camKey(String id) {
+    if (_socket.isConnected) _socket.emitEvent('cam_key', {'id': id});
+  }
+
+  void camEnd() {
+    if (_socket.isConnected) _socket.emitEvent('cam_end');
   }
 
   void raiseHand(bool up) => _socket.emitEvent('raise_hand', {'up': up});
@@ -408,6 +450,29 @@ class WatchSocketDataSource {
     _add(_live, LiveEvent(phase: LivePhase.talkers, id: '', talkers: items));
   }
 
+  void _onCamList(dynamic d) {
+    if (d is! Map) return;
+    final raw = d['items'];
+    _add(
+      _camera,
+      CameraEvent(
+        phase: CamPhase.list,
+        enabled: d['enabled'] != false,
+        max: d['max'] is num ? (d['max'] as num).toInt() : 4,
+        cameras: [if (raw is List) for (final m in raw.whereType<Map>()) RemoteCamera.fromJson(m)],
+      ),
+    );
+  }
+
+  void _onCamFrame(dynamic d) {
+    if (d is! Map) return;
+    final id = d['id']?.toString() ?? '';
+    final raw = d['data'];
+    final data = raw is Uint8List ? raw : raw is ByteBuffer ? raw.asUint8List() : null;
+    if (id.isEmpty || data == null || data.isEmpty) return;
+    _add(_camera, CameraEvent(phase: CamPhase.frame, id: id, key: d['key'] == true, data: data));
+  }
+
   List<int>? _bytesFrom(dynamic raw) {
     if (raw == null) return null;
     if (raw is Uint8List) return raw;
@@ -448,6 +513,7 @@ class WatchSocketDataSource {
     await _accessRevoked.close();
     await _voice.close();
     await _live.close();
+    await _camera.close();
     await _hands.close();
     await _handRaised.close();
     await _roomHost.close();
@@ -475,6 +541,57 @@ class VoiceEvent {
 }
 
 enum LivePhase { start, frame, end, talkers }
+
+enum CamPhase { list, start, end, frame, key, full, off }
+
+/// A camera that is on in the room.
+class RemoteCamera {
+  const RemoteCamera({required this.id, required this.name, required this.width, required this.height, required this.rotation});
+
+  final String id;
+  final String name;
+  final int width;
+  final int height;
+
+  /// Clockwise degrees to turn the picture upright.
+  final int rotation;
+
+  factory RemoteCamera.fromJson(Map m) {
+    int n(String k, int d) => m[k] is num ? (m[k] as num).toInt() : d;
+    return RemoteCamera(
+      id: m['id']?.toString() ?? '',
+      name: m['name']?.toString() ?? '',
+      width: n('width', 320),
+      height: n('height', 240),
+      rotation: n('rotation', 0),
+    );
+  }
+}
+
+/// A room-camera event. [CamPhase.list] comes after joining (cameras on,
+/// whether cameras are allowed and how many); [CamPhase.key] asks my camera
+/// for a key frame; [CamPhase.full] / [CamPhase.off] refuse my camera.
+class CameraEvent {
+  const CameraEvent({
+    required this.phase,
+    this.id = '',
+    this.camera,
+    this.cameras,
+    this.enabled = true,
+    this.max = 4,
+    this.key = false,
+    this.data,
+  });
+
+  final CamPhase phase;
+  final String id;
+  final RemoteCamera? camera;
+  final List<RemoteCamera>? cameras;
+  final bool enabled;
+  final int max;
+  final bool key;
+  final Uint8List? data;
+}
 
 /// A live-talk event from the room. [data] is a PCM16LE mono 16 kHz frame
 /// (for [LivePhase.frame]); [talkers] is socketId → name of the mics already

@@ -66,6 +66,10 @@ class WatchRepositoryImpl implements WatchRepository {
   @override
   Stream<LiveEvent> get live => _ds.live;
   @override
+  Stream<CameraEvent> get camera => _ds.camera;
+  @override
+  String? get mySocketId => _ds.mySocketId;
+  @override
   Stream<List<RaisedHand>> get hands => _ds.hands;
   @override
   Stream<RaisedHand> get handRaised => _ds.handRaised;
@@ -128,6 +132,18 @@ class WatchRepositoryImpl implements WatchRepository {
   void liveFrame(Uint8List frame) => _ds.liveFrame(frame);
   @override
   void liveEnd() => _ds.liveEnd();
+
+  @override
+  void camStart({required int width, required int height, required int rotation}) =>
+      _ds.camStart(width: width, height: height, rotation: rotation);
+  @override
+  void camFrame(bool key, Uint8List data) => _ds.camFrame(key, data);
+  @override
+  void camWatch(List<String> ids) => _ds.camWatch(ids);
+  @override
+  void camKey(String id) => _ds.camKey(id);
+  @override
+  void camEnd() => _ds.camEnd();
 
   @override
   void raiseHand(bool up) => _ds.raiseHand(up);

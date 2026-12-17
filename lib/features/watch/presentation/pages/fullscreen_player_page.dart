@@ -27,6 +27,7 @@ import '../widgets/ready_check_widgets.dart';
 import '../widgets/resume_prompt.dart';
 import '../widgets/video_surface.dart';
 import '../widgets/room_key_shortcuts.dart';
+import '../widgets/camera_widgets.dart';
 
 /// Full-screen, landscape view of the room's video. Reuses the room's
 /// [WatchCubit] (provided by the parent) for playback, and a page-scoped
@@ -71,7 +72,11 @@ class _FullscreenView extends StatelessWidget {
       },
       child: Scaffold(
         backgroundColor: Colors.black,
-        body: Stack(
+        // The cameras sit beside the movie; everything below stays on the
+        // movie's side.
+        body: CameraNotices(
+          child: CameraSplitView(
+            movie: Stack(
           fit: StackFit.expand,
           children: [
             VideoSurface(
@@ -169,6 +174,9 @@ class _FullscreenView extends StatelessWidget {
                                     const SizedBox(height: 10),
                                     const FullscreenVoiceButton(),
                                     const SizedBox(height: 10),
+                                    // My camera, separate from the mic.
+                                    const CameraButton(fullscreen: true),
+                                    const SizedBox(height: 10),
                                     FullscreenBookmarkButton(
                                       open: state.bookmarksOpen,
                                       onTap: ui.toggleBookmarks,
@@ -246,6 +254,8 @@ class _FullscreenView extends StatelessWidget {
               ),
             ),
           ],
+            ),
+          ),
         ),
       ),
     );

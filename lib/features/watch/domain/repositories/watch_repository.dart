@@ -47,6 +47,8 @@ abstract class WatchRepository {
   Stream<void> get accessRevoked;
   Stream<VoiceEvent> get voice;
   Stream<LiveEvent> get live;
+  Stream<CameraEvent> get camera;
+  String? get mySocketId;
 
   Stream<List<RaisedHand>> get hands;
   Stream<RaisedHand> get handRaised;
@@ -84,6 +86,12 @@ abstract class WatchRepository {
   void liveStart();
   void liveFrame(Uint8List frame);
   void liveEnd();
+
+  void camStart({required int width, required int height, required int rotation});
+  void camFrame(bool key, Uint8List data);
+  void camWatch(List<String> ids);
+  void camKey(String id);
+  void camEnd();
 
   void raiseHand(bool up);
   void readyStart();
