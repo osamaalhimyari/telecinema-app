@@ -34,16 +34,17 @@ class RaisedHand extends Equatable {
 }
 
 /// What a member other than the room's creator may be allowed to do.
-enum RoomAction { control, add, edit, subtitles }
+enum RoomAction { control, add, edit, subtitles, delete }
 
 /// One member's (or "all members") privileges: playback, add videos, edit /
-/// delete videos, and the room's general subtitle.
+/// delete videos, the room's general subtitle, and deleting the whole room.
 class RoomActionSet extends Equatable {
   const RoomActionSet({
     this.control = true,
     this.add = false,
     this.edit = false,
     this.subtitles = true,
+    this.delete = false,
   });
 
   /// Everything allowed (the room's creator).
@@ -51,18 +52,21 @@ class RoomActionSet extends Equatable {
     : control = true,
       add = true,
       edit = true,
-      subtitles = true;
+      subtitles = true,
+      delete = true;
 
   final bool control;
   final bool add;
   final bool edit;
   final bool subtitles;
+  final bool delete;
 
   bool can(RoomAction action) => switch (action) {
     RoomAction.control => control,
     RoomAction.add => add,
     RoomAction.edit => edit,
     RoomAction.subtitles => subtitles,
+    RoomAction.delete => delete,
   };
 
   RoomActionSet withAction(RoomAction action, bool on) => RoomActionSet(
@@ -70,6 +74,7 @@ class RoomActionSet extends Equatable {
     add: action == RoomAction.add ? on : add,
     edit: action == RoomAction.edit ? on : edit,
     subtitles: action == RoomAction.subtitles ? on : subtitles,
+    delete: action == RoomAction.delete ? on : delete,
   );
 
   /// Missing keys keep [base]'s value.
@@ -81,6 +86,7 @@ class RoomActionSet extends Equatable {
       add: pick('add', base.add),
       edit: pick('edit', base.edit),
       subtitles: pick('subtitles', base.subtitles),
+      delete: pick('delete', base.delete),
     );
   }
 
@@ -89,10 +95,11 @@ class RoomActionSet extends Equatable {
     'add': add,
     'edit': edit,
     'subtitles': subtitles,
+    'delete': delete,
   };
 
   @override
-  List<Object?> get props => [control, add, edit, subtitles];
+  List<Object?> get props => [control, add, edit, subtitles, delete];
 }
 
 /// The room's privileges from `room_host`: the "all members" set plus the
@@ -277,31 +284,32 @@ class ReadyCheck extends Equatable {
   List<Object?> get props => [by, byName, endsAt, users];
 }
 
-enum RsvpAnswer { coming, later }
+/// [pending]: invited, no answer yet.
+enum RsvpAnswer { coming, later, declined, pending }
 
-/// One member's answer to "who's coming" for a scheduled room.
+/// One member's answer to an invite or to a scheduled watch time.
 class RsvpItem extends Equatable {
-  const RsvpItem({required this.userId, required this.name, this.avatarUrl, required this.answer});
+  const RsvpItem({required this.userId, required this.name, this.avatarUrl, required this.answer, this.note});
 
   final int userId;
   final String name;
   final String? avatarUrl;
   final RsvpAnswer answer;
 
+  /// Short text written with the answer.
+  final String? note;
+
   static RsvpItem? fromJson(Map<String, dynamic> json) {
     final raw = json['userId'];
     final uid = raw is num ? raw.toInt() : int.tryParse('$raw');
-    final answer = switch (json['answer']) {
-      'coming' => RsvpAnswer.coming,
-      'later' => RsvpAnswer.later,
-      _ => null,
-    };
+    final answer = RsvpAnswer.values.asNameMap()[json['answer']];
     if (uid == null || answer == null) return null;
     return RsvpItem(
       userId: uid,
       name: (json['name'] ?? '').toString(),
       avatarUrl: _str(json['avatarUrl']),
       answer: answer,
+      note: _str(json['note']),
     );
   }
 
@@ -317,7 +325,7 @@ class RsvpItem extends Equatable {
   }
 
   @override
-  List<Object?> get props => [userId, name, avatarUrl, answer];
+  List<Object?> get props => [userId, name, avatarUrl, answer, note];
 }
 
 int? _intOrNull(dynamic v) => v is num ? v.toInt() : int.tryParse('${v ?? ''}');

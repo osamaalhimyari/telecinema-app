@@ -75,6 +75,10 @@
         <meta-data
             android:name="com.google.firebase.messaging.default_notification_channel_id"
             android:value="rooms" />
+        <!-- The answer buttons of an invite notification (flutter_local_notifications). -->
+        <receiver
+            android:name="com.dexterous.flutterlocalnotifications.ActionBroadcastReceiver"
+            android:exported="false" />
         <!-- flutter_foreground_task service. Name is fixed by the plugin — don't
              rename. dataSync matches the FOREGROUND_SERVICE_DATA_SYNC permission
              above; the service keeps the process alive during transfers/downloads. -->

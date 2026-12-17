@@ -251,6 +251,7 @@ class TranslationKeys {
   static const subtitleSettings = 'subtitle_settings';
   static const subtitleTiming = 'subtitle_timing';
   static const subtitleTimingHint = 'subtitle_timing_hint';
+  static const directSearchOnServer = 'direct_search_on_server';
   static const subtitleShow = 'subtitle_show';
   static const subtitleHide = 'subtitle_hide';
   static const subtitleThisDevice = 'subtitle_this_device';
@@ -541,6 +542,9 @@ class TranslationKeys {
   static const roomEpisodeAddFile = 'room_episode_add_file';
   static const roomEpisodeAddLink = 'room_episode_add_link';
   static const roomEpisodeAddFromShow = 'room_episode_add_from_show';
+  static const roomEpisodeAddNext = 'room_episode_add_next';
+  static const topcinemaNoNewerEpisode = 'topcinema_no_newer_episode';
+  static const topcinemaShowNotFound = 'topcinema_show_not_found';
   static const roomEpisodeTitleHint = 'room_episode_title_hint';
   static const roomEpisodeLinkHint = 'room_episode_link_hint';
   static const roomEpisodeAddConfirm = 'room_episode_add_confirm';
@@ -584,7 +588,11 @@ class TranslationKeys {
   static const roomScheduleNone = 'room_schedule_none';
   static const roomRsvpComing = 'room_rsvp_coming';
   static const roomRsvpLater = 'room_rsvp_later';
-  static const roomRsvpNobody = 'room_rsvp_nobody';
+  static const roomRsvpDeclined = 'room_rsvp_declined';
+  static const roomRsvpWaiting = 'room_rsvp_waiting';
+  static const roomRsvpNote = 'room_rsvp_note';
+  static const roomRsvpNoteHint = 'room_rsvp_note_hint';
+  static const roomRsvpTitle = 'room_rsvp_title';
 
   // [app-groups keys]
   static const muteGroup = 'mute_group';

@@ -16,6 +16,7 @@ import '/logic/auth/auth_state.dart';
 import '/logic/identity/identity_cubit.dart';
 import '/logic/localization/locale_cubit.dart';
 import '/logic/storage/key_value_storage.dart';
+import '/logic/storage/shared_prefs_storage.dart';
 import '/logic/theme/theme_cubit.dart';
 import '/logic/theme/theme_state.dart';
 import '../bloc/settings_sheet/settings_sheet_cubit.dart';
@@ -168,6 +169,7 @@ class _SettingsSheetView extends StatelessWidget {
               icon: const Icon(Icons.chevron_right_rounded),
             ),
           ),
+          const _DirectSearchRow(),
           _RowTile(
             icon: Icons.info_outline_rounded,
             label: context.tr(TranslationKeys.appVersion),
@@ -234,6 +236,36 @@ class _SettingsSheetView extends StatelessWidget {
           ),
           const SizedBox(height: 32),
         ],
+      ),
+    );
+  }
+}
+
+/// Where "Direct download" searches first: the server (on, the default) or this
+/// phone. The other one is tried when the first finds nothing.
+class _DirectSearchRow extends StatefulWidget {
+  const _DirectSearchRow();
+
+  @override
+  State<_DirectSearchRow> createState() => _DirectSearchRowState();
+}
+
+class _DirectSearchRowState extends State<_DirectSearchRow> {
+  final _storage = sl<KeyValueStorage>();
+  late bool _onServer =
+      _storage.getBool(StorageKeys.directSearchOnServer) ?? StorageKeys.directSearchOnServerDefault;
+
+  @override
+  Widget build(BuildContext context) {
+    return _RowTile(
+      icon: Icons.travel_explore_rounded,
+      label: context.tr(TranslationKeys.directSearchOnServer),
+      trailing: Switch(
+        value: _onServer,
+        onChanged: (value) {
+          setState(() => _onServer = value);
+          _storage.setBool(StorageKeys.directSearchOnServer, value);
+        },
       ),
     );
   }

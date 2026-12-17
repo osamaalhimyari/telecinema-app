@@ -554,11 +554,16 @@ class _RoomScaffold extends StatelessWidget {
                             HandAlerts(
                               stream: context.read<WatchCubit>().handAlerts,
                             ),
-                            // Replayed chat (recorded earlier) flies over the
-                            // portrait player; live chat stays in the panel.
+                            // Replayed chat (recorded earlier), and live chat
+                            // while the panel below doesn't show it: dragged
+                            // down, covered by the keyboard, or on "Viewers".
                             FloatingChatOverlay(
-                              stream: context.read<WatchCubit>().replayChat,
-                              maxVisible: 2,
+                              stream: context.read<WatchCubit>().incomingChat,
+                              shouldShow: (m) =>
+                                  m.replay ||
+                                  DefaultTabController.of(context).index != 0 ||
+                                  context.read<ChatDividerCubit>().chatCollapsed,
+                              maxVisible: 3,
                               bottomPadding: 56,
                             ),
                             const ResumePrompt(),
@@ -596,8 +601,7 @@ class _RoomScaffold extends StatelessWidget {
                         child: Column(
                           children: [
                             const WaitBanner(),
-                            // "Who's coming" — only while the room is scheduled
-                            // ahead.
+                            // Answers to an invite, or to the scheduled time.
                             const RsvpBar(),
                             // Action buttons row — emojis moved to their own row
                             // below it. Scrolls sideways on narrow screens rather
@@ -642,9 +646,15 @@ class _RoomScaffold extends StatelessWidget {
                                 ),
                               ],
                             ),
-                            const Expanded(
-                              child: TabBarView(
-                                children: [ChatPanel(), ViewersPanel()],
+                            Expanded(
+                              child: LayoutBuilder(
+                                builder: (context, panel) {
+                                  context.read<ChatDividerCubit>().panelHeight =
+                                      panel.maxHeight;
+                                  return const TabBarView(
+                                    children: [ChatPanel(), ViewersPanel()],
+                                  );
+                                },
                               ),
                             ),
                           ],
@@ -845,7 +855,9 @@ class _RoomMenu extends StatelessWidget {
               context.tr(TranslationKeys.deleteVideo),
             ),
           ),
-        if (room?.isUserCreated ?? false)
+        // Creator, group owner, or a member allowed to delete the room.
+        if ((room?.isUserCreated ?? false) &&
+            (_ownsRoom(room) || state.can(RoomAction.delete)))
           PopupMenuItem(
             value: 'delete',
             child: _item(
@@ -1073,13 +1085,16 @@ class _RoomMenu extends StatelessWidget {
   /// when the user may not move it (only the room's creator or the owner of its
   /// current group can).
   List<Group> _moveTargets(Room? room) {
-    if (room == null || room.slug.isEmpty) return const [];
+    if (room == null || room.slug.isEmpty || !_ownsRoom(room)) return const [];
+    return sl<GroupsCubit>().state.groups.where((g) => g.id != room.groupId).toList();
+  }
+
+  /// True for the room's creator and the owner of its group.
+  bool _ownsRoom(Room? room) {
+    if (room == null) return false;
     final myId = sl<AuthCubit>().state.user?.id;
-    final groups = sl<GroupsCubit>().state;
-    final isCreator = myId != null && room.createdBy == myId;
-    final ownsGroup = groups.byId(room.groupId)?.isOwner ?? false;
-    if (!isCreator && !ownsGroup) return const [];
-    return groups.groups.where((g) => g.id != room.groupId).toList();
+    if (myId != null && room.createdBy == myId) return true;
+    return sl<GroupsCubit>().state.byId(room.groupId)?.isOwner ?? false;
   }
 
   /// Picks one of the user's other groups and moves the room there.

@@ -117,9 +117,18 @@ class StartsAtChip extends StatelessWidget {
   }
 }
 
-/// "Who's coming" row for a scheduled room: Coming / Later (my answer
-/// highlighted; tap it again to withdraw) + avatars of who's coming. Only
-/// shown while the start time is in the future.
+/// The answers in the order they are listed, with their icon and text.
+const _answers = <RsvpAnswer, (IconData, String)>{
+  RsvpAnswer.coming: (Icons.check_rounded, TranslationKeys.roomRsvpComing),
+  RsvpAnswer.declined: (Icons.close_rounded, TranslationKeys.roomRsvpDeclined),
+  RsvpAnswer.later: (Icons.schedule_rounded, TranslationKeys.roomRsvpLater),
+  RsvpAnswer.pending: (Icons.hourglass_empty_rounded, TranslationKeys.roomRsvpWaiting),
+};
+
+/// Answers to an invite or to the scheduled time: my choice (tap it again to
+/// withdraw) with a note, and a count of each answer that opens the full list.
+/// Shown while the start time is ahead, or after an invite (the server lists
+/// its answers for a day).
 class RsvpBar extends StatelessWidget {
   const RsvpBar({super.key});
 
@@ -128,97 +137,197 @@ class RsvpBar extends StatelessWidget {
     // Hidden while the keyboard is up, so typing in chat keeps its room.
     if (MediaQuery.viewInsetsOf(context).bottom > 0) return const SizedBox.shrink();
     return _UpcomingStart(
-      builder: (context, at) {
-        if (at == null) return const SizedBox.shrink();
-        return BlocBuilder<WatchCubit, WatchState>(
-          buildWhen: (a, b) => a.rsvp != b.rsvp || a.myUserId != b.myUserId,
-          builder: (context, state) {
-            final cubit = context.read<WatchCubit>();
-            final mine = cubit.myRsvp;
-            final coming = state.rsvp.where((i) => i.answer == RsvpAnswer.coming).toList();
-            Future<void> answer(RsvpAnswer a) async {
-              final error = await cubit.answerRsvp(a);
-              if (error != null && context.mounted) context.showSnack(context.tr(error));
-            }
-
-            return Padding(
-              padding: const EdgeInsets.fromLTRB(12, 6, 12, 0),
-              child: Row(
-                children: [
-                  _choice(
-                    context,
-                    label: context.tr(TranslationKeys.roomRsvpComing),
-                    icon: Icons.check_rounded,
-                    selected: mine == RsvpAnswer.coming,
-                    onTap: state.myUserId == null ? null : () => answer(RsvpAnswer.coming),
-                  ),
-                  const SizedBox(width: 6),
-                  _choice(
-                    context,
-                    label: context.tr(TranslationKeys.roomRsvpLater),
-                    icon: Icons.schedule_rounded,
-                    selected: mine == RsvpAnswer.later,
-                    onTap: state.myUserId == null ? null : () => answer(RsvpAnswer.later),
-                  ),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: coming.isEmpty
-                        ? Text(
-                            context.tr(TranslationKeys.roomRsvpNobody),
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: context.text.bodySmall?.copyWith(
-                              color: context.colors.onSurfaceVariant,
-                            ),
-                          )
-                        : Align(
-                            alignment: AlignmentDirectional.centerEnd,
-                            child: Tooltip(
-                              message: coming.map((c) => c.name).join(', '),
-                              child: Row(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  AvatarStack(
-                                    people: [
-                                      for (final c in coming) (name: c.name, url: c.avatarUrl),
-                                    ],
-                                    size: 22,
-                                    max: 5,
-                                  ),
-                                  if (coming.length > 5)
-                                    Text(
-                                      '+${coming.length - 5}',
-                                      style: context.text.bodySmall,
+      builder: (context, at) => BlocBuilder<WatchCubit, WatchState>(
+        buildWhen: (a, b) => a.rsvp != b.rsvp || a.myUserId != b.myUserId,
+        builder: (context, state) {
+          if (at == null && state.rsvp.isEmpty) return const SizedBox.shrink();
+          final cubit = context.read<WatchCubit>();
+          final mine = cubit.myRsvp;
+          final canAnswer = state.myUserId != null && (at != null || mine != null);
+          return Padding(
+            padding: const EdgeInsets.fromLTRB(12, 6, 12, 0),
+            child: Row(
+              children: [
+                Expanded(
+                  child: canAnswer
+                      ? SingleChildScrollView(
+                          scrollDirection: Axis.horizontal,
+                          child: Row(
+                            children: [
+                              for (final MapEntry(key: answer, value: (icon, label)) in _answers.entries)
+                                if (answer != RsvpAnswer.pending)
+                                  Padding(
+                                    padding: const EdgeInsetsDirectional.only(end: 6),
+                                    child: ChoiceChip(
+                                      label: Text(context.tr(label)),
+                                      avatar: Icon(icon, size: 16),
+                                      selected: mine?.answer == answer,
+                                      showCheckmark: false,
+                                      visualDensity: VisualDensity.compact,
+                                      materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                                      onSelected: (_) async {
+                                        final error = await cubit.answerRsvp(answer);
+                                        if (error != null && context.mounted) {
+                                          context.showSnack(context.tr(error));
+                                        }
+                                      },
                                     ),
-                                ],
+                                  ),
+                              IconButton(
+                                tooltip: context.tr(TranslationKeys.roomRsvpNote),
+                                visualDensity: VisualDensity.compact,
+                                icon: const Icon(Icons.edit_note_rounded),
+                                onPressed: () => _showAnswers(context, cubit, canAnswer: true),
                               ),
-                            ),
+                            ],
                           ),
+                        )
+                      : Text(context.tr(TranslationKeys.roomRsvpTitle), style: context.text.bodySmall),
+                ),
+                if (state.rsvp.isNotEmpty)
+                  InkWell(
+                    borderRadius: BorderRadius.circular(8),
+                    onTap: () => _showAnswers(context, cubit, canAnswer: canAnswer),
+                    child: Tooltip(
+                      message: context.tr(TranslationKeys.roomRsvpTitle),
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 8),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            for (final MapEntry(key: answer, value: (icon, _)) in _answers.entries)
+                              if (state.rsvp.where((i) => i.answer == answer).length case final n when n > 0) ...[
+                                const SizedBox(width: 6),
+                                Icon(icon, size: 15, color: _answerColor(context, answer)),
+                                Text('$n', style: context.text.bodySmall),
+                              ],
+                          ],
+                        ),
+                      ),
+                    ),
                   ),
-                ],
-              ),
-            );
-          },
-        );
-      },
+              ],
+            ),
+          );
+        },
+      ),
     );
   }
+}
 
-  Widget _choice(
-    BuildContext context, {
-    required String label,
-    required IconData icon,
-    required bool selected,
-    required VoidCallback? onTap,
-  }) {
-    return ChoiceChip(
-      label: Text(label),
-      avatar: Icon(icon, size: 16),
-      selected: selected,
-      showCheckmark: false,
-      visualDensity: VisualDensity.compact,
-      materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
-      onSelected: onTap == null ? null : (_) => onTap(),
+Color _answerColor(BuildContext context, RsvpAnswer answer) => switch (answer) {
+  RsvpAnswer.coming => context.colors.primary,
+  RsvpAnswer.declined => context.colors.error,
+  _ => context.colors.onSurfaceVariant,
+};
+
+Future<void> _showAnswers(BuildContext context, WatchCubit cubit, {required bool canAnswer}) =>
+    showModalBottomSheet<void>(
+      context: context,
+      showDragHandle: true,
+      isScrollControlled: true,
+      builder: (_) => BlocProvider.value(value: cubit, child: _AnswersSheet(canAnswer: canAnswer)),
+    );
+
+/// Everyone's answer and note, updated live, and my own note.
+class _AnswersSheet extends StatefulWidget {
+  const _AnswersSheet({required this.canAnswer});
+
+  final bool canAnswer;
+
+  @override
+  State<_AnswersSheet> createState() => _AnswersSheetState();
+}
+
+class _AnswersSheetState extends State<_AnswersSheet> {
+  late final _note = TextEditingController(text: context.read<WatchCubit>().myRsvp?.note);
+  bool _busy = false;
+
+  @override
+  void dispose() {
+    _note.dispose();
+    super.dispose();
+  }
+
+  Future<void> _save() async {
+    setState(() => _busy = true);
+    final error = await context.read<WatchCubit>().saveRsvpNote(_note.text);
+    if (!mounted) return;
+    if (error == null) return Navigator.of(context).pop();
+    setState(() => _busy = false);
+    context.showSnack(context.tr(error));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return SafeArea(
+      child: Padding(
+        padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
+        child: ConstrainedBox(
+          constraints: BoxConstraints(maxHeight: MediaQuery.sizeOf(context).height * 0.6),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Padding(
+                padding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
+                child: Text(context.tr(TranslationKeys.roomRsvpTitle), style: context.text.titleMedium),
+              ),
+              if (widget.canAnswer)
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: TextField(
+                          controller: _note,
+                          maxLength: 200,
+                          textInputAction: TextInputAction.done,
+                          onSubmitted: (_) => _busy ? null : _save(),
+                          decoration: InputDecoration(
+                            hintText: context.tr(TranslationKeys.roomRsvpNoteHint),
+                            counterText: '',
+                            isDense: true,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      FilledButton(
+                        onPressed: _busy ? null : _save,
+                        child: Text(context.tr(TranslationKeys.save)),
+                      ),
+                    ],
+                  ),
+                ),
+              Flexible(
+                child: BlocBuilder<WatchCubit, WatchState>(
+                  buildWhen: (a, b) => a.rsvp != b.rsvp,
+                  builder: (context, state) => ListView(
+                    shrinkWrap: true,
+                    children: [
+                      for (final MapEntry(key: answer, value: (icon, label)) in _answers.entries)
+                        for (final i in state.rsvp.where((i) => i.answer == answer))
+                          ListTile(
+                            leading: PersonAvatar(name: i.name, url: i.avatarUrl),
+                            title: Text(i.name),
+                            subtitle: i.note == null ? null : Text(i.note!),
+                            trailing: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Icon(icon, size: 16, color: _answerColor(context, answer)),
+                                const SizedBox(width: 4),
+                                Text(context.tr(label), style: context.text.bodySmall),
+                              ],
+                            ),
+                          ),
+                    ],
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
     );
   }
 }

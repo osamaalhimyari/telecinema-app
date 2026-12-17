@@ -12,6 +12,16 @@ class ChatDividerCubit extends Cubit<ChatDividerState> {
   static const double minBottomHeight = 260;
   static const double maxFraction = 0.7;
 
+  /// Below this height the chat panel has room for its input field but not for
+  /// reading messages.
+  static const double _readablePanelHeight = 180;
+
+  /// Height the chat panel was last laid out with.
+  double panelHeight = 0;
+
+  /// Whether the chat is too small to read new messages in it.
+  bool get chatCollapsed => panelHeight < _readablePanelHeight;
+
   void setFraction(double value, {double availableHeight = 0}) {
     final min = availableHeight > 0
         ? (minBottomHeight / availableHeight).clamp(0.0, maxFraction)

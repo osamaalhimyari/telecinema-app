@@ -8,9 +8,10 @@ import '../topcinema_scraper.dart';
 /// The ISOLATED "second way" data source, split across the phone and the server
 /// because each half can only be done from one of them:
 ///
-///   * **Discovery** (seasons, episodes, movie pages) runs ON-DEVICE through
-///     [TopcinemaScraper] — the deployed server's IP is blocked by topcinema,
-///     the phone's network reaches it fine.
+///   * **Discovery** (seasons, episodes, movie pages) runs on the server
+///     (the `topcinema` source script), or ON-DEVICE through
+///     [TopcinemaScraper] when the user turned that off in Settings. Whichever goes first, the other is
+///     its backup, because a network may block the site for one of them.
 ///   * **Resolution** (page → direct MP4) runs ON THE SERVER — the file host
 ///     binds the CDN link to the IP that asked for it, and it is the server
 ///     that downloads the file for a `download` room. A link resolved on the
@@ -38,10 +39,14 @@ abstract class TopcinemaRemoteDataSource {
 }
 
 class TopcinemaRemoteDataSourceImpl implements TopcinemaRemoteDataSource {
-  TopcinemaRemoteDataSourceImpl(this._scraper, this._api);
+  TopcinemaRemoteDataSourceImpl(this._scraper, this._api, {required bool Function() serverFirst})
+    : _serverFirst = serverFirst;
 
   final TopcinemaScraper _scraper;
   final ApiClient _api;
+
+  /// The Settings choice, read on every search.
+  final bool Function() _serverFirst;
 
   @override
   Future<List<TopcinemaHost>> hosts() async {
@@ -56,10 +61,18 @@ class TopcinemaRemoteDataSourceImpl implements TopcinemaRemoteDataSource {
   }
 
   @override
-  Future<TopcinemaSeries> series({String? name, String? url, String? host}) {
-    if (url != null && url.isNotEmpty) return _scraper.seasonPage(url);
+  Future<TopcinemaSeries> series({String? name, String? url, String? host}) async {
+    if (url != null && url.isNotEmpty) {
+      return _search(
+        phone: () => _scraper.seasonPage(url),
+        server: () => _serverSeries({'name': name ?? '', 'type': 'series', 'seasonRef': url}),
+      );
+    }
     if (name != null && name.isNotEmpty && host != null && host.isNotEmpty) {
-      return _scraper.seriesByName(name, host: host);
+      return _search(
+        phone: () => _scraper.seriesByName(name, host: host),
+        server: () => _serverSeries({'name': name, 'type': 'series', 'site': host}),
+      );
     }
     throw const ServerException('topcinema_not_found');
   }
@@ -70,7 +83,13 @@ class TopcinemaRemoteDataSourceImpl implements TopcinemaRemoteDataSource {
   @override
   Future<List<TopcinemaSource>> resolveMovie(String title, {String? host}) async {
     if (host == null || host.isEmpty) throw const ServerException('topcinema_not_found');
+    return _search(
+      phone: () => _phoneMovie(title, host),
+      server: () => _serverMovie({'name': title, 'type': 'movie', 'site': host}),
+    );
+  }
 
+  Future<List<TopcinemaSource>> _phoneMovie(String title, String host) async {
     // The phone finds the candidate pages; only the server can tell which one
     // actually resolves, so they are tried in order. A mirror that is reachable
     // but has nothing (`not_found`) moves on to the next candidate; one that is
@@ -84,6 +103,63 @@ class TopcinemaRemoteDataSourceImpl implements TopcinemaRemoteDataSource {
       }
     }
     throw const ServerException('topcinema_not_found');
+  }
+
+  /// Runs the search where Settings says (the server by default); when it fails,
+  /// the other one. If both fail the first one's error is shown.
+  Future<T> _search<T>({required Future<T> Function() phone, required Future<T> Function() server}) async {
+    final (first, backup) = _serverFirst() ? (server, phone) : (phone, server);
+    try {
+      return await first();
+    } on ServerException catch (firstError) {
+      try {
+        return await backup();
+      } on ServerException {
+        throw firstError;
+      }
+    }
+  }
+
+  Future<dynamic> _serverSearch(String op, Map<String, dynamic> query) async {
+    try {
+      final res = await _api.post('/sources/topcinema/$op', data: query);
+      if (res.success) return res.data;
+    } on ServerException catch (e) {
+      if (e.statusCode != 404) throw const ServerException('topcinema_unavailable');
+    }
+    throw const ServerException('topcinema_not_found');
+  }
+
+  Future<TopcinemaSeries> _serverSeries(Map<String, dynamic> query) async {
+    final data = await _serverSearch('episodes', query);
+    // The script names a page url `ref`; the entities call it `url`.
+    List<Map<String, dynamic>> pages(dynamic raw) => raw is List
+        ? raw.whereType<Map>().map((m) => {...Map<String, dynamic>.from(m), 'url': m['ref']}).toList()
+        : const [];
+    final series = TopcinemaSeries.fromJson({
+      'seasons': pages(data is Map ? data['seasons'] : null),
+      'episodes': pages(data is Map ? data['episodes'] : null),
+    });
+    if (series.seasons.isEmpty && series.episodes.isEmpty) {
+      throw const ServerException('topcinema_not_found');
+    }
+    return series;
+  }
+
+  Future<List<TopcinemaSource>> _serverMovie(Map<String, dynamic> query) async {
+    final data = await _serverSearch('find', query);
+    final raw = data is Map ? data['results'] : null;
+    final sources = <TopcinemaSource>[
+      if (raw is List)
+        for (final m in raw.whereType<Map>())
+          TopcinemaSource.fromJson({
+            if (m['extra'] is Map) ...Map<String, dynamic>.from(m['extra'] as Map),
+            'label': m['label'],
+            'url': m['url'],
+          }),
+    ].where((s) => s.url.isNotEmpty).toList(growable: false);
+    if (sources.isEmpty) throw const ServerException('topcinema_not_found');
+    return sources;
   }
 
   /// Hands a discovered page url to the server, which walks it to the file host

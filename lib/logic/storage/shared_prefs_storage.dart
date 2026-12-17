@@ -63,6 +63,15 @@ class StorageKeys {
   static const subtitleHidden = 'subtitle_hidden';
   static const subtitleBackground = 'subtitle_background';
 
+  /// "Direct download" searches from the server first (the default) instead of
+  /// this phone.
+  static const directSearchOnServer = 'direct_search_on_server';
+  static const directSearchOnServerDefault = true;
+
+  /// Per show (IMDB id): the name and mirror that found it on "Direct
+  /// download", so "Add the next episode" skips those steps.
+  static String topcinemaShow(String imdbId) => 'topcinema_show_$imdbId';
+
   /// Prefixes of keys that belong to the signed-in account, wiped on sign-out
   /// so a second account on the same device starts clean.
   static const perUserPrefixes = ['room_unlocked_', 'bookmarks_'];

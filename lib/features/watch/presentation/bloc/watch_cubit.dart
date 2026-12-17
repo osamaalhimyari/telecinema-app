@@ -336,7 +336,7 @@ class WatchCubit extends Cubit<WatchState> {
     final room = state.room!;
     _repo.join(room.slug);
     _startVideoSource();
-    if (room.startsAt != null) loadRsvp();
+    if (state.myUserId != null) loadRsvp();
     if (_mayHaveEpisodes) loadEpisodes();
     emit(state.copyWith(subtitleLook: _savedSubtitleLook()));
     if (_storage.getBool(_replayPrefKey) ?? false) {
@@ -2094,24 +2094,30 @@ class WatchCubit extends Cubit<WatchState> {
     }
   }
 
-  /// My RSVP answer (null when I haven't answered).
-  RsvpAnswer? get myRsvp {
+  /// My line in the answers: null when I neither answered nor was invited.
+  RsvpItem? get myRsvp {
     final me = state.myUserId;
     if (me == null) return null;
     for (final i in state.rsvp) {
-      if (i.userId == me) return i.answer;
+      if (i.userId == me) return i;
     }
     return null;
   }
 
-  /// Answers "coming" / "later"; tapping the current answer again withdraws
-  /// it. Null on success, else a translation key.
-  Future<String?> answerRsvp(RsvpAnswer answer) async {
+  /// Answers; pressing the current answer again withdraws it. Null on success,
+  /// else a translation key.
+  Future<String?> answerRsvp(RsvpAnswer answer) =>
+      _saveRsvp({'answer': myRsvp?.answer == answer ? null : answer.name});
+
+  /// Saves the note next to my answer (empty clears it). Null on success, else
+  /// a translation key.
+  Future<String?> saveRsvpNote(String note) => _saveRsvp({'note': note});
+
+  Future<String?> _saveRsvp(Map<String, String?> change) async {
     final slug = state.room?.slug;
     if (slug == null || slug.isEmpty) return TranslationKeys.errorUnknown;
-    final next = myRsvp == answer ? null : answer.name;
     try {
-      final items = await _extras.setRsvp(slug, next);
+      final items = await _extras.setRsvp(slug, change);
       if (!isClosed) emit(state.copyWith(rsvp: items));
       return null;
     } catch (e) {
@@ -2492,11 +2498,6 @@ class WatchCubit extends Cubit<WatchState> {
   /// Most replayed items fired per tick, so a burst doesn't flood the screen.
   static const _replayPerTick = 6;
 
-  /// Replayed chat for the portrait player's flyover (fullscreen / PiP get it
-  /// through [incomingChat]).
-  final _replayChat = StreamController<ChatMessage>.broadcast();
-  Stream<ChatMessage> get replayChat => _replayChat.stream;
-
   Timer? _replayTimer;
   final List<ReplayEvent> _replayQueue = [];
   final Set<int> _replayFired = {};
@@ -2624,7 +2625,6 @@ class WatchCubit extends Cubit<WatchState> {
         replay: true,
       );
       if (!_incomingChat.isClosed) _incomingChat.add(m);
-      if (!_replayChat.isClosed) _replayChat.add(m);
     } else if (!_reactions.isClosed) {
       _reactions.add(ReactionEvent(emoji: e.body, id: 'replay-${e.id}', name: e.name, replay: true));
     }
@@ -2762,7 +2762,6 @@ class WatchCubit extends Cubit<WatchState> {
     await _controlDenied.close();
     await _readyDone.close();
     await _notices.close();
-    await _replayChat.close();
     return super.close();
   }
 }

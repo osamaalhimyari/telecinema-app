@@ -9,8 +9,9 @@ import '../domain/entities/topcinema_series.dart';
 ///
 /// Walks the site exactly as a browser would to find seasons, episodes and
 /// movie pages. Runs in the app (like the Cinemeta datasource) rather than on
-/// the backend, because the deployed server's datacenter IP is blocked by
-/// topcinema while the phone's own network reaches it fine.
+/// the backend. The server does the same search (`resources/sources/topcinema`);
+/// which one goes first is a Settings choice, the other is its backup — see
+/// [TopcinemaRemoteDataSource].
 ///
 /// It deliberately stops at the *page url*. Turning that page into a playable
 /// MP4 is the server's job (`/api/topcinema/resolve`), because the file host
@@ -40,8 +41,26 @@ class TopcinemaScraper {
   /// 30x-redirects to the live one — so matching by brand keeps link extraction
   /// working across a rotation without a code change. Captures links whichever
   /// mirror served the page.
-  static final RegExp _linkRe =
-      RegExp(r'href="(https://(?:[\w-]+\.)*topcinemaa?\.(?:fan|com)/[^"]+)"');
+  ///
+  /// Links on the domain of the page itself count too, so a mirror the admin
+  /// adds on a brand new domain works without an app update.
+  static final RegExp _linkRe = RegExp(r'href="(https://([^/"]+)/[^"]+)"');
+  static final RegExp _brandHost = RegExp(r'(?:^|\.)topcine+ma+\.[a-z]{2,10}$', caseSensitive: false);
+
+  /// As many as a browser follows: an old address takes 13 hops to the live one.
+  static const _maxRedirects = 20;
+
+  /// Base domains the site's pages were really served from. The site redirects
+  /// by the visitor's country (`web6.topcinema.fan` inside Saudi Arabia,
+  /// `topcineema.com` outside it), so the links on a page may be on another
+  /// domain than the mirror that was asked for.
+  final _servedFrom = <String>{};
+
+  /// `example.com` for `web6.example.com` (the last two labels).
+  static String _baseDomain(String host) {
+    final parts = host.toLowerCase().split('.');
+    return parts.length <= 2 ? parts.join('.') : parts.sublist(parts.length - 2).join('.');
+  }
 
   /// Arabic season ordinals as they appear in the url (الموسم الاول … العاشر).
   static const _ordinals = [
@@ -74,7 +93,7 @@ class TopcinemaScraper {
     ];
     for (final url in candidates) {
       final html = await _get(url);
-      if (html != null && _looksLikeSeries(html, slug)) {
+      if (html != null && _looksLikeSeries(url, html, slug)) {
         return _parseSeries(url, html);
       }
     }
@@ -89,7 +108,7 @@ class TopcinemaScraper {
     final results = await _get('$base/?s=${Uri.encodeQueryComponent(slug.replaceAll('-', ' '))}');
     if (results == null) return null;
 
-    final series = _links(results).where((l) =>
+    final series = _links(results, base).where((l) =>
         l.dec.contains('/series/') && l.dec.contains('مسلسل-') && l.dec.contains(slug));
     for (final l in series) {
       final html = await _get(l.raw);
@@ -98,7 +117,7 @@ class TopcinemaScraper {
     }
 
     // Last resort: an episode result for this title → its slug → season page.
-    final ep = _links(results).firstWhereOrNull((l) =>
+    final ep = _links(results, base).firstWhereOrNull((l) =>
         l.dec.contains('الحلقة') && l.dec.contains('مسلسل-') && l.dec.contains(slug));
     final epSlug = ep == null ? null : _slugOf(ep.dec);
     if (epSlug != null) {
@@ -140,7 +159,7 @@ class TopcinemaScraper {
 
     final results = await _get('$host/?s=${Uri.encodeQueryComponent(slug.replaceAll('-', ' '))}');
     if (results != null) {
-      final film = _links(results)
+      final film = _links(results, host)
           .firstWhereOrNull((l) => l.dec.contains('فيلم-') && !l.dec.contains('الحلقة'));
       if (film != null && !candidates.contains(film.raw)) candidates.add(film.raw);
     }
@@ -149,8 +168,8 @@ class TopcinemaScraper {
 
   // ---- parsing -----------------------------------------------------------
 
-  bool _looksLikeSeries(String html, String slug) =>
-      _links(html).any((l) => _slugOf(l.dec) == slug && l.dec.contains('الحلقة'));
+  bool _looksLikeSeries(String url, String html, String slug) =>
+      _links(html, url).any((l) => _slugOf(l.dec) == slug && l.dec.contains('الحلقة'));
 
   TopcinemaSeries _parseSeries(String url, String html) {
     final slug = _slugOf(Uri.decodeFull(url));
@@ -159,7 +178,7 @@ class TopcinemaScraper {
     // Seasons — deduped by ordinal (the page links each season several times).
     final seenSeason = <String>{};
     final seasons = <TopcinemaSeason>[];
-    for (final l in _links(html)) {
+    for (final l in _links(html, url)) {
       if (!l.dec.contains('/series/') || !l.dec.contains('الموسم') || l.dec.contains('الحلقة')) {
         continue;
       }
@@ -178,7 +197,7 @@ class TopcinemaScraper {
     // Episodes — deduped, numbers read from the real urls.
     final seenEp = <String>{};
     final episodes = <TopcinemaEpisode>[];
-    for (final l in _links(html)) {
+    for (final l in _links(html, url)) {
       if (!l.dec.contains('الحلقة') || !l.dec.contains('مترجمة')) continue;
       if (_slugOf(l.dec) != slug) continue;
       if (seenEp.contains(l.raw)) continue;
@@ -202,11 +221,7 @@ class TopcinemaScraper {
   /// `topcinema_unavailable`.
   Future<String?> _get(String url, {String? referer}) async {
     try {
-      final res = await _client.get(
-        Uri.parse(url),
-        headers: {'User-Agent': _ua, 'Referer': ?referer},
-      ).timeout(_timeout);
-      return res.statusCode == 200 ? res.body : null;
+      return await _follow(Uri.parse(url), referer).timeout(_timeout);
     } on TimeoutException {
       throw const ServerException('topcinema_unavailable');
     } catch (_) {
@@ -214,9 +229,35 @@ class TopcinemaScraper {
     }
   }
 
-  List<({String raw, String dec})> _links(String html) {
+  /// GET following redirects by hand: `http` stops at 5 and does not tell which
+  /// address finally answered.
+  Future<String?> _follow(Uri start, String? referer) async {
+    var uri = start;
+    for (var hop = 0; hop <= _maxRedirects; hop++) {
+      final request = http.Request('GET', uri)
+        ..followRedirects = false
+        ..headers.addAll({'User-Agent': _ua, 'Referer': ?referer});
+      final res = await http.Response.fromStream(await _client.send(request));
+      final location = res.headers['location'];
+      if (res.statusCode >= 300 && res.statusCode < 400 && location != null) {
+        uri = uri.resolve(location);
+        continue;
+      }
+      if (res.statusCode != 200) return null;
+      _servedFrom.add(_baseDomain(uri.host));
+      return res.body;
+    }
+    throw const ServerException('topcinema_unavailable');
+  }
+
+  /// The site's own links in [html], the page served at [pageUrl].
+  List<({String raw, String dec})> _links(String html, String pageUrl) {
+    final site = _baseDomain(Uri.tryParse(pageUrl)?.host ?? '');
     final out = <({String raw, String dec})>[];
     for (final m in _linkRe.allMatches(html)) {
+      final linkHost = m.group(2)!;
+      final base = _baseDomain(linkHost);
+      if (!_brandHost.hasMatch(linkHost) && base != site && !_servedFrom.contains(base)) continue;
       final raw = m.group(1)!;
       String dec;
       try {

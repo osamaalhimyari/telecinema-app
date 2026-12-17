@@ -182,9 +182,10 @@ class RoomExtrasRemoteDataSource {
     if (!success) throw ServerException(message ?? 'error_unknown', serverMessage: message);
   }
 
-  /// [answer] `'coming'` / `'later'`, or null to withdraw.
-  Future<List<RsvpItem>> setRsvp(String slug, String? answer) async {
-    final res = await _api.post('/rooms/$slug/rsvp', data: {'answer': answer});
+  /// [change]: `answer` (`'coming'` / `'later'` / `'declined'`, null to
+  /// withdraw) and / or `note`. A missing field stays as it is.
+  Future<List<RsvpItem>> setRsvp(String slug, Map<String, String?> change) async {
+    final res = await _api.post('/rooms/$slug/rsvp', data: change);
     if (!res.success) {
       throw ServerException(res.message ?? 'error_unknown', serverMessage: res.message);
     }

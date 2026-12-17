@@ -11,6 +11,8 @@ import '/features/releases/presentation/bloc/releases_cubit.dart';
 import '/features/sources/data/datasources/sources_remote_datasource.dart';
 import '/features/sources/domain/entities/link_source.dart';
 import '/features/sources/presentation/widgets/source_picker.dart';
+import '/features/topcinema/data/datasources/topcinema_remote_datasource.dart';
+import '/features/topcinema/presentation/widgets/topcinema_picker_sheet.dart';
 import '/injections/injection.dart';
 import '/logic/localization/locale_cubit.dart';
 import '/routes/routes_names.dart';
@@ -304,8 +306,9 @@ class _DetailView extends StatelessWidget {
     );
 
     // One button per link source from Admin → Sources, in the admin's order.
-    // The magnet source is the torrent button (the phone's own search); the
-    // rest, TopCinema included, run on the server through the generic picker.
+    // The magnet source is the torrent button (the phone's own search) and
+    // TopCinema has its own picker (searches from the phone or the server, see
+    // Settings); the rest run on the server through the generic picker.
     return SafeArea(
       minimum: const EdgeInsets.fromLTRB(16, 8, 16, 12),
       child: _SourceButtons(
@@ -323,6 +326,7 @@ class _DetailView extends StatelessWidget {
   Future<void> _openSource(BuildContext context, DetailState state, LinkSource src) async {
     final name = state.detail?.name ?? initial?.name ?? '';
     if (name.isEmpty) return;
+    if (src.key == 'topcinema') return _openTopcinema(context, state);
     final year = RegExp(r'\d{4}').firstMatch(state.detail?.releaseInfo ?? initial?.releaseInfo ?? '')?.group(0);
     final pick = await pickFromSource(
       context,
@@ -373,6 +377,25 @@ class _DetailView extends StatelessWidget {
         'imdbId': _looksLikeImdbId(id) ? id : null,
         'thumbnail': state.detail?.poster ?? initial?.poster,
       },
+    );
+  }
+
+  /// Opens the standalone topcinema picker — completely separate from the
+  /// torrent flow above. Resolves a direct CDN link and creates a download room.
+  void _openTopcinema(BuildContext context, DetailState state) {
+    final name = state.detail?.name ?? initial?.name ?? '';
+    if (name.isEmpty) return;
+    showTopcinemaPicker(
+      context,
+      title: name,
+      isSeries: state.isSeries,
+      datasource: sl<TopcinemaRemoteDataSource>(),
+      category: state.isSeries ? 'series' : 'movies',
+      imdbId: id,
+      poster: state.detail?.poster ?? initial?.poster,
+      onPicked: pickMode
+          ? (url, roomName) => context.pop(<String, String>{'url': url, 'title': roomName})
+          : null,
     );
   }
 

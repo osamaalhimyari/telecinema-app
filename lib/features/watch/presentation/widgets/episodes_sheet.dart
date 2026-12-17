@@ -3,9 +3,14 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 
+import '/core/errors/exceptions.dart';
 import '/core/extensions/context_extensions.dart';
 import '/core/localization/translation_keys.dart';
+import '/features/topcinema/data/topcinema_next_episode.dart';
+import '/features/topcinema/presentation/widgets/topcinema_picker_sheet.dart';
+import '/injections/injection.dart';
 import '/routes/routes_names.dart';
+import '../../domain/entities/episode_number.dart';
 import '../../domain/entities/room_extras.dart';
 import '../bloc/watch_cubit.dart';
 import '../bloc/watch_state.dart';
@@ -80,6 +85,7 @@ class _EpisodesSheetState extends State<_EpisodesSheet> {
         final task = state.episodeTask;
         final episodes = state.episodes;
         final currentId = state.room?.currentEpisodeId;
+        final latest = canAdd ? _latestEpisode(state) : null;
 
         return SafeArea(
           child: ConstrainedBox(
@@ -147,6 +153,19 @@ class _EpisodesSheetState extends State<_EpisodesSheet> {
                 if (task != null) _TaskRow(task: task),
                 if (canAdd) ...[
                   const Divider(height: 1),
+                  // The episode after the latest one, without the steps.
+                  if (latest != null)
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(12, 8, 12, 0),
+                      child: FilledButton.icon(
+                        onPressed: task != null || _busy ? null : () => _addNext(cubit, latest),
+                        icon: const Icon(Icons.skip_next_rounded, size: 20),
+                        label: Text(
+                          context.tr(TranslationKeys.roomEpisodeAddNext).replaceAll('{episode}', latest.label),
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
+                    ),
                   // The show's own page: pick a link there and it comes back
                   // here as a new video.
                   if ((state.room?.imdbId ?? '').isNotEmpty)
@@ -196,6 +215,52 @@ class _EpisodesSheetState extends State<_EpisodesSheet> {
         );
       },
     );
+  }
+
+  /// The latest episode number in the videos' names, in a room linked to a
+  /// series; null when "Add the next episode" can't be offered.
+  static EpisodeNumber? _latestEpisode(WatchState state) {
+    final room = state.room;
+    if (room == null || (room.imdbId ?? '').isEmpty || room.category == 'movies') return null;
+    final names = state.episodes.isEmpty ? [room.name] : state.episodes.map((e) => e.title);
+    return EpisodeNumber.latest(names);
+  }
+
+  /// Finds the episode after [after] on "Direct download", then shows its
+  /// qualities with the name; the picked one is downloaded at once.
+  Future<void> _addNext(WatchCubit cubit, EpisodeNumber after) async {
+    final room = cubit.state.room;
+    if (room == null) return;
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
+    NextEpisodeFound found;
+    try {
+      found = await sl<TopcinemaNextEpisode>().find(
+        imdbId: room.imdbId ?? '',
+        showNames: [after.showName, EpisodeNumber.parse(room.name)?.showName ?? room.name],
+        season: after.season,
+        episode: after.episode,
+      );
+    } catch (e) {
+      if (mounted) {
+        setState(() {
+          _busy = false;
+          _error = e is ServerException ? e.message : TranslationKeys.topcinemaUnavailable;
+        });
+      }
+      return;
+    }
+    if (!mounted) return;
+    setState(() => _busy = false);
+    final picked = await showNextEpisodeDialog(
+      context,
+      title: after.withNumber(season: found.season, episode: found.episode),
+      sources: found.sources,
+    );
+    if (picked == null || !mounted) return;
+    await _run(() => cubit.addEpisodeLink(picked.url, title: picked.title));
   }
 
   Future<void> _addFile(WatchCubit cubit) async {

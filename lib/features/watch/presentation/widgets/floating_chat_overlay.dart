@@ -7,18 +7,23 @@ import '/core/localization/translation_keys.dart';
 import '/core/shared/user_avatar.dart';
 import '../../domain/entities/chat_message.dart';
 
-/// Live chat overlay for the fullscreen player: each incoming message floats in
+/// Live chat over the video (fullscreen, PiP, and portrait while the chat is
+/// closed): each incoming message floats in
 /// at the bottom-left, lingers, then fades out — so viewers can follow the chat
 /// without the (hidden) messages panel. Fed by `WatchCubit.incomingChat`.
 class FloatingChatOverlay extends StatefulWidget {
   const FloatingChatOverlay({
     super.key,
     required this.stream,
+    this.shouldShow,
     this.maxVisible = 5,
     this.bottomPadding = 72,
   });
 
   final Stream<ChatMessage> stream;
+
+  /// Asked for each message as it arrives; null shows every message.
+  final bool Function(ChatMessage message)? shouldShow;
 
   /// Bubbles shown at once (fewer on the short portrait player).
   final int maxVisible;
@@ -44,6 +49,7 @@ class _FloatingChatOverlayState extends State<FloatingChatOverlay> {
     // Float text messages and voice notes (a voice note has no text — show a
     // "🎤 Voice message" notice instead), but never a genuinely empty message.
     if (!mounted || (m.text.isEmpty && !m.isVoice)) return;
+    if (!(widget.shouldShow?.call(m) ?? true)) return;
     setState(() {
       _items.add(_ChatBubble(key: UniqueKey(), message: m, onDone: _remove));
       if (_items.length > widget.maxVisible) _items.removeAt(0);

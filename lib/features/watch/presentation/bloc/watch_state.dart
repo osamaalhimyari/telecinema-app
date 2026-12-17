@@ -283,7 +283,7 @@ class WatchState extends Equatable {
   /// What this viewer may do: everything for the host; otherwise their own
   /// set from `room_host`, else "all members". An older server sends no
   /// privileges (or none arrived yet): playback follows host-only, the
-  /// general subtitle is open to everyone, adding/editing is the host's.
+  /// general subtitle is open to everyone, adding/editing/deleting is the host's.
   bool can(RoomAction action) {
     if (isHost) return true;
     final p = permissions;

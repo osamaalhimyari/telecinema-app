@@ -9,6 +9,7 @@ import 'package:flutter/material.dart';
 import '/core/auth/auth_session.dart';
 import '/core/network/api_client.dart';
 import '/logic/storage/key_value_storage.dart';
+import 'invite_notification.dart';
 
 /// Push notifications (Firebase Cloud Messaging): a room created in one of the
 /// user's groups, and invites to watch.
@@ -20,7 +21,8 @@ import '/logic/storage/key_value_storage.dart';
 ///
 /// The system shows a notification itself while the app is in the background.
 /// In the foreground Firebase shows nothing, so [messengerKey] shows it as an
-/// in-app banner. Pressing either opens the room through [openRoom].
+/// in-app banner. Pressing either opens the room through [openRoom]. An invite
+/// on Android is drawn by [InviteNotification] instead, to be answered there.
 class PushService extends ChangeNotifier {
   PushService(this._api, this._storage);
 
@@ -63,6 +65,12 @@ class PushService extends ChangeNotifier {
     _started = true;
     FirebaseMessaging.onMessage.listen(_showForeground);
     FirebaseMessaging.onMessageOpenedApp.listen(_open);
+    if (Platform.isAndroid) {
+      InviteNotification.start((slug) {
+        WidgetsBinding.instance.addPostFrameCallback((_) => openRoom?.call(slug));
+        WidgetsBinding.instance.scheduleFrame();
+      }).catchError((Object e) => debugPrint('Invite notifications failed: $e'));
+    }
     // Opened from a notification while the app was closed.
     FirebaseMessaging.instance.getInitialMessage().then((m) {
       if (m == null) return;
@@ -129,6 +137,7 @@ class PushService extends ChangeNotifier {
           'token': token,
           'platform': Platform.isIOS ? 'ios' : 'android',
           'lang': language(),
+          'actions': Platform.isAndroid,
         },
       );
       if (res.success) _registered = token;
@@ -180,6 +189,10 @@ class PushService extends ChangeNotifier {
   }
 
   void _showForeground(RemoteMessage m) {
+    if (InviteNotification.isInvite(m)) {
+      InviteNotification.show(m.data);
+      return;
+    }
     if (_release(m) != null) onRelease?.call();
     final n = m.notification;
     final messenger = messengerKey.currentState;

@@ -7,8 +7,10 @@ import 'package:go_router/go_router.dart';
 import '/core/errors/exceptions.dart';
 import '/core/extensions/context_extensions.dart';
 import '/core/localization/translation_keys.dart';
+import '/injections/injection.dart';
 import '/routes/routes_names.dart';
 import '../../data/datasources/topcinema_remote_datasource.dart';
+import '../../data/topcinema_next_episode.dart';
 import '../../domain/entities/topcinema_host.dart';
 import '../../domain/entities/topcinema_source.dart';
 import '../bloc/topcinema_seasons/topcinema_seasons_cubit.dart';
@@ -36,9 +38,15 @@ Future<void> showTopcinemaPicker(
   /// Create Room screen.
   void Function(String url, String roomName)? onPicked,
 }) async {
-  void done(_TopcinemaChoice choice) => onPicked != null
-      ? onPicked(choice.source.url, choice.roomName)
-      : _openCreateRoom(context, choice, category, imdbId, poster);
+  void done(_TopcinemaChoice choice) {
+    // Remembered for "Add the next episode" in this show's rooms.
+    if (isSeries && imdbId != null) {
+      sl<TopcinemaNextEpisode>().remember(imdbId, name: choice.searchName ?? '', host: choice.host ?? '');
+    }
+    onPicked != null
+        ? onPicked(choice.source.url, choice.roomName)
+        : _openCreateRoom(context, choice, category, imdbId, poster);
+  }
 
   // One field takes either the name or a pasted topcinema link (movie, episode
   // or series/season page) — only one is needed.
@@ -176,7 +184,9 @@ Future<_TopcinemaChoice?> _fromLink(
     }
   }
   final source = await _showQualityDialog(context, roomName, sources);
-  return source == null ? null : _TopcinemaChoice(source, roomName);
+  return source == null
+      ? null
+      : _TopcinemaChoice(source, roomName, searchName: slug, host: Uri.tryParse(link)?.origin);
 }
 
 /// Arabic season ordinals as they appear in topcinema urls.
@@ -187,9 +197,13 @@ const _seasonOrdinals = [
 
 /// The chosen source plus the room name to create (carries the episode label).
 class _TopcinemaChoice {
-  const _TopcinemaChoice(this.source, this.roomName);
+  const _TopcinemaChoice(this.source, this.roomName, {this.searchName, this.host});
   final TopcinemaSource source;
   final String roomName;
+
+  /// The name and mirror that found a series (remembered for the next episode).
+  final String? searchName;
+  final String? host;
 }
 
 String _pad(int n) => n.toString().padLeft(2, '0');
@@ -369,7 +383,8 @@ class _SeasonsView extends StatelessWidget {
 
   /// Final: a quality was chosen → return it so a download room is created.
   void _pickQuality(BuildContext context, TopcinemaSource source) {
-    final state = context.read<TopcinemaSeasonsCubit>().state;
+    final cubit = context.read<TopcinemaSeasonsCubit>();
+    final state = cubit.state;
     final season = state.selectedSeason;
     final episode = state.selectedEpisode;
     final label = episode != null
@@ -378,7 +393,15 @@ class _SeasonsView extends StatelessWidget {
               : 'E${_pad(episode.number)}')
         : '';
     final roomName = label.isEmpty ? title : '$title — $label';
-    Navigator.of(context).pop(_TopcinemaChoice(source, roomName));
+    final startUrl = cubit.startUrl;
+    Navigator.of(context).pop(
+      _TopcinemaChoice(
+        source,
+        roomName,
+        searchName: cubit.name,
+        host: cubit.host ?? (startUrl == null ? null : Uri.tryParse(startUrl)?.origin),
+      ),
+    );
   }
 
   @override
@@ -551,6 +574,55 @@ Future<TopcinemaSource?> _showQualityDialog(
                 children: [
                   for (final s in sources)
                     _qualityTile(dialogContext, s, () => Navigator.of(dialogContext).pop(s)),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(dialogContext).pop(),
+          child: Text(context.tr(TranslationKeys.cancel)),
+        ),
+      ],
+    ),
+  );
+}
+
+/// "Add the next episode": the name (editable) and the qualities in one
+/// window. Returns the picked link and name, or null when closed.
+Future<({String url, String title})?> showNextEpisodeDialog(
+  BuildContext context, {
+  required String title,
+  required List<TopcinemaSource> sources,
+}) {
+  final name = TextEditingController(text: title);
+  return showDialog<({String url, String title})>(
+    context: context,
+    builder: (dialogContext) => AlertDialog(
+      title: Text(context.tr(TranslationKeys.chooseQuality)),
+      contentPadding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+      content: SizedBox(
+        width: double.maxFinite,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            TextField(
+              controller: name,
+              maxLength: 120,
+              decoration: InputDecoration(labelText: context.tr(TranslationKeys.roomEpisodeTitleHint)),
+            ),
+            Flexible(
+              child: ListView(
+                shrinkWrap: true,
+                children: [
+                  for (final s in sources)
+                    _qualityTile(dialogContext, s, () {
+                      final t = name.text.trim();
+                      Navigator.of(dialogContext).pop((url: s.url, title: t.isEmpty ? title : t));
+                    }),
                 ],
               ),
             ),

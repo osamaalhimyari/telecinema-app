@@ -226,6 +226,7 @@ const Map<String, String> enUs = {
   TranslationKeys.subtitleTimingHint:
       'Shift the subtitle if it runs before or after the scene.',
   TranslationKeys.subtitleShow: 'Show subtitles',
+  TranslationKeys.directSearchOnServer: 'Direct download: search from the server',
   TranslationKeys.subtitleHide: 'Hide subtitles',
   TranslationKeys.subtitleThisDevice: 'On this device only',
   TranslationKeys.subtitleBackground: 'Background',
@@ -521,6 +522,9 @@ const Map<String, String> enUs = {
   TranslationKeys.roomEpisodeAddFile: 'Add from file',
   TranslationKeys.roomEpisodeAddLink: 'Add from link',
   TranslationKeys.roomEpisodeAddFromShow: 'Get it from the show page',
+  TranslationKeys.roomEpisodeAddNext: 'Add the episode after {episode}',
+  TranslationKeys.topcinemaNoNewerEpisode: 'No newer episode yet.',
+  TranslationKeys.topcinemaShowNotFound: "Couldn't find this show. Add one episode with \"Get it from the show page\", then this button works.",
   TranslationKeys.roomEpisodeTitleHint: 'Title (optional)',
   TranslationKeys.roomEpisodeLinkHint: 'Video link',
   TranslationKeys.roomEpisodeAddConfirm: 'Add',
@@ -564,7 +568,11 @@ const Map<String, String> enUs = {
   TranslationKeys.roomScheduleNone: 'No watch time set',
   TranslationKeys.roomRsvpComing: 'Coming',
   TranslationKeys.roomRsvpLater: 'Later',
-  TranslationKeys.roomRsvpNobody: 'No one confirmed yet',
+  TranslationKeys.roomRsvpDeclined: 'Can\'t come',
+  TranslationKeys.roomRsvpWaiting: 'No answer yet',
+  TranslationKeys.roomRsvpNote: 'Add a note',
+  TranslationKeys.roomRsvpNoteHint: 'Write a note (optional)',
+  TranslationKeys.roomRsvpTitle: 'Invite answers',
 
   // [app-groups keys]
   TranslationKeys.muteGroup: 'Mute group notifications',
