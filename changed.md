@@ -1,97 +1,67 @@
 # 🎬 التغييرات
 
-## 🚀 الإصدار 1.0.5 (build 22)
+## 🎥 كاميرات الغرفة
 
-> ⚠️ **مهم:** هذه النسخة تحتاج رفع السيرفر الجديد أولاً (شاشة الصلاحيات وروابط TopCinema والرد على الدعوات تحتاج السيرفر الجديد).
+> ⚠️ **مهم:** هذه الميزة تحتاج رفع السيرفر الجديد أولاً (الفرع `video-call`).
 
-### 🌍 TopCinema خارج السعودية
-- 🛠️ إصلاح: إنشاء غرفة من «تحميل مباشر» كان يعمل فقط في السعودية أو مع VPN.
-- 🌐 الموقع يحوّل الزائر إلى عنوان مختلف حسب بلده، والتطبيق صار يتبع هذا التحويل.
-- 🔁 البحث يبدأ من السيرفر، وإذا لم يجد نتيجة يبحث الجوال تلقائياً.
-- ⚙️ خيار جديد في **الإعدادات**: **التحميل المباشر: البحث من السيرفر** (مفعّل افتراضياً، وإذا أغلقته يبدأ البحث من الجوال).
+### 📷 الكاميرا
+- 🎥 زر جديد لتشغيل الكاميرا، منفصل عن المايك.
+- 👥 حتى 4 كاميرات في نفس الوقت في الغرفة.
+- ⚡ الصورة تمر عبر سيرفرك مثل الصوت، وكرت الفيديو في الجوال يضغطها، فهي خفيفة (حوالي 0.15 ميغابت في الثانية لكل كاميرا).
+- 🔄 زر **تبديل الكاميرا** (الأمامية / الخلفية) من قائمة كاميرتك.
+- 📴 الكاميرا تُطفأ عند الخروج من التطبيق أو من الغرفة.
 
-### 🔐 صلاحيات الأعضاء
-- 👑 منشئ الغرفة يحدد ماذا يستطيع كل عضو أن يفعل: القائمة ← **الصلاحيات**.
-- 🎚️ خمس صلاحيات لكل عضو: **التشغيل**، **إضافة فيديوهات وحلقات**، **تعديل وحذف الفيديوهات والحلقات**، **الترجمة العامة**، **حذف الغرفة**.
-- 👥 سطر **كل الأعضاء** يغيّر الصلاحية للجميع مرة واحدة.
-- ⚡ التغيير يصل لكل من في الغرفة فوراً بدون إعادة فتحها.
-- 🔒 بشكل افتراضي: التشغيل والترجمة العامة مفعّلة، والإضافة والتعديل لمنشئ الغرفة فقط، وحذف الغرفة لمنشئها ومالك المجموعة.
+### 📱 الوضع العمودي
+- 🎞️ الكاميرات تظهر في صف تحت الفيلم والمحادثة مفتوحة.
+- 💬 زر **إخفاء المحادثة**: الكاميرات تأخذ مكان المحادثة.
+- 🔲 زر **مكالمة كاملة**: الكاميرات تملأ الشاشة والفيلم يصغر في الأعلى.
+- 😀 الأزرار والإيموجي تبقى في مكانها ولا تغطيها الكاميرات.
 
-### 📨 الرد على الدعوة
-- ✅ العضو المدعو يختار **سأحضر** أو **لن أحضر** أو **لاحقاً** داخل الغرفة، ويكتب ملاحظة إذا أراد.
-- 🔔 في Android يرد من الإشعار نفسه: **سأحضر**، **لن أحضر**، **إضافة ملاحظة**، بدون فتح التطبيق.
-- 👀 داخل الغرفة ترى رد كل عضو وملاحظته، ومن لم يرد بعد.
+### 📺 الوضع الأفقي
+- ↔️ الفيلم في جهة والكاميرات في الجهة الأخرى، نصف لكل منهما.
+- 🖐️ اسحب الخط بينهما لتكبير أو تصغير الكاميرات.
+- 🙈 زر لإخفاء الكاميرات، وزر **الكاميرات (3)** لإظهارها مرة أخرى.
+- 🔲 **مكالمة كاملة**: الكاميرات تأخذ معظم الشاشة.
+- 🎛️ أزرار الفيلم والإيموجي تبقى في جهة الفيلم، وزر الكاميرا داخل قائمة الأزرار.
 
-### ⏭️ إضافة الحلقة التالية بضغطة
-- 🎬 في قائمة الحلقات زر جديد: **إضافة الحلقة بعد S01E01**.
-- ⚡ يفتح الجودات مباشرة مع حقل الاسم، واختيار الجودة يبدأ التحميل.
-- 🔢 يحسب الحلقة التالية بنفسه: S01E01 ← S01E02، وبعد آخر حلقة في الموسم ← S02E01.
-- 🧠 يتذكر اسم المسلسل والرابط الذي اخترته في «التحميل المباشر»، فلا تعيد الخطوات.
-- ↩️ الأزرار القديمة باقية لإضافة حلقة مختلفة.
+### 👆 لكل كاميرا
+- 🔍 اضغط على الكاميرا: **تكبير** أو **إخفاء (عندي فقط)**.
+- 👁️ الكاميرا المخفية لا تُرسل لجوالك، فلا تستهلك بيانات.
 
-### 📱 الرسائل في الوضع العمودي
-- 💭 عندما تكون المحادثة مصغّرة أو تكون في صفحة المشاهدين، تظهر الرسائل الجديدة فوق الفيديو مثل الوضع الأفقي.
-
-### 💬 ترجمة خاصة بك
-- 🙋 اختر ترجمة **لي فقط**: من البحث أو من ملف `.srt` / `.vtt`. تظهر على جهازك فقط ولا تُحفظ على السيرفر.
-- ↩️ **استخدام الترجمة العامة** يرجعك لترجمة الغرفة.
-- 💾 **حفظ ملف الترجمة** يحفظ الترجمة الظاهرة على جهازك.
-- 🔤 ملفات الترجمة العربية القديمة (Windows-1256) تظهر بشكل صحيح.
-
-### 🙈 إخفاء الترجمة وخلفيتها
-- 👁️ القائمة ← **إخفاء الترجمة** / **إظهار الترجمة**.
-- ⬛ إعدادات الترجمة ← **الخلفية**: بدون، أسود شفاف، أسود.
-- 📱 الاختيار لجهازك فقط ويبقى محفوظاً.
-
-### 🏷️ اسم الفيديو
-- 🎞️ في الغرف ذات الفيديو الواحد يظهر اسم الملف بجانب اسم الغرفة أيضاً.
+### ⚙️ لوحة التحكم
+- 🛠️ قسم جديد **كاميرات الغرفة**: تشغيل أو إيقاف الكاميرات، وعدد الكاميرات في الغرفة (من 1 إلى 8، الافتراضي 4).
 
 ---
 
 # 🎬 Changes
 
-## 🚀 Version 1.0.5 (build 22)
+## 🎥 Room cameras
 
-> ⚠️ **Important:** This build needs the new server uploaded first (the Privileges screen, the TopCinema links and the invite answers need the new server).
+> ⚠️ **Important:** This feature needs the new server uploaded first (branch `video-call`).
 
-### 🌍 TopCinema outside Saudi Arabia
-- 🛠️ Fix: creating a room from "Direct download" worked only in Saudi Arabia or with a VPN.
-- 🌐 The site sends visitors to a different address by country; the app now follows it.
-- 🔁 The server searches first; when it finds nothing, the phone searches automatically.
-- ⚙️ New option in **Settings**: **Direct download: search from the server** (on by default; turn it off to search from the phone first).
+### 📷 The camera
+- 🎥 A new button turns on your camera, separate from the mic.
+- 👥 Up to 4 cameras at once in a room.
+- ⚡ The picture goes through your own server like the voice, and the phone's video chip compresses it, so it is light (about 0.15 Mbit/s per camera).
+- 🔄 **Switch camera** (front / back) from your camera's menu.
+- 📴 The camera turns off when you leave the app or the room.
 
-### 🔐 Member privileges
-- 👑 The room's creator chooses what each member can do: menu → **Privileges**.
-- 🎚️ Five privileges per member: **Playback**, **Add videos & episodes**, **Edit / delete videos & episodes**, **General subtitle**, **Delete room**.
-- 👥 The **All members** row changes a privilege for everyone at once.
-- ⚡ Changes reach everyone in the room at once, without reopening it.
-- 🔒 By default: playback and the general subtitle are on; adding and editing stay with the creator, and deleting the room with the creator and the group owner.
+### 📱 Vertical view
+- 🎞️ Cameras show in a row under the movie while the chat is open.
+- 💬 **Hide the chat** button: the cameras take the chat's space.
+- 🔲 **Full call** button: the cameras fill the screen and the movie gets small at the top.
+- 😀 The buttons and emojis stay in place; the cameras never cover them.
 
-### 📨 Answering an invite
-- ✅ An invited member picks **Coming**, **Can't come** or **Later** in the room, and can write a note.
-- 🔔 On Android they can answer from the notification itself: **Coming**, **Can't come**, **Add a note**, without opening the app.
-- 👀 In the room you see each member's answer and note, and who has not answered yet.
+### 📺 Horizontal view
+- ↔️ The movie on one side, the cameras on the other, half each.
+- 🖐️ Drag the line between them to make the cameras bigger or smaller.
+- 🙈 A button hides the cameras, and **Cameras (3)** brings them back.
+- 🔲 **Full call**: the cameras take most of the screen.
+- 🎛️ The movie's buttons and emojis stay on the movie side; the camera button is in the control stack.
 
-### ⏭️ Add the next episode in one tap
-- 🎬 A new button in the episodes list: **Add the episode after S01E01**.
-- ⚡ It opens the qualities at once with the name field; picking a quality starts the download.
-- 🔢 It works out the next episode: S01E01 → S01E02, and after a season's last episode → S02E01.
-- 🧠 It remembers the show's name and the link you picked in "Direct download", so the steps are skipped.
-- ↩️ The old buttons stay, to add a different episode.
+### 👆 Each camera
+- 🔍 Tap a camera: **Make big** or **Hide (for me only)**.
+- 👁️ A hidden camera is not sent to your phone, so it uses no data.
 
-### 📱 Messages in the vertical view
-- 💭 When the chat is made small, or you are on the Viewers tab, new messages show over the video, as in the horizontal view.
-
-### 💬 Your own subtitle
-- 🙋 Pick a subtitle **For me only**: from the search or from an `.srt` / `.vtt` file. It shows on your device only and is not saved on the server.
-- ↩️ **Use the general subtitle** goes back to the room's subtitle.
-- 💾 **Save subtitle file** saves the subtitle now on screen to your device.
-- 🔤 Old Arabic subtitle files (Windows-1256) show correctly.
-
-### 🙈 Hide subtitles and their background
-- 👁️ Menu → **Hide subtitles** / **Show subtitles**.
-- ⬛ Subtitle settings → **Background**: None, See-through black, Black.
-- 📱 The choice is for your device only and is remembered.
-
-### 🏷️ Video name
-- 🎞️ In rooms with a single video, the file name now shows beside the room name too.
+### ⚙️ Admin
+- 🛠️ New **Room cameras** section: turn cameras on or off, and how many per room (1 to 8, default 4).
