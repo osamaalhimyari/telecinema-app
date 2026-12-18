@@ -28,6 +28,7 @@ import '../widgets/presence_notices.dart';
 import '../widgets/ready_check_widgets.dart';
 import '../widgets/resume_prompt.dart';
 import '../widgets/video_surface.dart';
+import 'room_page.dart' show FullscreenRoomMenu;
 import '/features/cache/data/cache_manager.dart';
 import '/features/cache/presentation/widgets/download_button.dart';
 import '/features/rooms/domain/entities/room.dart';
@@ -194,6 +195,9 @@ class _FullscreenView extends StatelessWidget {
                                 const FullscreenLockButton(),
                                 // Save offline, as in the vertical view.
                                 const _FullscreenDownload(),
+                                // The room's ⋮ menu from the vertical top bar.
+                                const SizedBox(height: 10),
+                                const FullscreenRoomMenu(),
                               ],
                             ),
                           ),

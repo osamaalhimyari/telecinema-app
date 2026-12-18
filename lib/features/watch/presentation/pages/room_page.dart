@@ -727,9 +727,46 @@ class _RoomScaffold extends StatelessWidget {
 
 /// Per-room actions: resync / change source / subtitle (embed rooms) and
 /// delete (user-created rooms).
+/// The room's ⋮ menu in the fullscreen control stack, as a dark round button.
+class FullscreenRoomMenu extends StatelessWidget {
+  const FullscreenRoomMenu({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return BlocBuilder<WatchCubit, WatchState>(
+      buildWhen: (a, b) =>
+          a.room != b.room ||
+          a.subtitleUrl != b.subtitleUrl ||
+          a.hostUserIds != b.hostUserIds ||
+          a.permissions != b.permissions ||
+          a.personalSubtitle != b.personalSubtitle ||
+          a.myUserId != b.myUserId ||
+          a.replayOn != b.replayOn ||
+          a.subtitleLook != b.subtitleLook ||
+          a.episodes.isEmpty != b.episodes.isEmpty,
+      builder: (context, state) => _RoomMenu(state: state, fullscreen: true),
+    );
+  }
+}
+
 class _RoomMenu extends StatelessWidget {
-  const _RoomMenu({required this.state});
+  const _RoomMenu({required this.state, this.fullscreen = false});
   final WatchState state;
+
+  /// Opened from fullscreen: a dark round button, and leaving closes the
+  /// fullscreen view and the room together.
+  final bool fullscreen;
+
+  /// Leaves the room page (and the fullscreen view on top of it, if open).
+  void _leave(BuildContext context) {
+    if (!fullscreen) {
+      if (context.canPop()) context.pop();
+      return;
+    }
+    final nav = Navigator.of(context);
+    nav.pop();
+    if (nav.canPop()) nav.pop();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -738,7 +775,19 @@ class _RoomMenu extends StatelessWidget {
     final canMove = _moveTargets(room).isNotEmpty;
     final manager = _isManager(room);
     return PopupMenuButton<String>(
+      tooltip: fullscreen ? context.tr(TranslationKeys.roomOptions) : null,
       onSelected: (value) => _handle(context, cubit, value),
+      child: fullscreen
+          ? Container(
+              width: 38,
+              height: 38,
+              decoration: BoxDecoration(
+                color: Colors.black.withValues(alpha: 0.45),
+                shape: BoxShape.circle,
+              ),
+              child: const Icon(Icons.more_vert_rounded, size: 20, color: Colors.white),
+            )
+          : null,
       itemBuilder: (context) => [
         if (state.isExternal) ...[
           PopupMenuItem(
@@ -952,7 +1001,7 @@ class _RoomMenu extends StatelessWidget {
       case 'volume':
         await _volumeSheet(context, cubit);
       case 'leave':
-        if (context.canPop()) context.pop();
+        _leave(context);
       case 'source':
         await _changeSource(context, cubit);
       case 'subtitle':
@@ -1460,7 +1509,7 @@ class _RoomMenu extends StatelessWidget {
     );
     if (!context.mounted) return;
     if (error == null) {
-      if (context.canPop()) context.pop();
+      _leave(context);
     } else {
       context.showSnack(context.tr(error));
     }

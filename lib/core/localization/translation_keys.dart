@@ -236,6 +236,7 @@ class TranslationKeys {
   static const holdToTalk = 'hold_to_talk';
   static const tapToTalk = 'tap_to_talk';
   static const speaking = 'speaking';
+  static const roomOptions = 'roomOptions';
   static const micPermissionDenied = 'mic_permission_denied';
 
   // Per-user touch lock (disables the video's tap layer; emoji/chat/mic stay on)
