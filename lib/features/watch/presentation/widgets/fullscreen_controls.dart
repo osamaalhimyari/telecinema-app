@@ -4,6 +4,8 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '/core/extensions/context_extensions.dart';
 import '/core/localization/translation_keys.dart';
+import '/injections/injection.dart' show sl;
+import '/logic/storage/key_value_storage.dart';
 import '../bloc/voice/voice_cubit.dart';
 import '../bloc/voice/voice_state.dart';
 import '../bloc/watch_cubit.dart';
@@ -166,6 +168,88 @@ class FullscreenSpeakingIndicator extends StatelessWidget {
           ),
         );
       },
+    );
+  }
+}
+
+/// Who is talking, as a small dot at the bottom of the video that is always
+/// there: grey when nobody talks, green while someone does. Tapping it shows or
+/// hides the names beside it; the choice is kept on this phone.
+class SpeakingDot extends StatelessWidget {
+  const SpeakingDot({super.key});
+
+  static const _storageKey = 'speaking_names_shown';
+
+  /// Shared by the room and the fullscreen view, read once from storage.
+  static final ValueNotifier<bool> _shown = ValueNotifier<bool>(
+    sl<KeyValueStorage>().getBool(_storageKey) ?? true,
+  );
+
+  void _toggle() {
+    _shown.value = !_shown.value;
+    sl<KeyValueStorage>().setBool(_storageKey, _shown.value);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return BlocBuilder<VoiceCubit, VoiceState>(
+      buildWhen: (a, b) => a.speakers != b.speakers,
+      builder: (context, state) => ValueListenableBuilder<bool>(
+        valueListenable: _shown,
+        builder: (context, shown, _) {
+          final talking = state.speakers.isNotEmpty;
+          final names = state.speakers.values.where((n) => n.isNotEmpty).join(', ');
+          final label = names.isEmpty
+              ? context.tr(TranslationKeys.speaking)
+              : '$names ${context.tr(TranslationKeys.speaking)}';
+          final dot = Container(
+            width: 10,
+            height: 10,
+            decoration: BoxDecoration(
+              color: talking ? context.semantic.success : Colors.white54,
+              shape: BoxShape.circle,
+              border: Border.all(color: Colors.black45),
+            ),
+          );
+          return GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onTap: _toggle,
+            child: Padding(
+              padding: const EdgeInsets.all(8),
+              child: AnimatedSize(
+                duration: const Duration(milliseconds: 150),
+                child: shown && talking
+                    ? Container(
+                        constraints: BoxConstraints(
+                          maxWidth: MediaQuery.sizeOf(context).width * 0.7,
+                        ),
+                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                        decoration: BoxDecoration(
+                          color: Colors.black.withValues(alpha: 0.5),
+                          borderRadius: BorderRadius.circular(99),
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            dot,
+                            const SizedBox(width: 6),
+                            Flexible(
+                              child: Text(
+                                label,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(color: Colors.white, fontSize: 12),
+                              ),
+                            ),
+                          ],
+                        ),
+                      )
+                    : dot,
+              ),
+            ),
+          );
+        },
+      ),
     );
   }
 }

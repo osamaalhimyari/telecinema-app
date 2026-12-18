@@ -2,6 +2,8 @@
     <!-- Realtime sync + video streaming need the network; push-to-talk needs the mic. -->
     <uses-permission android:name="android.permission.INTERNET"/>
     <uses-permission android:name="android.permission.RECORD_AUDIO"/>
+    <!-- Reaction vibrations use the vibration motor (granted at install). -->
+    <uses-permission android:name="android.permission.VIBRATE"/>
     <!-- In-app updates: let the app launch the system installer for the downloaded APK. -->
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES"/>
     <!-- "Save to device" (cached videos list) on Android 9 and older, which

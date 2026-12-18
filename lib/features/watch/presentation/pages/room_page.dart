@@ -56,6 +56,7 @@ import '../widgets/episode_nav_buttons.dart';
 import '../widgets/episodes_sheet.dart';
 import '../widgets/floating_chat_overlay.dart';
 import '../widgets/floating_reactions.dart';
+import '../widgets/fullscreen_controls.dart' show SpeakingDot;
 import '../widgets/hand_widgets.dart';
 import '../widgets/permissions_sheet.dart';
 import '../widgets/player_stage.dart';
@@ -568,6 +569,14 @@ class _RoomScaffold extends StatelessWidget {
                             ),
                             const ResumePrompt(),
                             const ReadyCheckPanel(),
+                            // Who is talking: a dot above the seek bar (tap
+                            // shows or hides the names).
+                            const Positioned(
+                              left: 0,
+                              right: 0,
+                              bottom: 40,
+                              child: Center(child: SpeakingDot()),
+                            ),
                           ],
                         ),
                       ),
