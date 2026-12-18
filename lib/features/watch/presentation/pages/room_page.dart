@@ -525,8 +525,11 @@ class _RoomScaffold extends StatelessWidget {
                   final fullCall = divider.fullCall && camerasOn;
                   // Chat hidden or full call: the cameras take the chat's space.
                   final camerasFill = fullCall || divider.chatHidden;
+                  final minHeight = context
+                      .read<ChatDividerCubit>()
+                      .minHeightFor(camerasFill: camerasFill && camerasOn);
                   final minFraction =
-                      (ChatDividerCubit.minBottomHeight / availableHeight)
+                      (minHeight / availableHeight)
                           .clamp(0.0, ChatDividerCubit.maxFraction);
                   final clampedFraction = divider.fraction.clamp(
                     minFraction,
@@ -594,6 +597,7 @@ class _RoomScaffold extends StatelessWidget {
                             ((bottomHeight - details.delta.dy) /
                                 availableHeight),
                             availableHeight: availableHeight,
+                            minHeight: minHeight,
                           );
                         },
                         child: Container(
@@ -648,13 +652,13 @@ class _RoomScaffold extends StatelessWidget {
                                     mainAxisSize: MainAxisSize.min,
                                     children: [
                                       const CameraButton(),
+                                      // The mic sits beside the camera.
+                                      const VoiceButton(),
                                       const FullCallButton(),
                                       const ChatToggleButton(),
                                       const HandRaiseButton(),
                                       const ReadyCheckButton(),
                                       const EpisodeNavButtons(),
-                                      const VoiceButton(),
-                                      const SizedBox(width: 4),
                                       const MemeBoardButton(),
                                       const SizedBox(width: 4),
                                       const BookmarkButton(),

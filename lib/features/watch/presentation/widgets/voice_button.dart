@@ -6,7 +6,7 @@ import '/core/localization/translation_keys.dart';
 import '../bloc/voice/voice_cubit.dart';
 import '../bloc/voice/voice_state.dart';
 
-/// Tap-to-talk control. Tap once to open the mic — the room hears you live as
+/// Tap-to-talk control (a small mic icon). Tap once to open the mic — the room hears you live as
 /// you speak (live talk); tap again to close it.
 class VoiceButton extends StatelessWidget {
   const VoiceButton({super.key});
@@ -20,38 +20,16 @@ class VoiceButton extends StatelessWidget {
       builder: (context, state) {
         final cubit = context.read<VoiceCubit>();
         final active = state.micActive;
-        return GestureDetector(
-          onTap: () =>
+        // A small round mic button, the same size as the camera button.
+        return IconButton(
+          tooltip: context.tr(TranslationKeys.tapToTalk),
+          onPressed: () =>
               cubit.state.micActive ? cubit.stopTalking() : cubit.startTalking(),
-          child: AnimatedContainer(
-            duration: const Duration(milliseconds: 150),
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-            decoration: BoxDecoration(
-              color: active ? context.semantic.success : context.colors.surface,
-              borderRadius: BorderRadius.circular(99),
-              border: Border.all(
-                color: active ? context.semantic.success : context.colors.outline,
-              ),
-            ),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Icon(
-                  active ? Icons.mic_rounded : Icons.mic_none_rounded,
-                  size: 18,
-                  color: active ? Colors.white : context.colors.onSurface,
-                ),
-                const SizedBox(width: 6),
-                Text(
-                  context.tr(TranslationKeys.tapToTalk),
-                  style: context.text.labelMedium?.copyWith(
-                    color: active ? Colors.white : context.colors.onSurface,
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-              ],
-            ),
-          ),
+          style: active
+              ? IconButton.styleFrom(backgroundColor: context.semantic.success)
+              : null,
+          color: active ? Colors.white : null,
+          icon: Icon(active ? Icons.mic_rounded : Icons.mic_none_rounded),
         );
       },
     );

@@ -559,6 +559,9 @@ class CameraSplitView extends StatefulWidget {
 class _CameraSplitViewState extends State<CameraSplitView> {
   /// The camera side's share of the width.
   double _share = 0.5;
+
+  /// The cameras can shrink to a tenth of the width, leaving the movie the rest.
+  static const _minShare = 0.1;
   bool _sideHidden = false;
 
   static const _handle = 16.0;
@@ -596,7 +599,7 @@ class _CameraSplitViewState extends State<CameraSplitView> {
 
     return LayoutBuilder(
       builder: (context, box) {
-        final share = fullCall ? 0.72 : _share.clamp(0.2, 0.7);
+        final share = fullCall ? 0.72 : _share.clamp(_minShare, 0.7);
         final sideWidth = (box.maxWidth - _handle) * share;
         return Stack(
           fit: StackFit.expand,
@@ -611,7 +614,7 @@ class _CameraSplitViewState extends State<CameraSplitView> {
                       : (d) => setState(() {
                           // Dragging toward the cameras makes them smaller.
                           final delta = (rtl ? -d.delta.dx : d.delta.dx) / box.maxWidth;
-                          _share = (_share - delta).clamp(0.2, 0.7);
+                          _share = (_share - delta).clamp(_minShare, 0.7);
                         }),
                   child: SizedBox(
                     width: _handle,

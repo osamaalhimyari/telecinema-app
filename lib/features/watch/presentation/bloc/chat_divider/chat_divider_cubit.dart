@@ -12,6 +12,10 @@ class ChatDividerCubit extends Cubit<ChatDividerState> {
   static const double minBottomHeight = 260;
   static const double maxFraction = 0.7;
 
+  /// With the chat hidden the cameras fill the bottom section, which can
+  /// shrink to this (buttons + reactions + a small camera row).
+  static const double minCamerasHeight = 170;
+
   /// Below this height the chat panel has room for its input field but not for
   /// reading messages.
   static const double _readablePanelHeight = 180;
@@ -26,9 +30,13 @@ class ChatDividerCubit extends Cubit<ChatDividerState> {
 
   void setFullCall(bool on) => emit(state.copyWith(fullCall: on));
 
-  void setFraction(double value, {double availableHeight = 0}) {
+  /// Smallest bottom section right now: lower while the cameras fill it.
+  double minHeightFor({required bool camerasFill}) =>
+      camerasFill ? minCamerasHeight : minBottomHeight;
+
+  void setFraction(double value, {double availableHeight = 0, double minHeight = minBottomHeight}) {
     final min = availableHeight > 0
-        ? (minBottomHeight / availableHeight).clamp(0.0, maxFraction)
+        ? (minHeight / availableHeight).clamp(0.0, maxFraction)
         : 0.2;
     emit(state.copyWith(fraction: value.clamp(min, maxFraction)));
   }
