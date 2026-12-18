@@ -208,6 +208,7 @@ const Map<String, String> arAr = {
   TranslationKeys.holdToTalk: 'اضغط مع الاستمرار للتحدث',
   TranslationKeys.tapToTalk: 'اضغط للتحدث',
   TranslationKeys.speaking: 'يتحدث',
+  TranslationKeys.roomOptions: 'خيارات الغرفة',
   TranslationKeys.micPermissionDenied: 'تم رفض إذن الميكروفون.',
 
   TranslationKeys.lockControls: 'قفل لمس الشاشة',

@@ -211,6 +211,7 @@ const Map<String, String> enUs = {
   TranslationKeys.holdToTalk: 'Hold to talk',
   TranslationKeys.tapToTalk: 'Tap to talk',
   TranslationKeys.speaking: 'speaking',
+  TranslationKeys.roomOptions: 'Room options',
   TranslationKeys.micPermissionDenied: 'Microphone permission denied.',
 
   TranslationKeys.lockControls: 'Lock screen touch',
