@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
@@ -26,6 +28,11 @@ import '../widgets/presence_notices.dart';
 import '../widgets/ready_check_widgets.dart';
 import '../widgets/resume_prompt.dart';
 import '../widgets/video_surface.dart';
+import '/features/cache/data/cache_manager.dart';
+import '/features/cache/presentation/widgets/download_button.dart';
+import '/features/rooms/domain/entities/room.dart';
+import '/injections/injection.dart' show sl;
+import '/logic/storage/key_value_storage.dart';
 import '../widgets/room_key_shortcuts.dart';
 import '../widgets/camera_widgets.dart';
 
@@ -118,93 +125,87 @@ class _FullscreenView extends StatelessWidget {
             const ResumePrompt(),
             const ReadyCheckPanel(),
 
-            // Top-start: two independent toggle buttons stacked vertically — the
-            // emoji button **above** the control-stack button. Each opens its
-            // panel *beside* itself (rightward in LTR, leftward in Arabic/RTL).
+            // The emoji button and the control-stack button float over the
+            // video: drag either one anywhere. Each panel opens toward the side
+            // of the screen with more room (see [_FloatingToggle]).
             SafeArea(
-              child: Align(
-                alignment: AlignmentDirectional.topStart,
-                child: Padding(
-                  padding: const EdgeInsets.all(8),
-                  child: BlocBuilder<FullscreenUiCubit, FullscreenUiState>(
-                    builder: (context, state) {
-                      return Column(
-                        mainAxisSize: MainAxisSize.min,
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          // Emoji button (separate, on top) — opens the emoji
-                          // strip beside it.
-                          _SideToggle(
-                            expanded: state.reactionsExpanded,
-                            collapsedIcon: Icons.add_reaction_outlined,
-                            onTap: ui.toggleReactions,
-                            panel: const FullscreenReactionBar(),
-                          ),
-                          const SizedBox(height: 10),
-                          // Control-stack button — opens messages / mic / draw /
-                          // lock *underneath* it.
-                          _SideToggle(
-                            expanded: state.controlsExpanded,
-                            collapsedIcon: Icons.tune_rounded,
-                            onTap: ui.toggleControls,
-                            below: true,
-                            // Scrolls when the stack is taller than a landscape
-                            // screen.
-                            panel: ConstrainedBox(
-                              constraints: BoxConstraints(
-                                maxHeight:
-                                    (MediaQuery.sizeOf(context).height - 140)
-                                        .clamp(120.0, double.infinity),
-                              ),
-                              child: SingleChildScrollView(
-                                child: Column(
-                                  mainAxisSize: MainAxisSize.min,
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    const FullscreenHandButton(),
-                                    const SizedBox(height: 10),
-                                    const FullscreenReadyButton(),
-                                    const SizedBox(height: 10),
-                                    // Previous / next episode (series rooms).
-                                    const FullscreenEpisodeNavButtons(),
-                                    FullscreenMessagesButton(
-                                      open: state.messagesOpen,
-                                      onTap: ui.toggleMessages,
-                                    ),
-                                    const SizedBox(height: 10),
-                                    const FullscreenVoiceButton(),
-                                    const SizedBox(height: 10),
-                                    // My camera, separate from the mic.
-                                    const CameraButton(fullscreen: true),
-                                    const SizedBox(height: 10),
-                                    FullscreenBookmarkButton(
-                                      open: state.bookmarksOpen,
-                                      onTap: ui.toggleBookmarks,
-                                    ),
-                                    const SizedBox(height: 10),
-                                    FullscreenMemeButton(
-                                      open: state.soundboardOpen,
-                                      onTap: ui.toggleSoundboard,
-                                    ),
-                                    const SizedBox(height: 10),
-                                    const FullscreenDrawButton(),
-                                    const SizedBox(height: 10),
-                                    const FullscreenLockButton(),
-                                  ],
+              child: BlocBuilder<FullscreenUiCubit, FullscreenUiState>(
+                builder: (context, state) => LayoutBuilder(
+                  builder: (context, area) => Stack(
+                    children: [
+                      _FloatingToggle(
+                        storageKey: 'fs_emoji_button_pos',
+                        area: area.biggest,
+                        startTop: 8,
+                        expanded: state.reactionsExpanded,
+                        collapsedIcon: Icons.add_reaction_outlined,
+                        onTap: ui.toggleReactions,
+                        // Never wider than the room beside the button.
+                        panelBuilder: (room) => ConstrainedBox(
+                          constraints: BoxConstraints(maxWidth: room.width),
+                          child: const FullscreenReactionBar(),
+                        ),
+                      ),
+                      _FloatingToggle(
+                        storageKey: 'fs_controls_button_pos',
+                        area: area.biggest,
+                        startTop: 56,
+                        expanded: state.controlsExpanded,
+                        collapsedIcon: Icons.tune_rounded,
+                        onTap: ui.toggleControls,
+                        below: true,
+                        // Scrolls when the stack is taller than the room left
+                        // above or below the button.
+                        panelBuilder: (room) => ConstrainedBox(
+                          constraints: BoxConstraints(maxHeight: room.height),
+                          child: SingleChildScrollView(
+                            child: Column(
+                              mainAxisSize: MainAxisSize.min,
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                const FullscreenHandButton(),
+                                const SizedBox(height: 10),
+                                const FullscreenReadyButton(),
+                                const SizedBox(height: 10),
+                                // Previous / next episode (series rooms).
+                                const FullscreenEpisodeNavButtons(),
+                                FullscreenMessagesButton(
+                                  open: state.messagesOpen,
+                                  onTap: ui.toggleMessages,
                                 ),
-                              ),
+                                const SizedBox(height: 10),
+                                const FullscreenVoiceButton(),
+                                const SizedBox(height: 10),
+                                // My camera, separate from the mic.
+                                const CameraButton(fullscreen: true),
+                                const SizedBox(height: 10),
+                                FullscreenBookmarkButton(
+                                  open: state.bookmarksOpen,
+                                  onTap: ui.toggleBookmarks,
+                                ),
+                                const SizedBox(height: 10),
+                                FullscreenMemeButton(
+                                  open: state.soundboardOpen,
+                                  onTap: ui.toggleSoundboard,
+                                ),
+                                const SizedBox(height: 10),
+                                const FullscreenDrawButton(),
+                                const SizedBox(height: 10),
+                                const FullscreenLockButton(),
+                                // Save offline, as in the vertical view.
+                                const _FullscreenDownload(),
+                              ],
                             ),
                           ),
-                        ],
-                      );
-                    },
+                        ),
+                      ),
+                    ],
                   ),
                 ),
               ),
             ),
 
-            // Top-center: viewer count (hides with the controls) above the
-            // "who's speaking" indicator (always visible).
+            // Top-center: viewer count (hides with the controls).
             SafeArea(
               child: Align(
                 alignment: Alignment.topCenter,
@@ -214,14 +215,29 @@ class _FullscreenView extends StatelessWidget {
                     mainAxisSize: MainAxisSize.min,
                     children: [
                       FullscreenViewerCount(visibility: ui.controlsVisible),
-                      const SizedBox(height: 8),
-                      const FullscreenSpeakingIndicator(),
                       const SizedBox(height: 6),
                       // Raised hands (the top-start corner holds the side
                       // toggles in fullscreen).
                       const HandsChip(),
                     ],
                   ),
+                ),
+              ),
+            ),
+
+            // Bottom-center: who is talking, as a dot (tap shows or hides the
+            // names). Rises above the seek bar while the controls show.
+            SafeArea(
+              child: Align(
+                alignment: Alignment.bottomCenter,
+                child: ValueListenableBuilder<bool>(
+                  valueListenable: ui.controlsVisible,
+                  builder: (context, visible, child) => AnimatedPadding(
+                    duration: const Duration(milliseconds: 200),
+                    padding: EdgeInsets.only(bottom: visible ? 48 : 0),
+                    child: child,
+                  ),
+                  child: const SpeakingDot(),
                 ),
               ),
             ),
@@ -314,74 +330,199 @@ class _FloatingTyping extends StatelessWidget {
   }
 }
 
-/// A round toggle button with a panel that opens while [expanded]. By default
-/// the panel opens *beside* the button (rightward in LTR, leftward in Arabic/
-/// RTL); with [below] true it opens *underneath* instead. Used for the two
-/// stacked fullscreen buttons — the emoji button (beside) and the control-stack
-/// button (below). Fills in (primary tint) and swaps to a close icon while open.
-class _SideToggle extends StatelessWidget {
-  const _SideToggle({
+/// A round toggle button with a panel that opens while [expanded]; the button
+/// can be dragged anywhere in [area] and stays there (kept on this phone).
+///
+/// The panel opens toward the side with more room: beside the button (left or
+/// right) by default, or above/below it with [below] true. A button on the
+/// right half opens leftward, one on the bottom half opens upward.
+class _FloatingToggle extends StatefulWidget {
+  const _FloatingToggle({
+    required this.storageKey,
+    required this.area,
+    required this.startTop,
     required this.expanded,
     required this.collapsedIcon,
     required this.onTap,
-    required this.panel,
+    required this.panelBuilder,
     this.below = false,
   });
 
+  final String storageKey;
+  final Size area;
+
+  /// Distance from the top before the user moves it (at the start side).
+  final double startTop;
   final bool expanded;
   final IconData collapsedIcon;
   final VoidCallback onTap;
-  final Widget panel;
 
-  /// Open the panel below the button (vertical) instead of beside it.
+  /// Builds the panel; gets the room left beside / above / below the button.
+  final Widget Function(Size room) panelBuilder;
+
+  /// Open the panel above/below the button instead of beside it.
   final bool below;
 
   @override
+  State<_FloatingToggle> createState() => _FloatingToggleState();
+}
+
+class _FloatingToggleState extends State<_FloatingToggle> {
+  static const _size = 38.0;
+  static const _margin = 8.0;
+
+  /// Top-left of the button as a fraction of the area; null = not moved yet.
+  Offset? _pos;
+
+  @override
+  void initState() {
+    super.initState();
+    final saved = sl<KeyValueStorage>().getString(widget.storageKey)?.split(',');
+    if (saved != null && saved.length == 2) {
+      final x = double.tryParse(saved[0]);
+      final y = double.tryParse(saved[1]);
+      if (x != null && y != null) _pos = Offset(x, y);
+    }
+  }
+
+  Offset _topLeft(BuildContext context) {
+    final w = widget.area.width;
+    final h = widget.area.height;
+    final maxX = math.max(_margin, w - _size - _margin);
+    final maxY = math.max(_margin, h - _size - _margin);
+    final pos = _pos;
+    if (pos == null) {
+      final rtl = Directionality.of(context) == TextDirection.rtl;
+      return Offset(rtl ? maxX : _margin, widget.startTop.clamp(_margin, maxY));
+    }
+    return Offset(
+      (pos.dx * w).clamp(_margin, maxX),
+      (pos.dy * h).clamp(_margin, maxY),
+    );
+  }
+
+  void _drag(BuildContext context, DragUpdateDetails d) {
+    final at = _topLeft(context) + d.delta;
+    setState(() => _pos = Offset(at.dx / widget.area.width, at.dy / widget.area.height));
+  }
+
+  void _save() {
+    final pos = _pos;
+    if (pos == null) return;
+    sl<KeyValueStorage>().setString(
+      widget.storageKey,
+      '${pos.dx.toStringAsFixed(4)},${pos.dy.toStringAsFixed(4)}',
+    );
+  }
+
+  @override
   Widget build(BuildContext context) {
-    final button = Material(
-      color: expanded
-          ? Theme.of(context).colorScheme.primary.withValues(alpha: 0.9)
-          : Colors.black.withValues(alpha: 0.45),
-      shape: const CircleBorder(),
-      clipBehavior: Clip.antiAlias,
-      child: InkWell(
-        onTap: onTap,
-        child: Padding(
-          padding: const EdgeInsets.all(8),
-          child: Icon(
-            expanded ? Icons.close_rounded : collapsedIcon,
-            size: 22,
-            color: Colors.white,
+    final w = widget.area.width;
+    final h = widget.area.height;
+    final at = _topLeft(context);
+    // Open toward the side with more room.
+    final onRight = at.dx + _size / 2 > w / 2;
+    final onBottom = at.dy + _size / 2 > h / 2;
+    final upward = widget.below && onBottom;
+
+    final button = GestureDetector(
+      onPanUpdate: (d) => _drag(context, d),
+      onPanEnd: (_) => _save(),
+      child: Material(
+        color: widget.expanded
+            ? Theme.of(context).colorScheme.primary.withValues(alpha: 0.9)
+            : Colors.black.withValues(alpha: 0.45),
+        shape: const CircleBorder(),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: widget.onTap,
+          child: Padding(
+            padding: const EdgeInsets.all(8),
+            child: Icon(
+              widget.expanded ? Icons.close_rounded : widget.collapsedIcon,
+              size: 22,
+              color: Colors.white,
+            ),
           ),
         ),
       ),
     );
 
+    // Room left for the panel in the direction it opens.
+    final room = Size(
+      widget.below
+          ? w
+          : math.max(80.0, (onRight ? at.dx : w - at.dx - _size) - 10 - _margin),
+      widget.below
+          ? math.max(120.0, (upward ? at.dy : h - at.dy - _size) - 10 - _margin)
+          : h,
+    );
     final reveal = AnimatedSize(
       duration: const Duration(milliseconds: 200),
       curve: Curves.easeOutCubic,
-      alignment: AlignmentDirectional.topStart,
-      child: !expanded
+      alignment: Alignment(onRight ? 1 : -1, upward ? 1 : -1),
+      child: !widget.expanded
           ? const SizedBox.shrink()
           : Padding(
-              padding: below
-                  ? const EdgeInsets.only(top: 10)
-                  : const EdgeInsetsDirectional.only(start: 10),
-              child: panel,
+              padding: widget.below
+                  ? EdgeInsets.only(top: upward ? 0 : 10, bottom: upward ? 10 : 0)
+                  : EdgeInsets.only(left: onRight ? 0 : 10, right: onRight ? 10 : 0),
+              child: widget.panelBuilder(room),
             ),
     );
 
-    final children = [button, reveal];
-    return below
+    // The button stays the first child, so a drag that crosses the middle of
+    // the screen keeps going; the direction flips instead. Physical left/right,
+    // so Arabic and English behave the same way.
+    final Widget content = widget.below
         ? Column(
             mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: children,
+            verticalDirection: upward ? VerticalDirection.up : VerticalDirection.down,
+            crossAxisAlignment: onRight ? CrossAxisAlignment.end : CrossAxisAlignment.start,
+            textDirection: TextDirection.ltr,
+            children: [button, reveal],
           )
         : Row(
             mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: children,
+            textDirection: onRight ? TextDirection.rtl : TextDirection.ltr,
+            crossAxisAlignment: onBottom ? CrossAxisAlignment.end : CrossAxisAlignment.start,
+            children: [button, reveal],
           );
+
+    // Anchor the button's corner so the panel grows away from it.
+    return Positioned(
+      left: onRight ? null : at.dx,
+      right: onRight ? w - at.dx - _size : null,
+      top: onBottom ? null : at.dy,
+      bottom: onBottom ? h - at.dy - _size : null,
+      child: content,
+    );
+  }
+}
+
+/// The vertical view's "save offline" button on the fullscreen dark circle;
+/// nothing when this room's video cannot be saved.
+class _FullscreenDownload extends StatelessWidget {
+  const _FullscreenDownload();
+
+  @override
+  Widget build(BuildContext context) {
+    final room = context.select<WatchCubit, Room?>((c) => c.state.room);
+    if (room == null || !sl<CacheManager>().canCache(room)) return const SizedBox.shrink();
+    return Padding(
+      padding: const EdgeInsets.only(top: 10),
+      child: Container(
+        width: 38,
+        height: 38,
+        decoration: BoxDecoration(
+          color: Colors.black.withValues(alpha: 0.45),
+          shape: BoxShape.circle,
+        ),
+        child: IconTheme.merge(
+          data: const IconThemeData(color: Colors.white, size: 20),
+          child: const FittedBox(child: DownloadButton()),
+        ),
+      ),
+    );
   }
 }

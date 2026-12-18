@@ -1,6 +1,7 @@
 import 'dart:async';
 
-import 'package:flutter/services.dart' show HapticFeedback;
+import 'package:flutter/foundation.dart' show defaultTargetPlatform, kIsWeb, TargetPlatform;
+import 'package:flutter/services.dart' show HapticFeedback, MethodChannel;
 
 import '../entities/emoji_catalog.dart';
 
@@ -11,8 +12,9 @@ import '../entities/emoji_catalog.dart';
 /// timings and the emoji→pattern mapping now come from the admin panel, pushed
 /// in by [EmojiCatalogCubit] whenever the catalogue loads or changes.
 ///
-/// Uses the view's haptic feedback rather than the vibrator, so no VIBRATE
-/// permission is needed and it is a harmless no-op on web/desktop.
+/// On Android each pulse runs the vibration motor itself (a real buzz on every
+/// phone, needs the VIBRATE permission). Elsewhere, or if that call fails, it
+/// falls back to the view's haptic feedback, a harmless no-op on web/desktop.
 class ReactionHaptics {
   EmojiCatalog? _catalog;
 
@@ -50,7 +52,38 @@ class ReactionHaptics {
     }
   }
 
+  static const _vibrator = MethodChannel('telecinema/vibrator');
+
+  /// Android has a working vibration motor channel until a call fails.
+  bool _motor = !kIsWeb && defaultTargetPlatform == TargetPlatform.android;
+
+  /// Length (ms) and strength (1-255, -1 = the phone's default) of one buzz.
+  /// Short enough that the closest bundled pulses (60 ms apart) stay apart
+  /// or blend into one shiver.
+  static const _buzz = {
+    HapticStrength.selection: (30, 70),
+    HapticStrength.light: (45, 120),
+    HapticStrength.medium: (60, 180),
+    HapticStrength.heavy: (80, 255),
+    HapticStrength.vibrate: (80, -1),
+  };
+
   void _fire(HapticStrength strength) {
+    if (_motor) {
+      final (ms, amplitude) = _buzz[strength]!;
+      _vibrator
+          .invokeMethod<bool>('vibrate', {'ms': ms, 'amplitude': amplitude})
+          .catchError((Object _) {
+            _motor = false;
+            _haptic(strength);
+            return false;
+          });
+      return;
+    }
+    _haptic(strength);
+  }
+
+  void _haptic(HapticStrength strength) {
     switch (strength) {
       case HapticStrength.light:
         HapticFeedback.lightImpact();

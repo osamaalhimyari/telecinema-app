@@ -5,9 +5,14 @@ import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.content.ContentValues
 import android.content.pm.PackageManager
+import android.media.AudioAttributes
 import android.media.MediaScannerConnection
 import android.os.Build
 import android.os.Environment
+import android.os.VibrationAttributes
+import android.os.VibrationEffect
+import android.os.Vibrator
+import android.os.VibratorManager
 import android.provider.MediaStore
 import android.webkit.MimeTypeMap
 import cl.puntito.simple_pip_mode.PipCallbackHelperActivityWrapper
@@ -32,6 +37,19 @@ class MainActivity : PipCallbackHelperActivityWrapper() {
                 NotificationChannel("rooms", "Rooms and invites", NotificationManager.IMPORTANCE_HIGH)
             )
         }
+        // Reaction vibrations: drive the vibration motor itself. Touch feedback
+        // (HapticFeedback) is only a short tick on newer phones and follows the
+        // system touch-vibration switch.
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "telecinema/vibrator")
+            .setMethodCallHandler { call, result ->
+                if (call.method != "vibrate") {
+                    result.notImplemented()
+                    return@setMethodCallHandler
+                }
+                val ms = (call.argument<Int>("ms") ?: 50).coerceIn(1, 1000).toLong()
+                val amplitude = (call.argument<Int>("amplitude") ?: -1).coerceIn(-1, 255)
+                result.success(vibrate(ms, amplitude))
+            }
         // "Save to device" (cached videos list): copies a cached video out of
         // the app's private storage into the shared Download/TeleCinema folder.
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "telecinema/device_export")
@@ -65,6 +83,40 @@ class MainActivity : PipCallbackHelperActivityWrapper() {
                     }
                 }
             }
+    }
+
+    /** One buzz of [ms] milliseconds; false when the phone has no vibrator. */
+    private fun vibrate(ms: Long, amplitude: Int): Boolean {
+        val vibrator: Vibrator = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            getSystemService(VibratorManager::class.java)?.defaultVibrator
+        } else {
+            @Suppress("DEPRECATION")
+            getSystemService(VIBRATOR_SERVICE) as? Vibrator
+        } ?: return false
+        if (!vibrator.hasVibrator()) return false
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            // 0 would mean "off"; -1 is the phone's own default strength.
+            val amp = if (amplitude == 0 || !vibrator.hasAmplitudeControl()) {
+                VibrationEffect.DEFAULT_AMPLITUDE
+            } else {
+                amplitude
+            }
+            val effect = VibrationEffect.createOneShot(ms, amp)
+            // Marked as media, not touch: short one-shots otherwise count as
+            // touch feedback and follow the system's touch-vibration switch.
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                vibrator.vibrate(effect, VibrationAttributes.createForUsage(VibrationAttributes.USAGE_MEDIA))
+            } else {
+                vibrator.vibrate(
+                    effect,
+                    AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA).build(),
+                )
+            }
+        } else {
+            @Suppress("DEPRECATION")
+            vibrator.vibrate(ms)
+        }
+        return true
     }
 
     /** Stream-copies [src] into Download/TeleCinema and returns its display path. */
