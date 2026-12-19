@@ -1,4 +1,5 @@
 import '/core/config/app_config.dart';
+import '/core/device/device_approval.dart';
 
 /// Process-wide holder for the signed-in user's API token, mirroring
 /// [DeviceIdHolder]. The network interceptor, the socket handshake and the
@@ -31,7 +32,8 @@ class AuthSession {
   /// Socket.IO handshake payload (`socket.handshake.auth` on the server).
   static Map<String, dynamic> get socketAuth {
     final t = token;
-    return (t == null || t.isEmpty) ? const {} : {'token': t};
+    // The device's ids ride along for device approval (Admin → Devices).
+    return {if (t != null && t.isNotEmpty) 'token': t, ...DeviceApproval.socketAuth};
   }
 
   /// Headers for a media/download request to [url]: the Bearer token only when

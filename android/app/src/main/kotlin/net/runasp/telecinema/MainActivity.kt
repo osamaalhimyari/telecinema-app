@@ -37,6 +37,19 @@ class MainActivity : PipCallbackHelperActivityWrapper() {
                 NotificationChannel("rooms", "Rooms and invites", NotificationManager.IMPORTANCE_HIGH)
             )
         }
+        // Device approval (Admin → Devices on the site): the phone's own id,
+        // which stays the same when the app is reinstalled, and its name.
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "telecinema/device_info")
+            .setMethodCallHandler { call, result ->
+                if (call.method != "get") {
+                    result.notImplemented()
+                    return@setMethodCallHandler
+                }
+                val id = android.provider.Settings.Secure.getString(
+                    contentResolver, android.provider.Settings.Secure.ANDROID_ID
+                )
+                result.success(mapOf("id" to id, "name" to "${Build.MANUFACTURER} ${Build.MODEL}"))
+            }
         // Reaction vibrations: drive the vibration motor itself. Touch feedback
         // (HapticFeedback) is only a short tick on newer phones and follows the
         // system touch-vibration switch.

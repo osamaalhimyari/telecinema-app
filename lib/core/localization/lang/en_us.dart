@@ -370,6 +370,13 @@ const Map<String, String> enUs = {
   TranslationKeys.updatePermissionDenied:
       'Allow "install unknown apps" for TeleCinema to finish updating.',
   TranslationKeys.updateRequiredTitle: 'Update required',
+  TranslationKeys.devicePendingTitle: 'Waiting for approval',
+  TranslationKeys.devicePendingBody:
+      'This device is not approved yet. Give the code below to the admin. The app opens by itself once it is approved.',
+  TranslationKeys.deviceBlockedTitle: 'This device is blocked',
+  TranslationKeys.deviceBlockedBody: 'The admin blocked this device, so it cannot use TeleCinema.',
+  TranslationKeys.deviceCode: 'Device code',
+  TranslationKeys.deviceCheckAgain: 'Check again',
   TranslationKeys.updateRequiredBody:
       'A new version is required to keep using TeleCinema. Please update to continue.',
   TranslationKeys.updateInstallHint:

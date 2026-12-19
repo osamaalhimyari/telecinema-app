@@ -394,6 +394,13 @@ class TranslationKeys {
   static const updatePermissionDenied = 'update_permission_denied';
   static const updateRequiredTitle = 'update_required_title';
   static const updateRequiredBody = 'update_required_body';
+  // Device approval (Admin → Devices on the site)
+  static const devicePendingTitle = 'device_pending_title';
+  static const devicePendingBody = 'device_pending_body';
+  static const deviceBlockedTitle = 'device_blocked_title';
+  static const deviceBlockedBody = 'device_blocked_body';
+  static const deviceCode = 'device_code';
+  static const deviceCheckAgain = 'device_check_again';
   static const updateInstallHint = 'update_install_hint';
 
   // Bookmarks

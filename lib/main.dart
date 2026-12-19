@@ -16,6 +16,7 @@ import 'core/services/locale_service.dart';
 import 'core/services/theme_service.dart';
 import 'features/app_update/presentation/bloc/app_update_cubit.dart';
 import 'features/app_update/presentation/widgets/update_gate.dart';
+import 'features/device_gate/device_gate.dart';
 import 'features/emojis/presentation/bloc/emoji_catalog_cubit.dart';
 import 'features/memes/presentation/bloc/meme_library_cubit.dart';
 import 'features/favorites/presentation/bloc/catalog_favorites_cubit.dart';
@@ -194,8 +195,10 @@ class App extends StatelessWidget {
                 routerConfig: router,
                 scaffoldMessengerKey: sl<PushService>().messengerKey,
                 // Paints a blocking gate over the app when an update is forced.
+                // A second gate covers it while this device waits for approval
+                // or is blocked (Admin → Devices on the site).
                 builder: (context, child) =>
-                    UpdateGate(child: child ?? const SizedBox.shrink()),
+                    UpdateGate(child: DeviceGate(child: child ?? const SizedBox.shrink())),
               );
             },
           );

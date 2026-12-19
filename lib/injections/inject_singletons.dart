@@ -2,6 +2,7 @@ import 'package:get_it/get_it.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '/core/config/app_config.dart';
+import '/core/device/device_approval.dart';
 import '/core/device/device_identity.dart';
 import '/core/network/api_client.dart';
 import '/core/network/dio_api_client.dart';
@@ -81,6 +82,8 @@ Future<void> injectSingletons(GetIt sl) async {
   final deviceIdentity = DeviceIdentity(sl<KeyValueStorage>());
   // Await the persist so the id is durably on disk before any request uses it.
   DeviceIdHolder.current = await deviceIdentity.ensure();
+  // Device approval: the phone's own id and name, sent with every request.
+  await DeviceApproval.load();
   sl.registerSingleton<DeviceIdentity>(deviceIdentity);
 
   // Apply a user-overridden server URL (set in Settings) before the network

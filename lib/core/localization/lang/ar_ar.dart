@@ -361,6 +361,13 @@ const Map<String, String> arAr = {
   TranslationKeys.updatePermissionDenied:
       'اسمح لـ TeleCinema بـ«تثبيت التطبيقات غير المعروفة» لإكمال التحديث.',
   TranslationKeys.updateRequiredTitle: 'التحديث مطلوب',
+  TranslationKeys.devicePendingTitle: 'بانتظار الموافقة',
+  TranslationKeys.devicePendingBody:
+      'هذا الجهاز لم تتم الموافقة عليه بعد. أعطِ الرمز التالي للمشرف. يفتح التطبيق تلقائياً بعد الموافقة.',
+  TranslationKeys.deviceBlockedTitle: 'هذا الجهاز محظور',
+  TranslationKeys.deviceBlockedBody: 'قام المشرف بحظر هذا الجهاز، لذلك لا يمكنه استخدام TeleCinema.',
+  TranslationKeys.deviceCode: 'رمز الجهاز',
+  TranslationKeys.deviceCheckAgain: 'تحقق مرة أخرى',
   TranslationKeys.updateRequiredBody:
       'يلزم إصدار جديد لمتابعة استخدام TeleCinema. يرجى التحديث للمتابعة.',
   TranslationKeys.updateInstallHint:
