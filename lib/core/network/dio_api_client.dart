@@ -3,11 +3,11 @@ import 'package:flutter/foundation.dart';
 
 import '/core/auth/auth_session.dart';
 import '/core/config/app_config.dart';
-import '/core/device/device_approval.dart';
 import '/core/device/device_identity.dart';
 import '../errors/exceptions.dart';
 import 'api_client.dart';
 import 'api_response.dart';
+import 'device_gate_interceptor.dart';
 
 /// Dio-backed [ApiClient]. Stamps every request with the device id and the
 /// signed-in user's Bearer token ([AuthSession]); a `401` / `403
@@ -17,6 +17,8 @@ class DioApiClient implements ApiClient {
 
   DioApiClient({Dio? dio}) : _dio = dio ?? _buildDio() {
     _dio.interceptors.add(_deviceIdInterceptor());
+    // Device approval: ids on every request; stops them while blocked.
+    _dio.interceptors.add(DeviceGateInterceptor());
     _dio.interceptors.add(_authInterceptor());
     if (kDebugMode) _dio.interceptors.add(_loggingInterceptor());
   }
@@ -28,20 +30,7 @@ class DioApiClient implements ApiClient {
     onRequest: (o, h) {
       final id = DeviceIdHolder.current;
       if (id != null) o.headers['X-Device-Id'] = id;
-      // Device approval: the phone's own id and name.
-      o.headers.addAll(DeviceApproval.headers);
       h.next(o);
-    },
-    onError: (e, h) {
-      // Waiting for approval, or blocked (Admin → Devices on the site).
-      if (e.response?.statusCode == 403) {
-        final body = e.response?.data;
-        if (body is Map) {
-          final data = body['data'];
-          DeviceApproval.report(body['message']?.toString(), data is Map ? data['code'] : null);
-        }
-      }
-      h.next(e);
     },
   );
 
