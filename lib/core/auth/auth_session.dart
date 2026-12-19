@@ -41,7 +41,8 @@ class AuthSession {
   /// torrent engine, `file://`) never receive the token.
   static Map<String, String>? headersFor(String url) {
     if (!isOwnServer(url)) return null;
-    final h = headers;
+    // With the device's ids, for device approval (Admin → Devices).
+    final h = {...headers, ...DeviceApproval.headers};
     return h.isEmpty ? null : h;
   }
 

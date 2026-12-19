@@ -5,6 +5,7 @@ import 'dart:async';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:socket_io_client/socket_io_client.dart' as io;
 
+import '/core/device/device_approval.dart';
 import 'socket_state.dart';
 
 part 'handlers/connect.dart';

@@ -88,12 +88,12 @@ void main() {
     expect(DeviceApproval.gate.value, isNull);
   });
 
-  testWidgets('pending: it checks by itself every 30 seconds', (tester) async {
+  testWidgets('pending: it checks by itself every 2 minutes', (tester) async {
     await _pump(tester);
     DeviceApproval.report('device_pending', 'AB12CD');
     await tester.pump();
     api.state = 'approved';
-    await tester.pump(const Duration(seconds: 31));
+    await tester.pump(const Duration(seconds: 121));
     await tester.pump();
     expect(api.paths, ['/device']);
     expect(find.text('Waiting for approval'), findsNothing);

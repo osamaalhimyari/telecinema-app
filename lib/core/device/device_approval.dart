@@ -1,5 +1,6 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import 'device_identity.dart';
 
@@ -30,6 +31,12 @@ class DeviceApproval {
   static String? hardwareKey;
   static String? deviceName;
 
+  /// Called when the device is let in again (the room connection reconnects).
+  static void Function()? onAllowed;
+
+  static const _keyPref = 'device_approval_key';
+  static const _namePref = 'device_approval_name';
+
   /// Reads the phone's id and name once, at startup.
   static Future<void> load() async {
     try {
@@ -42,6 +49,24 @@ class DeviceApproval {
     } catch (_) {
       // Not Android, or the channel is missing: the older id is still sent.
     }
+    // Kept for code that runs with the app closed (answering an invite from
+    // its notification), where the phone's id cannot be asked for.
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      if (hardwareKey != null) await prefs.setString(_keyPref, hardwareKey!);
+      if (deviceName != null) await prefs.setString(_namePref, deviceName!);
+    } catch (_) {}
+  }
+
+  /// The same headers for a request made with the app closed.
+  static Map<String, String> storedHeaders(SharedPreferences prefs, {String? deviceId}) {
+    final key = hardwareKey ?? prefs.getString(_keyPref);
+    final name = deviceName ?? prefs.getString(_namePref);
+    return {
+      if (key != null) 'X-Device-Key': key,
+      if (name != null) 'X-Device-Name': name,
+      if (deviceId != null && deviceId.isNotEmpty) 'X-Device-Id': deviceId,
+    };
   }
 
   static Map<String, String> get headers => {
@@ -68,5 +93,9 @@ class DeviceApproval {
     return true;
   }
 
-  static void clear() => gate.value = null;
+  static void clear() {
+    if (gate.value == null) return;
+    gate.value = null;
+    onAllowed?.call();
+  }
 }

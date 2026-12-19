@@ -36,10 +36,20 @@ extension SocketConnect on SocketCubit {
       ..onConnect((_) => _set(state.copyWith(status: SocketStatus.connected)))
       ..onDisconnect((_) => _set(state.copyWith(status: SocketStatus.disconnected)))
       ..onReconnectAttempt((_) => _set(state.copyWith(status: SocketStatus.connecting)))
-      ..onConnectError(
-        (err) => _set(state.copyWith(status: SocketStatus.error, error: err?.toString())),
-      )
+      ..onConnectError((err) {
+        _set(state.copyWith(status: SocketStatus.error, error: err?.toString()));
+        // Device approval: this device is waiting or blocked. Show its screen
+        // and stop retrying; it connects again once the device is let in.
+        final message = err is Map ? err['message']?.toString() : err?.toString();
+        if (DeviceApproval.report(message, null)) {
+          DeviceApproval.onAllowed = () => _socket?.connect();
+          _socket?.disconnect();
+        }
+      })
       ..onError((err) => _set(state.copyWith(status: SocketStatus.error, error: err?.toString())));
+
+    // The admin blocked this device while it was connected.
+    _socket!.on('device_blocked', (_) => DeviceApproval.report('device_blocked', null));
 
     // Re-bind any listeners registered via [on] before connect.
     for (final entry in _controllers.entries) {

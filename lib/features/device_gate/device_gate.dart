@@ -52,7 +52,7 @@ class _DeviceGateOverlayState extends State<_DeviceGateOverlay> {
   void initState() {
     super.initState();
     // Lets the device in by itself soon after the admin approves it.
-    _timer = Timer.periodic(const Duration(seconds: 30), (_) => _check());
+    _timer = Timer.periodic(const Duration(minutes: 2), (_) => _check());
   }
 
   @override
@@ -70,10 +70,11 @@ class _DeviceGateOverlayState extends State<_DeviceGateOverlay> {
       final data = res.data;
       if (data is Map) {
         final state = data['state']?.toString();
-        if (state == 'approved') {
-          DeviceApproval.clear();
+        if (state == 'pending' || state == 'blocked') {
+          DeviceApproval.report('device_$state', data['code']);
         } else {
-          DeviceApproval.report(state == 'blocked' ? 'device_blocked' : 'device_pending', data['code']);
+          // Approved, allowed by default, or the check was switched off.
+          DeviceApproval.clear();
         }
       }
     } catch (_) {

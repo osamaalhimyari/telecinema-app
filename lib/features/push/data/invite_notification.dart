@@ -8,6 +8,7 @@ import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '/core/config/app_config.dart';
+import '/core/device/device_approval.dart';
 import '/features/auth/data/datasources/auth_token_store.dart';
 import '/logic/storage/shared_prefs_storage.dart';
 
@@ -129,6 +130,8 @@ class InviteNotification {
             Uri.parse('$server/api/rooms/${Uri.encodeComponent(slug)}/rsvp'),
             headers: {
               'Authorization': 'Bearer $token',
+              // Device approval: the same ids the open app sends.
+              ...DeviceApproval.storedHeaders(prefs, deviceId: prefs.getString(StorageKeys.deviceId)),
               'Accept': 'application/json',
               'Content-Type': 'application/json',
             },
