@@ -111,3 +111,55 @@ class FullscreenEpisodeNavButtons extends StatelessWidget {
     );
   }
 }
+
+/// Over the video: previous episode at the left edge, next at the right edge.
+/// Only in a series room, only the directions that exist, and not for a
+/// non-host in a host-only room. Shown and hidden with the player's controls
+/// (see [VideoSurface]); the empty middle lets taps through to the player.
+class EpisodeEdgeArrows extends StatelessWidget {
+  const EpisodeEdgeArrows({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return BlocBuilder<WatchCubit, WatchState>(
+      buildWhen: _navChanged,
+      builder: (context, state) {
+        if (state.room?.isSeries != true || state.episodes.length < 2 || !state.canControl) {
+          return const SizedBox.shrink();
+        }
+        Widget arrow(IconData icon, String key, bool show, bool next) => show
+            ? Tooltip(
+                message: context.tr(key),
+                child: GestureDetector(
+                  behavior: HitTestBehavior.opaque,
+                  onTap: () => _go(context, next: next),
+                  child: Container(
+                    width: 40,
+                    height: 60,
+                    decoration: BoxDecoration(
+                      color: Colors.black.withValues(alpha: 0.6),
+                      borderRadius: BorderRadius.circular(10),
+                      border: Border.all(color: Colors.white.withValues(alpha: 0.25)),
+                    ),
+                    child: Icon(icon, size: 26, color: Colors.white),
+                  ),
+                ),
+              )
+            : const SizedBox(width: 40);
+        return Align(
+          alignment: Alignment.center,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 8),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                arrow(Icons.skip_previous_rounded, TranslationKeys.roomEpisodePrev, state.previousEpisode != null, false),
+                arrow(Icons.skip_next_rounded, TranslationKeys.roomEpisodeNext, state.nextEpisode != null, true),
+              ],
+            ),
+          ),
+        );
+      },
+    );
+  }
+}

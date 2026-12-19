@@ -12,6 +12,7 @@ import '/core/localization/translation_keys.dart';
 import '../../domain/entities/bookmark.dart';
 import '../bloc/watch_cubit.dart';
 import '../bloc/watch_state.dart';
+import 'episode_nav_buttons.dart';
 
 /// Sync-aware video render + playback controls for a file room, shared by the
 /// inline [PlayerStage] and the fullscreen page. The media_kit [VideoController]
@@ -157,6 +158,20 @@ class _VideoSurfaceState extends State<VideoSurface> {
                     child: _controls(context, state, cubit),
                   ),
                 ),
+              ),
+              // Next / previous episode at the left and right edges of the
+              // video (series rooms), shown and hidden with the controls.
+              ValueListenableBuilder<bool>(
+                valueListenable: _visible,
+                builder: (context, visible, child) => AnimatedOpacity(
+                  opacity: visible ? 1 : 0,
+                  duration: const Duration(milliseconds: 200),
+                  child: IgnorePointer(
+                    ignoring: !visible || state.controlsLocked,
+                    child: child,
+                  ),
+                ),
+                child: const EpisodeEdgeArrows(),
               ),
             ],
           ),

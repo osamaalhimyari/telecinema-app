@@ -537,14 +537,15 @@ class _RoomScaffold extends StatelessWidget {
                     ChatDividerCubit.maxFraction,
                   );
                   final bottomHeight = availableHeight * (fullCall ? 0.72 : clampedFraction);
-                  final videoHeight = availableHeight - bottomHeight;
+                  // Chat closed and no cameras: nothing to show below, so the
+                  // bottom section is only its buttons and the movie gets the rest.
+                  final collapsed = divider.chatHidden && !camerasOn && !fullCall;
 
                   return Column(
                     children: [
                       // Top section: just the video player — fills all available
                       // space; the Video widget letterboxes to the real aspect ratio.
-                      SizedBox(
-                        height: videoHeight,
+                      Expanded(
                         child: Stack(
                           fit: StackFit.expand,
                           children: [
@@ -600,7 +601,7 @@ class _RoomScaffold extends StatelessWidget {
                         ),
                       ),
                       // Drag handle
-                      if (!fullCall) GestureDetector(
+                      if (collapsed) const SizedBox.shrink() else if (!fullCall) GestureDetector(
                         onVerticalDragUpdate: (details) {
                           context.read<ChatDividerCubit>().setFraction(
                             ((bottomHeight - details.delta.dy) /
@@ -626,8 +627,9 @@ class _RoomScaffold extends StatelessWidget {
                       ),
                       // Bottom section: buttons + reaction bar + chat
                       SizedBox(
-                        height: bottomHeight,
+                        height: collapsed ? null : bottomHeight,
                         child: Column(
+                          mainAxisSize: collapsed ? MainAxisSize.min : MainAxisSize.max,
                           children: [
                             const WaitBanner(),
                             // Answers to an invite, or to the scheduled time.
@@ -637,17 +639,7 @@ class _RoomScaffold extends StatelessWidget {
                             if (!camerasFill)
                               const CameraStrip()
                             else if (camerasOn)
-                              const Expanded(child: CameraGrid())
-                            else
-                              Expanded(
-                                child: Center(
-                                  child: TextButton.icon(
-                                    onPressed: context.read<ChatDividerCubit>().toggleChat,
-                                    icon: const Icon(Icons.chat_bubble_outline_rounded),
-                                    label: Text(context.tr(TranslationKeys.chatShow)),
-                                  ),
-                                ),
-                              ),
+                              const Expanded(child: CameraGrid()),
                             // Action buttons row — emojis moved to their own row
                             // below it. Scrolls sideways on narrow screens rather
                             // than overflowing.
