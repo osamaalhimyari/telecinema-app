@@ -2150,15 +2150,47 @@ class WatchCubit extends Cubit<WatchState> {
     return t == RoomType.upload || t == RoomType.download || t == RoomType.local;
   }
 
+  /// The episode-list request running now (shared by close calls), and whether
+  /// another call came in while it ran.
+  Future<void>? _episodesLoad;
+  bool _episodesLoadAgain = false;
+
   /// Re-fetches the episode list (on entry, `episodes_changed`, after a switch).
-  Future<void> loadEpisodes() async {
-    final slug = state.room?.slug;
-    if (slug == null || slug.isEmpty) return;
+  ///
+  /// One switch arrives as several events at once (`source_changed`,
+  /// `episode_changed`, `episodes_changed`), and each asked for the list.
+  /// Calls that come close together now share one request; a call made while
+  /// a request runs gets one more request after it, so the list is never older
+  /// than the last change.
+  Future<void> loadEpisodes() {
+    final running = _episodesLoad;
+    if (running != null) {
+      _episodesLoadAgain = true;
+      return running;
+    }
+    final load = _loadEpisodesNow();
+    _episodesLoad = load;
+    return load;
+  }
+
+  Future<void> _loadEpisodesNow() async {
     try {
-      final list = await _extras.getEpisodes(slug);
-      if (!isClosed) await _applyEpisodeList(list);
-    } catch (_) {
-      /* keep the current list */
+      await Future<void>.delayed(const Duration(milliseconds: 250));
+      _episodesLoadAgain = false;
+      final slug = state.room?.slug;
+      if (isClosed || slug == null || slug.isEmpty) return;
+      try {
+        final list = await _extras.getEpisodes(slug);
+        if (!isClosed) await _applyEpisodeList(list);
+      } catch (_) {
+        /* keep the current list */
+      }
+    } finally {
+      _episodesLoad = null;
+      if (_episodesLoadAgain && !isClosed) {
+        _episodesLoadAgain = false;
+        unawaited(loadEpisodes());
+      }
     }
   }
 

@@ -43,7 +43,9 @@ class OperationsCubit extends Cubit<OperationsState> {
   final Set<String> _dismissed = {};
 
   static const _fastInterval = Duration(seconds: 3);
-  static const _idleInterval = Duration(seconds: 15);
+  // Nothing running: the list only waits for finished transfers to be cleared
+  // by the server, so a slow check is enough (a new transfer calls refresh()).
+  static const _idleInterval = Duration(seconds: 60);
 
   /// Begin (or resume) polling. Safe to call repeatedly — a no-op while already
   /// polling, and the wake-up after polling went idle. Call it whenever a new
