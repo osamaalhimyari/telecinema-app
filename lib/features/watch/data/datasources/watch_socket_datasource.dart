@@ -14,6 +14,7 @@ import '../../domain/entities/room_extras.dart';
 import '../../domain/entities/source_change.dart';
 import '../../domain/entities/subtitle_settings.dart';
 import '../../domain/entities/typing_event.dart';
+import 'media_socket.dart';
 
 /// Binds the shared [SocketCubit] to a single room's realtime protocol — the
 /// exact event set the website uses (`join_room`, `sync`, `control`, `chat`,
@@ -155,7 +156,8 @@ class WatchSocketDataSource {
 
   void _announceAndJoin() {
     _identity.push();
-    _socket.emitEvent('join_room', {'roomSlug': _slug});
+    // `media: 1`: this app can send cameras and live voice through a media helper.
+    _socket.emitEvent('join_room', {'roomSlug': _slug, 'media': 1});
   }
 
   void _bind() {
@@ -184,21 +186,16 @@ class WatchSocketDataSource {
       _socket.on('voice_start').listen((d) => _onVoice(VoicePhase.start, d)),
       _socket.on('voice_chunk').listen((d) => _onVoice(VoicePhase.chunk, d)),
       _socket.on('voice_end').listen((d) => _onVoice(VoicePhase.end, d)),
-      _socket.on('live_start').listen((d) => _onLive(LivePhase.start, d)),
-      _socket.on('live_frame').listen((d) => _onLive(LivePhase.frame, d)),
-      _socket.on('live_end').listen((d) => _onLive(LivePhase.end, d)),
-      _socket.on('live_talkers').listen(_onLiveTalkers),
-      _socket.on('cam_list').listen(_onCamList),
-      _socket.on('cam_start').listen((d) {
-        if (d is Map) _add(_camera, CameraEvent(phase: CamPhase.start, camera: RemoteCamera.fromJson(d)));
-      }),
-      _socket.on('cam_end').listen((d) {
-        if (d is Map) _add(_camera, CameraEvent(phase: CamPhase.end, id: d['id']?.toString() ?? ''));
-      }),
-      _socket.on('cam_frame').listen(_onCamFrame),
-      _socket.on('cam_key').listen((_) => _add(_camera, const CameraEvent(phase: CamPhase.key))),
-      _socket.on('cam_full').listen((_) => _add(_camera, const CameraEvent(phase: CamPhase.full))),
-      _socket.on('cam_off').listen((_) => _add(_camera, const CameraEvent(phase: CamPhase.off))),
+      // Cameras and live voice: from this socket, or from a media helper
+      // (see [_onMediaServer]); both end in [_onMediaEvent].
+      for (final event in MediaSocket.events)
+        _socket.on(event).listen((d) {
+          // The server sends `live_talkers` when the join completed: it has
+          // forgotten whether my camera or mic is on.
+          if (event == 'live_talkers' && _mediaActive) _socket.emitEvent('media_state', {'active': true});
+          if (_media == null) _onMediaEvent(event, d);
+        }),
+      _socket.on('media_server').listen(_onMediaServer),
       _socket.on('hands').listen((d) {
         if (d is Map) _add(_hands, RaisedHand.listFrom(d['users']));
       }),
@@ -287,46 +284,167 @@ class WatchSocketDataSource {
   void voiceChunk(List<int> bytes) => _socket.emitEvent('voice_chunk', bytes);
   void voiceEnd() => _socket.emitEvent('voice_end');
 
+  // ---- cameras and live voice: where they go ----------------------------
+  //
+  // By default they travel on the main socket. When the server names a media
+  // helper (`media_server` with a url and a ticket), they go to that helper
+  // instead; `media_server` with no url means "use the main socket again".
+  // The events and the ids are the same on both, so the cubits never know.
+
+  MediaSocket? _media;
+  String? _mediaUrl;
+  int _mediaFails = 0;
+  Timer? _mediaLostTimer;
+  bool _micOn = false;
+  bool _camOn = false;
+  bool _camsEnabled = true;
+  int _camsMax = 4;
+
+  bool get _mediaActive => _micOn || _camOn;
+
+  void _mediaEmit(String event, [dynamic data]) {
+    final media = _media;
+    if (media != null) {
+      media.emit(event, data);
+    } else if (_socket.isConnected) {
+      _socket.emitEvent(event, data);
+    }
+  }
+
+  void _setMediaActive({bool? mic, bool? cam}) {
+    final before = _mediaActive;
+    _micOn = mic ?? _micOn;
+    _camOn = cam ?? _camOn;
+    if (_mediaActive != before && _socket.isConnected) {
+      _socket.emitEvent('media_state', {'active': _mediaActive});
+    }
+  }
+
+  void _onMediaEvent(String event, dynamic d) {
+    switch (event) {
+      case 'live_start':
+        _onLive(LivePhase.start, d);
+      case 'live_frame':
+        _onLive(LivePhase.frame, d);
+      case 'live_end':
+        _onLive(LivePhase.end, d);
+      case 'live_talkers':
+        _onLiveTalkers(d);
+      case 'cam_list':
+        if (d is Map) {
+          _camsEnabled = d['enabled'] != false;
+          if (d['max'] is num) _camsMax = (d['max'] as num).toInt();
+        }
+        _onCamList(d);
+      case 'cam_start':
+        if (d is Map) _add(_camera, CameraEvent(phase: CamPhase.start, camera: RemoteCamera.fromJson(d)));
+      case 'cam_end':
+        if (d is Map) _add(_camera, CameraEvent(phase: CamPhase.end, id: d['id']?.toString() ?? ''));
+      case 'cam_frame':
+        _onCamFrame(d);
+      case 'cam_key':
+        _add(_camera, const CameraEvent(phase: CamPhase.key));
+      case 'cam_full':
+        _add(_camera, const CameraEvent(phase: CamPhase.full));
+      case 'cam_off':
+        _add(_camera, const CameraEvent(phase: CamPhase.off));
+    }
+  }
+
+  /// Nobody is announced on the path now in use: empty lists make the cubits
+  /// drop the others' cameras and talk, and announce my own again.
+  void _mediaPathIsEmpty() {
+    _onLiveTalkers(const {'items': []});
+    _onCamList({'enabled': _camsEnabled, 'max': _camsMax, 'items': const []});
+  }
+
+  void _closeMedia() {
+    _mediaLostTimer?.cancel();
+    _mediaLostTimer = null;
+    _media?.close();
+    _media = null;
+  }
+
+  void _onMediaServer(dynamic d) {
+    final raw = d is Map ? d['url'] : null;
+    final url = raw is String && raw.isNotEmpty ? raw : null;
+    final ticket = d is Map ? d['ticket']?.toString() ?? '' : '';
+    _closeMedia();
+    if (url != _mediaUrl) _mediaFails = 0;
+    _mediaUrl = url;
+    if (url == null) {
+      // Back on the main socket.
+      _mediaPathIsEmpty();
+      return;
+    }
+    // The helper is the path from now on (set before anything is announced,
+    // so nothing more goes to the main socket).
+    _media = MediaSocket(
+      url: url,
+      ticket: ticket,
+      onEvent: _onMediaEvent,
+      onConnected: () => _mediaFails = 0,
+      onLost: () => _mediaLost(url),
+    );
+    // Until the helper sends its own lists, nobody is on this path.
+    _mediaPathIsEmpty();
+  }
+
+  /// The helper at [url] dropped or refused: tell the main server (which
+  /// answers with a fresh `media_server`), and again while nothing changes.
+  void _mediaLost(String url) {
+    if (_mediaUrl != url) return;
+    _mediaPathIsEmpty();
+    if (_mediaLostTimer != null) return;
+    void report() {
+      if (_mediaUrl != url || (_media?.isConnected ?? false)) {
+        _mediaLostTimer = null;
+        return;
+      }
+      _mediaFails++;
+      if (_socket.isConnected) _socket.emitEvent('media_lost', {'url': url, 'hard': _mediaFails >= 3});
+      _mediaLostTimer = Timer(const Duration(seconds: 4), report);
+    }
+
+    _mediaLostTimer = Timer(const Duration(seconds: 1), report);
+  }
+
   // Live talk. Only sent while connected: socket_io_client buffers emits made
   // offline and would flush a burst of stale audio on reconnect (the server
   // rejects frames sent before `live_start` anyway). After a reconnect the
   // cubit re-sends `live_start` once the server's `live_talkers` confirms the
   // join completed.
   void liveStart() {
-    if (_socket.isConnected) _socket.emitEvent('live_start');
+    _setMediaActive(mic: true);
+    _mediaEmit('live_start');
   }
 
   /// One 1280-byte PCM16LE frame. Must be a real [Uint8List] so it travels as
   /// a binary attachment (a plain `List<int>` would be JSON-encoded).
-  void liveFrame(Uint8List frame) {
-    if (_socket.isConnected) _socket.emitEvent('live_frame', frame);
-  }
+  void liveFrame(Uint8List frame) => _mediaEmit('live_frame', frame);
 
   void liveEnd() {
-    if (_socket.isConnected) _socket.emitEvent('live_end');
+    _mediaEmit('live_end');
+    _setMediaActive(mic: false);
   }
 
   // Room cameras. Like live talk, only sent while connected (no stale burst
   // on reconnect); the cubit re-sends `cam_start` after `cam_list`.
   void camStart({required int width, required int height, required int rotation}) {
-    if (_socket.isConnected) _socket.emitEvent('cam_start', {'width': width, 'height': height, 'rotation': rotation});
+    _setMediaActive(cam: true);
+    _mediaEmit('cam_start', {'width': width, 'height': height, 'rotation': rotation});
   }
 
   /// One H.264 piece; [data] must be a [Uint8List] to travel as binary.
-  void camFrame(bool key, Uint8List data) {
-    if (_socket.isConnected) _socket.emitEvent('cam_frame', {'key': key, 'data': data});
-  }
+  void camFrame(bool key, Uint8List data) => _mediaEmit('cam_frame', {'key': key, 'data': data});
 
-  void camWatch(List<String> ids) {
-    if (_socket.isConnected) _socket.emitEvent('cam_watch', {'ids': ids});
-  }
+  void camWatch(List<String> ids) => _mediaEmit('cam_watch', {'ids': ids});
 
-  void camKey(String id) {
-    if (_socket.isConnected) _socket.emitEvent('cam_key', {'id': id});
-  }
+  void camKey(String id) => _mediaEmit('cam_key', {'id': id});
 
   void camEnd() {
-    if (_socket.isConnected) _socket.emitEvent('cam_end');
+    _mediaEmit('cam_end');
+    _setMediaActive(cam: false);
   }
 
   void raiseHand(bool up) => _socket.emitEvent('raise_hand', {'up': up});
@@ -340,6 +458,10 @@ class WatchSocketDataSource {
   void leave() {
     if (_slug != null) _socket.emitEvent('leave_room');
     _slug = null;
+    _closeMedia();
+    _mediaUrl = null;
+    _micOn = false;
+    _camOn = false;
   }
 
   // ---- inbound parsing ---------------------------------------------------
