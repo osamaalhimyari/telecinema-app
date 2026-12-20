@@ -468,6 +468,9 @@ class TranslationKeys {
   static const justMe = 'just_me';
   static const owner = 'owner';
   static const you = 'you';
+  static const chatYou = 'chat_you';
+  static const chatToday = 'chat_today';
+  static const chatYesterday = 'chat_yesterday';
   static const remove = 'remove';
   static const removeMember = 'remove_member';
   static const removeMemberConfirm = 'remove_member_confirm';

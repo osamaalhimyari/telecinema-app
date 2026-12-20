@@ -1,11 +1,15 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '/core/extensions/context_extensions.dart';
 import '/core/localization/translation_keys.dart';
 import '/core/shared/user_avatar.dart';
+import '/logic/identity/identity_cubit.dart';
 import '../../domain/entities/chat_message.dart';
+import '../bloc/watch_cubit.dart';
+import 'chat_bubble.dart';
 
 /// Live chat over the video (fullscreen, PiP, and portrait while the chat is
 /// closed): each incoming message floats in
@@ -51,9 +55,22 @@ class _FloatingChatOverlayState extends State<FloatingChatOverlay> {
     if (!mounted || (m.text.isEmpty && !m.isVoice)) return;
     if (!(widget.shouldShow?.call(m) ?? true)) return;
     setState(() {
-      _items.add(_ChatBubble(key: UniqueKey(), message: m, onDone: _remove));
+      _items.add(_ChatBubble(key: UniqueKey(), message: m, mine: _isMine(m), onDone: _remove));
       if (_items.length > widget.maxVisible) _items.removeAt(0);
     });
+  }
+
+  /// My own messages float as "You" so they read apart from others'.
+  bool _isMine(ChatMessage m) {
+    try {
+      return isMyMessage(
+        m,
+        myUserId: context.read<WatchCubit>().state.myUserId,
+        myName: context.read<IdentityCubit>().state,
+      );
+    } catch (_) {
+      return m.mine; // no room / identity above this overlay
+    }
   }
 
   void _remove(Key key) {
@@ -88,9 +105,10 @@ class _FloatingChatOverlayState extends State<FloatingChatOverlay> {
 }
 
 class _ChatBubble extends StatefulWidget {
-  const _ChatBubble({required super.key, required this.message, required this.onDone});
+  const _ChatBubble({required super.key, required this.message, required this.mine, required this.onDone});
 
   final ChatMessage message;
+  final bool mine;
   final void Function(Key key) onDone;
 
   @override
@@ -152,9 +170,9 @@ class _ChatBubbleState extends State<_ChatBubble> with SingleTickerProviderState
                   ),
                 ),
               TextSpan(
-                text: '${widget.message.name}  ',
+                text: '${widget.mine ? context.tr(TranslationKeys.chatYou) : widget.message.name}  ',
                 style: TextStyle(
-                  color: userColorFor(widget.message.name),
+                  color: widget.mine ? Theme.of(context).colorScheme.primary : userColorFor(widget.message.name),
                   fontWeight: FontWeight.w700,
                   fontSize: 13,
                 ),

@@ -17,6 +17,7 @@ class ChatMessage extends Equatable {
     this.audioUrl,
     this.durationMs,
     this.replay = false,
+    this.userId,
   });
 
   /// A recorded message replayed at its video time (flyover only, shown
@@ -25,6 +26,9 @@ class ChatMessage extends Equatable {
 
   final String id;
   final String name;
+
+  /// The sender's account; null for a guest or a message from an older server.
+  final int? userId;
   final String text;
 
   /// ms since epoch.
@@ -105,6 +109,7 @@ class ChatMessage extends Equatable {
     clientId: json['clientId']?.toString(),
     audioUrl: (json['audioUrl']?.toString().isNotEmpty ?? false) ? json['audioUrl'].toString() : null,
     durationMs: json['durationMs'] is num ? (json['durationMs'] as num).toInt() : null,
+    userId: json['userId'] is num ? (json['userId'] as num).toInt() : null,
   );
 
   ChatMessage copyWith({
@@ -117,6 +122,7 @@ class ChatMessage extends Equatable {
     ChatStatus? status,
     String? audioUrl,
     int? durationMs,
+    int? userId,
   }) => ChatMessage(
     id: id ?? this.id,
     name: name ?? this.name,
@@ -127,8 +133,9 @@ class ChatMessage extends Equatable {
     status: status ?? this.status,
     audioUrl: audioUrl ?? this.audioUrl,
     durationMs: durationMs ?? this.durationMs,
+    userId: userId ?? this.userId,
   );
 
   @override
-  List<Object?> get props => [id, name, text, ts, clientId, mine, status, audioUrl, durationMs];
+  List<Object?> get props => [id, name, text, ts, clientId, mine, status, audioUrl, durationMs, userId];
 }

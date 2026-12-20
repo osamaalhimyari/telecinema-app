@@ -3,7 +3,6 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '/core/extensions/context_extensions.dart';
 import '/core/localization/translation_keys.dart';
-import '/core/shared/user_avatar.dart';
 import '/logic/identity/identity_cubit.dart';
 import '../../domain/entities/chat_message.dart';
 import '../bloc/fullscreen_messages/fullscreen_messages_cubit.dart';
@@ -11,9 +10,9 @@ import '../bloc/fullscreen_ui/fullscreen_ui_cubit.dart';
 import '../bloc/fullscreen_ui/fullscreen_ui_state.dart';
 import '../bloc/watch_cubit.dart';
 import '../bloc/watch_state.dart';
+import 'chat_bubble.dart';
 import 'typing_indicator.dart';
 import 'voice_composer.dart';
-import 'voice_message_bubble.dart';
 
 /// Round toggle that sits under the fullscreen reaction bar. Tapping it
 /// opens/closes the [FullscreenMessagesPanel]; the icon fills in while open.
@@ -88,43 +87,6 @@ class _PanelView extends StatelessWidget {
 
   void _send(BuildContext context) =>
       context.read<FullscreenMessagesCubit>().send();
-
-  /// Time of receipt + (on our own messages) a delivery mark — a check once the
-  /// room has it, a clock while it's in flight, or a tap-to-retry hint. Mirrors
-  /// the inline chat bubble so voice messages read the same here.
-  Widget _meta(BuildContext context, ChatMessage m, bool mine) {
-    return Padding(
-      padding: const EdgeInsets.only(top: 3),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Text(
-            TimeOfDay.fromDateTime(m.time).format(context),
-            style: const TextStyle(color: Colors.white70, fontSize: 10),
-          ),
-          if (mine) ...[
-            const SizedBox(width: 5),
-            switch (m.status) {
-              ChatStatus.sent => const Icon(
-                Icons.done_all_rounded,
-                size: 13,
-                color: Colors.white70,
-              ),
-              ChatStatus.sending => const Icon(
-                Icons.schedule_rounded,
-                size: 12,
-                color: Colors.white70,
-              ),
-              ChatStatus.failed => Text(
-                context.tr(TranslationKeys.chatRetry),
-                style: TextStyle(color: context.colors.error, fontSize: 11),
-              ),
-            },
-          ],
-        ],
-      ),
-    );
-  }
 
   @override
   Widget build(BuildContext context) {
@@ -209,7 +171,7 @@ class _PanelView extends StatelessWidget {
       listenWhen: (a, b) => a.messages.length != b.messages.length,
       listener: (context, _) =>
           context.read<FullscreenMessagesCubit>().scrollToEnd(),
-      buildWhen: (a, b) => a.messages != b.messages,
+      buildWhen: (a, b) => a.messages != b.messages || a.myUserId != b.myUserId,
       builder: (context, state) {
         if (state.messages.isEmpty) {
           return Center(
@@ -229,88 +191,13 @@ class _PanelView extends StatelessWidget {
           itemCount: state.messages.length,
           itemBuilder: (context, i) {
             final m = state.messages[i];
-            final mine = m.mine || m.name == me;
-            final failed = m.status == ChatStatus.failed;
-            // Streamer-style: every message (including our own) reads as one
-            // left-aligned line with a colored username — so you see your own
-            // messages exactly like the ones you receive.
-            return GestureDetector(
-              onTap: failed ? () => context.read<WatchCubit>().retryChat(m) : null,
-              child: Opacity(
-                opacity: m.status == ChatStatus.sending ? 0.6 : 1,
-                child: Container(
-                  width: double.infinity,
-                  margin: const EdgeInsets.symmetric(vertical: 2),
-                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                  decoration: BoxDecoration(
-                    color: Colors.white.withValues(alpha: 0.08),
-                    borderRadius: BorderRadius.circular(10),
-                    border: failed ? Border.all(color: context.colors.error) : null,
-                  ),
-                  child: m.isVoice
-                    ? Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Text(
-                            m.name,
-                            style: TextStyle(
-                              color: userColorFor(m.name),
-                              fontWeight: FontWeight.w700,
-                              fontSize: 12,
-                            ),
-                          ),
-                          const SizedBox(height: 2),
-                          VoiceMessageBubble(message: m, dark: true),
-                          _meta(context, m, mine),
-                        ],
-                      )
-                    : Text.rich(
-                    TextSpan(
-                      children: [
-                        TextSpan(
-                          text: '${m.name}  ',
-                          style: TextStyle(
-                            color: userColorFor(m.name),
-                            fontWeight: FontWeight.w700,
-                            fontSize: 13,
-                          ),
-                        ),
-                        TextSpan(
-                          text: m.text,
-                          style: const TextStyle(color: Colors.white, fontSize: 13),
-                        ),
-                        // Delivery indicator on our own messages, so we can tell
-                        // whether one reached the room: a check once confirmed,
-                        // else a sending / tap-to-retry hint.
-                        if (mine)
-                          WidgetSpan(
-                            alignment: PlaceholderAlignment.middle,
-                            child: Padding(
-                              padding: const EdgeInsets.only(left: 6),
-                              child: switch (m.status) {
-                                ChatStatus.sent => const Icon(
-                                  Icons.done_all_rounded,
-                                  size: 13,
-                                  color: Colors.white70,
-                                ),
-                                ChatStatus.sending => const Icon(
-                                  Icons.schedule_rounded,
-                                  size: 12,
-                                  color: Colors.white70,
-                                ),
-                                ChatStatus.failed => Text(
-                                  context.tr(TranslationKeys.chatRetry),
-                                  style: TextStyle(color: context.colors.error, fontSize: 11),
-                                ),
-                              },
-                            ),
-                          ),
-                      ],
-                    ),
-                  ),
-                ),
-              ),
+            if (!m.isVoice && m.text.trim().isEmpty) return const SizedBox.shrink();
+            return ChatRow(
+              messages: state.messages,
+              index: i,
+              dark: true,
+              mineAt: (j) => isMyMessage(state.messages[j], myUserId: state.myUserId, myName: me),
+              onRetry: context.read<WatchCubit>().retryChat,
             );
           },
         );
