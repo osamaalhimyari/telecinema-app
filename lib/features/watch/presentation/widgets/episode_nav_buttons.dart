@@ -5,15 +5,50 @@ import '/core/extensions/context_extensions.dart';
 import '/core/localization/translation_keys.dart';
 import '../bloc/watch_cubit.dart';
 import '../bloc/watch_state.dart';
+import 'add_next_episode.dart';
 
 bool _navChanged(WatchState a, WatchState b) =>
     a.episodes != b.episodes ||
-    a.room?.currentEpisodeId != b.room?.currentEpisodeId ||
-    a.canControl != b.canControl;
+    a.room != b.room ||
+    a.canControl != b.canControl ||
+    a.episodeTask != b.episodeTask ||
+    a.permissions != b.permissions ||
+    a.hostUserIds != b.hostUserIds ||
+    a.myUserId != b.myUserId;
+
+/// On the last video, "next" adds the next episode (qualities window) when
+/// this viewer may add one.
+bool _nextAdds(WatchState s) => s.nextEpisode == null && canAddNextEpisode(s);
+
+/// The arrows show in a series room with more than one video, or when the
+/// next episode can be added.
+bool _showArrows(WatchState s) =>
+    (s.room?.isSeries == true && s.episodes.length >= 2) || _nextAdds(s);
+
+bool _prevEnabled(WatchState s) => s.canControl && s.previousEpisode != null;
+
+bool _nextEnabled(WatchState s) => (s.canControl && s.nextEpisode != null) || _nextAdds(s);
+
+String _nextTip(BuildContext context, WatchState s) {
+  if (_nextAdds(s)) {
+    return context
+        .tr(TranslationKeys.roomEpisodeAddNext)
+        .replaceAll('{episode}', latestEpisodeFor(s)?.label ?? '');
+  }
+  return context.tr(s.canControl ? TranslationKeys.roomEpisodeNext : TranslationKeys.roomHostOnlyLocked);
+}
+
+String _prevTip(BuildContext context, WatchState s) =>
+    context.tr(s.canControl ? TranslationKeys.roomEpisodePrev : TranslationKeys.roomHostOnlyLocked);
 
 Future<void> _go(BuildContext context, {required bool next}) async {
   final cubit = context.read<WatchCubit>();
-  final error = await (next ? cubit.playNextEpisode() : cubit.playPreviousEpisode());
+  final String? error;
+  if (next && _nextAdds(cubit.state)) {
+    error = await addNextEpisode(context, cubit, loadingDialog: true);
+  } else {
+    error = await (next ? cubit.playNextEpisode() : cubit.playPreviousEpisode());
+  }
   if (error != null && context.mounted) context.showSnack(context.tr(error));
 }
 
@@ -28,27 +63,18 @@ class EpisodeNavButtons extends StatelessWidget {
     return BlocBuilder<WatchCubit, WatchState>(
       buildWhen: _navChanged,
       builder: (context, state) {
-        if (state.room?.isSeries != true || state.episodes.length < 2) {
-          return const SizedBox.shrink();
-        }
-        final locked = !state.canControl;
-        String tip(String key) =>
-            context.tr(locked ? TranslationKeys.roomHostOnlyLocked : key);
+        if (!_showArrows(state)) return const SizedBox.shrink();
         return Row(
           mainAxisSize: MainAxisSize.min,
           children: [
             IconButton(
-              tooltip: tip(TranslationKeys.roomEpisodePrev),
-              onPressed: locked || state.previousEpisode == null
-                  ? null
-                  : () => _go(context, next: false),
+              tooltip: _prevTip(context, state),
+              onPressed: _prevEnabled(state) ? () => _go(context, next: false) : null,
               icon: const Icon(Icons.skip_previous_rounded),
             ),
             IconButton(
-              tooltip: tip(TranslationKeys.roomEpisodeNext),
-              onPressed: locked || state.nextEpisode == null
-                  ? null
-                  : () => _go(context, next: true),
+              tooltip: _nextTip(context, state),
+              onPressed: _nextEnabled(state) ? () => _go(context, next: true) : null,
               icon: const Icon(Icons.skip_next_rounded),
             ),
           ],
@@ -68,14 +94,11 @@ class FullscreenEpisodeNavButtons extends StatelessWidget {
     return BlocBuilder<WatchCubit, WatchState>(
       buildWhen: _navChanged,
       builder: (context, state) {
-        if (state.room?.isSeries != true || state.episodes.length < 2) {
-          return const SizedBox.shrink();
-        }
-        final locked = !state.canControl;
-        Widget circle(IconData icon, String key, bool enabled, VoidCallback onTap) => Padding(
+        if (!_showArrows(state)) return const SizedBox.shrink();
+        Widget circle(IconData icon, String tip, bool enabled, VoidCallback onTap) => Padding(
           padding: const EdgeInsets.only(bottom: 10),
           child: Tooltip(
-            message: context.tr(locked ? TranslationKeys.roomHostOnlyLocked : key),
+            message: tip,
             child: GestureDetector(
               onTap: enabled ? onTap : null,
               child: Container(
@@ -95,14 +118,14 @@ class FullscreenEpisodeNavButtons extends StatelessWidget {
           children: [
             circle(
               Icons.skip_previous_rounded,
-              TranslationKeys.roomEpisodePrev,
-              !locked && state.previousEpisode != null,
+              _prevTip(context, state),
+              _prevEnabled(state),
               () => _go(context, next: false),
             ),
             circle(
               Icons.skip_next_rounded,
-              TranslationKeys.roomEpisodeNext,
-              !locked && state.nextEpisode != null,
+              _nextTip(context, state),
+              _nextEnabled(state),
               () => _go(context, next: true),
             ),
           ],
@@ -124,12 +147,13 @@ class EpisodeEdgeArrows extends StatelessWidget {
     return BlocBuilder<WatchCubit, WatchState>(
       buildWhen: _navChanged,
       builder: (context, state) {
-        if (state.room?.isSeries != true || state.episodes.length < 2 || !state.canControl) {
+        // Hidden for a viewer who can neither switch nor add.
+        if (!_showArrows(state) || (!state.canControl && !_nextAdds(state))) {
           return const SizedBox.shrink();
         }
-        Widget arrow(IconData icon, String key, bool show, bool next) => show
+        Widget arrow(IconData icon, String tip, bool show, bool next) => show
             ? Tooltip(
-                message: context.tr(key),
+                message: tip,
                 child: GestureDetector(
                   behavior: HitTestBehavior.opaque,
                   onTap: () => _go(context, next: next),
@@ -153,8 +177,8 @@ class EpisodeEdgeArrows extends StatelessWidget {
             child: Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                arrow(Icons.skip_previous_rounded, TranslationKeys.roomEpisodePrev, state.previousEpisode != null, false),
-                arrow(Icons.skip_next_rounded, TranslationKeys.roomEpisodeNext, state.nextEpisode != null, true),
+                arrow(Icons.skip_previous_rounded, _prevTip(context, state), _prevEnabled(state), false),
+                arrow(Icons.skip_next_rounded, _nextTip(context, state), _nextEnabled(state), true),
               ],
             ),
           ),

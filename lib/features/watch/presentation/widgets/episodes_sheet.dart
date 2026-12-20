@@ -3,17 +3,13 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 
-import '/core/errors/exceptions.dart';
 import '/core/extensions/context_extensions.dart';
 import '/core/localization/translation_keys.dart';
-import '/features/topcinema/data/topcinema_next_episode.dart';
-import '/features/topcinema/presentation/widgets/topcinema_picker_sheet.dart';
-import '/injections/injection.dart';
 import '/routes/routes_names.dart';
-import '../../domain/entities/episode_number.dart';
 import '../../domain/entities/room_extras.dart';
 import '../bloc/watch_cubit.dart';
 import '../bloc/watch_state.dart';
+import 'add_next_episode.dart';
 
 /// Opens the room's episode list. Everyone sees the episodes (current one
 /// marked, with where the group stopped) and may switch when allowed to
@@ -85,7 +81,7 @@ class _EpisodesSheetState extends State<_EpisodesSheet> {
         final task = state.episodeTask;
         final episodes = state.episodes;
         final currentId = state.room?.currentEpisodeId;
-        final latest = canAdd ? _latestEpisode(state) : null;
+        final latest = canAdd ? latestEpisodeFor(state) : null;
 
         return SafeArea(
           child: ConstrainedBox(
@@ -158,7 +154,7 @@ class _EpisodesSheetState extends State<_EpisodesSheet> {
                     Padding(
                       padding: const EdgeInsets.fromLTRB(12, 8, 12, 0),
                       child: FilledButton.icon(
-                        onPressed: task != null || _busy ? null : () => _addNext(cubit, latest),
+                        onPressed: task != null || _busy ? null : () => _addNext(cubit),
                         icon: const Icon(Icons.skip_next_rounded, size: 20),
                         label: Text(
                           context.tr(TranslationKeys.roomEpisodeAddNext).replaceAll('{episode}', latest.label),
@@ -217,50 +213,18 @@ class _EpisodesSheetState extends State<_EpisodesSheet> {
     );
   }
 
-  /// The latest episode number in the videos' names, in a room linked to a
-  /// series; null when "Add the next episode" can't be offered.
-  static EpisodeNumber? _latestEpisode(WatchState state) {
-    final room = state.room;
-    if (room == null || (room.imdbId ?? '').isEmpty || room.category == 'movies') return null;
-    final names = state.episodes.isEmpty ? [room.name] : state.episodes.map((e) => e.title);
-    return EpisodeNumber.latest(names);
-  }
-
-  /// Finds the episode after [after] on "Direct download", then shows its
-  /// qualities with the name; the picked one is downloaded at once.
-  Future<void> _addNext(WatchCubit cubit, EpisodeNumber after) async {
-    final room = cubit.state.room;
-    if (room == null) return;
-    setState(() {
-      _busy = true;
-      _error = null;
-    });
-    NextEpisodeFound found;
-    try {
-      found = await sl<TopcinemaNextEpisode>().find(
-        imdbId: room.imdbId ?? '',
-        showNames: [after.showName, EpisodeNumber.parse(room.name)?.showName ?? room.name],
-        season: after.season,
-        episode: after.episode,
-      );
-    } catch (e) {
-      if (mounted) {
-        setState(() {
-          _busy = false;
-          _error = e is ServerException ? e.message : TranslationKeys.topcinemaUnavailable;
-        });
-      }
-      return;
-    }
-    if (!mounted) return;
-    setState(() => _busy = false);
-    final picked = await showNextEpisodeDialog(
+  /// Finds the episode after the latest one and shows its qualities; the
+  /// picked one is downloaded at once (see [addNextEpisode]).
+  Future<void> _addNext(WatchCubit cubit) async {
+    setState(() => _error = null);
+    final error = await addNextEpisode(
       context,
-      title: after.withNumber(season: found.season, episode: found.episode),
-      sources: found.sources,
+      cubit,
+      onBusy: (busy) {
+        if (mounted) setState(() => _busy = busy);
+      },
     );
-    if (picked == null || !mounted) return;
-    await _run(() => cubit.addEpisodeLink(picked.url, title: picked.title));
+    if (mounted && error != null) setState(() => _error = error);
   }
 
   Future<void> _addFile(WatchCubit cubit) async {

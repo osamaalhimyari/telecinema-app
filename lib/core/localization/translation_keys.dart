@@ -551,6 +551,7 @@ class TranslationKeys {
   static const roomEpisodeAddLink = 'room_episode_add_link';
   static const roomEpisodeAddFromShow = 'room_episode_add_from_show';
   static const roomEpisodeAddNext = 'room_episode_add_next';
+  static const roomEpisodeFindingNext = 'room_episode_finding_next';
   static const cameraTurnOn = 'camera_turn_on';
   static const cameraTurnOff = 'camera_turn_off';
   static const cameraYou = 'camera_you';

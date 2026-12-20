@@ -37,7 +37,14 @@ class _FakeWatch extends Fake implements WatchCubit {
   }
 }
 
-WatchState _state({required int? current, int count = 3, bool hostOnly = false}) => WatchState(
+WatchState _state({
+  required int? current,
+  int count = 3,
+  bool hostOnly = false,
+  bool linked = false,
+  bool creator = false,
+}) => WatchState(
+  myUserId: creator ? 7 : 8,
   room: Room(
     id: 1,
     name: 'Show',
@@ -50,6 +57,9 @@ WatchState _state({required int? current, int count = 3, bool hostOnly = false})
     reactions: const [],
     hostOnly: hostOnly,
     currentEpisodeId: current,
+    imdbId: linked ? 'tt0903747' : null,
+    category: linked ? 'series' : null,
+    createdBy: 7,
   ),
   episodes: [
     for (var n = 1; n <= count; n++) Episode(id: n, position: n, title: 'S01E0$n', isCurrent: n == current),
@@ -104,6 +114,23 @@ void main() {
     expect(next, findsNothing);
     await _pump(tester, _state(current: 2, hostOnly: true));
     expect(prev, findsNothing);
+    expect(next, findsNothing);
+  });
+
+  testWidgets('last episode of a linked series: next adds the next episode for who may add', (tester) async {
+    // The room's creator may add: next stays on the last video.
+    await _pump(tester, _state(current: 3, linked: true, creator: true));
+    expect(prev, findsOneWidget);
+    expect(next, findsOneWidget);
+    // One video only: next still shows (prev doesn't).
+    await _pump(tester, _state(current: 1, count: 1, linked: true, creator: true));
+    expect(prev, findsNothing);
+    expect(next, findsOneWidget);
+    // A member without the add privilege: no next on the last video.
+    await _pump(tester, _state(current: 3, linked: true));
+    expect(next, findsNothing);
+    // Not linked to a show: nothing to look up.
+    await _pump(tester, _state(current: 3, creator: true));
     expect(next, findsNothing);
   });
 }

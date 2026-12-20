@@ -531,6 +531,7 @@ const Map<String, String> enUs = {
   TranslationKeys.roomEpisodeAddLink: 'Add from link',
   TranslationKeys.roomEpisodeAddFromShow: 'Get it from the show page',
   TranslationKeys.roomEpisodeAddNext: 'Add the episode after {episode}',
+  TranslationKeys.roomEpisodeFindingNext: 'Looking for the next episode…',
   TranslationKeys.cameraTurnOn: 'Turn on my camera',
   TranslationKeys.cameraTurnOff: 'Turn off my camera',
   TranslationKeys.cameraYou: 'You',

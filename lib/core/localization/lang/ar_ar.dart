@@ -522,6 +522,7 @@ const Map<String, String> arAr = {
   TranslationKeys.roomEpisodeAddLink: 'إضافة من رابط',
   TranslationKeys.roomEpisodeAddFromShow: 'جلبه من صفحة العمل',
   TranslationKeys.roomEpisodeAddNext: 'إضافة الحلقة بعد {episode}',
+  TranslationKeys.roomEpisodeFindingNext: 'جاري البحث عن الحلقة التالية…',
   TranslationKeys.cameraTurnOn: 'تشغيل الكاميرا',
   TranslationKeys.cameraTurnOff: 'إيقاف الكاميرا',
   TranslationKeys.cameraYou: 'أنت',
