@@ -134,6 +134,9 @@ class _VideoSurfaceState extends State<VideoSurface> {
                 controller: controller,
                 controls: NoVideoControls,
                 fit: BoxFit.contain,
+                // Keep playing with the screen locked or the app in the background
+                // (the room's foreground service keeps the app alive).
+                pauseUponEnteringBackgroundMode: false,
                 subtitleViewConfiguration: SubtitleViewConfiguration(
                   visible: !state.subtitleLook.hidden,
                   style: TextStyle(

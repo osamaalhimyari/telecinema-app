@@ -445,6 +445,9 @@ class _PipVideoView extends StatelessWidget {
                   controller: controller,
                   controls: NoVideoControls,
                   fit: BoxFit.contain,
+                  // Keep playing with the screen locked or the app in the background
+                  // (the room's foreground service keeps the app alive).
+                  pauseUponEnteringBackgroundMode: false,
                 ),
               FloatingReactions(stream: cubit.reactions),
               FloatingChatOverlay(stream: cubit.incomingChat),

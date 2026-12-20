@@ -137,7 +137,9 @@ class _FullscreenView extends StatelessWidget {
                       _FloatingToggle(
                         storageKey: 'fs_emoji_button_pos',
                         area: area.biggest,
-                        startTop: 8,
+                        // Below the controls button: the emoji column opens
+                        // downward, the controls row sideways, so they never meet.
+                        startTop: 56,
                         expanded: state.reactionsExpanded,
                         collapsedIcon: Icons.add_reaction_outlined,
                         onTap: ui.toggleReactions,
@@ -152,7 +154,7 @@ class _FullscreenView extends StatelessWidget {
                       _FloatingToggle(
                         storageKey: 'fs_controls_button_pos',
                         area: area.biggest,
-                        startTop: 56,
+                        startTop: 8,
                         expanded: state.controlsExpanded,
                         collapsedIcon: Icons.tune_rounded,
                         onTap: ui.toggleControls,

@@ -46,6 +46,10 @@ Future<String?> addNextEpisode(
   final room = cubit.state.room;
   final after = latestEpisodeFor(cubit.state);
   if (room == null || after == null || _running) return null;
+  // The arrow that started this may hide (player controls fade, the
+  // fullscreen panel closes) during the look-up: the windows open on the
+  // navigator, which stays.
+  final navigator = Navigator.of(context);
   _running = true;
   try {
     onBusy?.call(true);
@@ -64,9 +68,10 @@ Future<String?> addNextEpisode(
     } finally {
       onBusy?.call(false);
     }
-    if (!context.mounted) return null;
+    final dialogContext = navigator.context;
+    if (!dialogContext.mounted) return null;
     final picked = await showNextEpisodeDialog(
-      context,
+      dialogContext,
       title: after.withNumber(season: found.season, episode: found.episode),
       sources: found.sources,
     );
