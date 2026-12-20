@@ -84,10 +84,12 @@ class EpisodeNavButtons extends StatelessWidget {
   }
 }
 
-/// Fullscreen: the same two buttons as 38×38 circles, stacked for the
-/// fullscreen control column.
+/// Fullscreen: the same two buttons as 38×38 circles, stacked in a column
+/// or side by side in a row ([axis]) for the fullscreen control panel.
 class FullscreenEpisodeNavButtons extends StatelessWidget {
-  const FullscreenEpisodeNavButtons({super.key});
+  const FullscreenEpisodeNavButtons({super.key, this.axis = Axis.vertical});
+
+  final Axis axis;
 
   @override
   Widget build(BuildContext context) {
@@ -96,7 +98,9 @@ class FullscreenEpisodeNavButtons extends StatelessWidget {
       builder: (context, state) {
         if (!_showArrows(state)) return const SizedBox.shrink();
         Widget circle(IconData icon, String tip, bool enabled, VoidCallback onTap) => Padding(
-          padding: const EdgeInsets.only(bottom: 10),
+          padding: axis == Axis.vertical
+              ? const EdgeInsets.only(bottom: 10)
+              : const EdgeInsetsDirectional.only(end: 10),
           child: Tooltip(
             message: tip,
             child: GestureDetector(
@@ -113,7 +117,8 @@ class FullscreenEpisodeNavButtons extends StatelessWidget {
             ),
           ),
         );
-        return Column(
+        return Flex(
+          direction: axis,
           mainAxisSize: MainAxisSize.min,
           children: [
             circle(

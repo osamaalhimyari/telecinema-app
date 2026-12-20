@@ -141,10 +141,12 @@ class _FullscreenView extends StatelessWidget {
                         expanded: state.reactionsExpanded,
                         collapsedIcon: Icons.add_reaction_outlined,
                         onTap: ui.toggleReactions,
-                        // Never wider than the room beside the button.
+                        // One column above / below the button, never taller
+                        // than the room left there (it scrolls).
+                        below: true,
                         panelBuilder: (room) => ConstrainedBox(
-                          constraints: BoxConstraints(maxWidth: room.width),
-                          child: const FullscreenReactionBar(),
+                          constraints: BoxConstraints(maxHeight: room.height),
+                          child: const FullscreenReactionBar(axis: Axis.vertical),
                         ),
                       ),
                       _FloatingToggle(
@@ -154,49 +156,49 @@ class _FullscreenView extends StatelessWidget {
                         expanded: state.controlsExpanded,
                         collapsedIcon: Icons.tune_rounded,
                         onTap: ui.toggleControls,
-                        below: true,
-                        // Scrolls when the stack is taller than the room left
-                        // above or below the button.
+                        // One row beside the button; scrolls sideways when
+                        // wider than the room left there.
                         panelBuilder: (room) => ConstrainedBox(
-                          constraints: BoxConstraints(maxHeight: room.height),
+                          constraints: BoxConstraints(maxWidth: room.width),
                           child: SingleChildScrollView(
-                            child: Column(
+                            scrollDirection: Axis.horizontal,
+                            child: Row(
                               mainAxisSize: MainAxisSize.min,
-                              crossAxisAlignment: CrossAxisAlignment.start,
+                              crossAxisAlignment: CrossAxisAlignment.center,
                               children: [
                                 const FullscreenHandButton(),
-                                const SizedBox(height: 10),
+                                const SizedBox(width: 10),
                                 const FullscreenReadyButton(),
-                                const SizedBox(height: 10),
+                                const SizedBox(width: 10),
                                 // Previous / next episode (series rooms).
-                                const FullscreenEpisodeNavButtons(),
+                                const FullscreenEpisodeNavButtons(axis: Axis.horizontal),
                                 FullscreenMessagesButton(
                                   open: state.messagesOpen,
                                   onTap: ui.toggleMessages,
                                 ),
-                                const SizedBox(height: 10),
+                                const SizedBox(width: 10),
                                 const FullscreenVoiceButton(),
-                                const SizedBox(height: 10),
+                                const SizedBox(width: 10),
                                 // My camera, separate from the mic.
                                 const CameraButton(fullscreen: true),
-                                const SizedBox(height: 10),
+                                const SizedBox(width: 10),
                                 FullscreenBookmarkButton(
                                   open: state.bookmarksOpen,
                                   onTap: ui.toggleBookmarks,
                                 ),
-                                const SizedBox(height: 10),
+                                const SizedBox(width: 10),
                                 FullscreenMemeButton(
                                   open: state.soundboardOpen,
                                   onTap: ui.toggleSoundboard,
                                 ),
-                                const SizedBox(height: 10),
+                                const SizedBox(width: 10),
                                 const FullscreenDrawButton(),
-                                const SizedBox(height: 10),
+                                const SizedBox(width: 10),
                                 const FullscreenLockButton(),
                                 // Save offline, as in the vertical view.
                                 const _FullscreenDownload(),
                                 // The room's ⋮ menu from the vertical top bar.
-                                const SizedBox(height: 10),
+                                const SizedBox(width: 10),
                                 const FullscreenRoomMenu(),
                               ],
                             ),
@@ -514,7 +516,7 @@ class _FullscreenDownload extends StatelessWidget {
     final room = context.select<WatchCubit, Room?>((c) => c.state.room);
     if (room == null || !sl<CacheManager>().canCache(room)) return const SizedBox.shrink();
     return Padding(
-      padding: const EdgeInsets.only(top: 10),
+      padding: const EdgeInsetsDirectional.only(start: 10),
       child: Container(
         width: 38,
         height: 38,

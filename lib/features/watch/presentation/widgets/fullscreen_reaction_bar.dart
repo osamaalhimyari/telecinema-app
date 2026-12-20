@@ -12,7 +12,10 @@ import 'emoji_keyboard_picker.dart';
 /// tap away. Each emoji sends a `reaction` that floats up via the fullscreen
 /// `FloatingReactions` overlay.
 class FullscreenReactionBar extends StatelessWidget {
-  const FullscreenReactionBar({super.key});
+  const FullscreenReactionBar({super.key, this.axis = Axis.horizontal});
+
+  /// A row (default) or one column of emoji.
+  final Axis axis;
 
   void _send(BuildContext context, String emoji) =>
       context.read<WatchCubit>().sendReaction(emoji);
@@ -57,31 +60,35 @@ class FullscreenReactionBar extends StatelessWidget {
   }
 
   /// The scrollable emoji strip: the room's emoji followed by the `+` add
-  /// button. Capped to ~60% of the screen width so a long palette scrolls
-  /// horizontally instead of covering the video.
+  /// button. A row is capped to ~60% of the screen width so a long palette
+  /// scrolls instead of covering the video; a column is capped by its parent.
   Widget _strip(BuildContext context, List<String> emojis) {
-    final maxWidth = MediaQuery.sizeOf(context).width * 0.6;
-    return ConstrainedBox(
-      constraints: BoxConstraints(maxWidth: maxWidth),
-      child: SingleChildScrollView(
-        scrollDirection: Axis.horizontal,
-        padding: const EdgeInsets.symmetric(horizontal: 4),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            for (final emoji in emojis)
-              InkWell(
-                borderRadius: BorderRadius.circular(99),
-                onTap: () => _send(context, emoji),
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 8),
-                  child: Text(emoji, style: const TextStyle(fontSize: 20)),
-                ),
-              ),
-            _iconButton(icon: Icons.add_rounded, onTap: () => _addCustom(context)),
-          ],
+    final vertical = axis == Axis.vertical;
+    final children = <Widget>[
+      for (final emoji in emojis)
+        InkWell(
+          borderRadius: BorderRadius.circular(99),
+          onTap: () => _send(context, emoji),
+          child: Padding(
+            padding: vertical
+                ? const EdgeInsets.symmetric(horizontal: 8, vertical: 6)
+                : const EdgeInsets.symmetric(horizontal: 7, vertical: 8),
+            child: Text(emoji, style: const TextStyle(fontSize: 20)),
+          ),
         ),
-      ),
+      _iconButton(icon: Icons.add_rounded, onTap: () => _addCustom(context)),
+    ];
+    final scroll = SingleChildScrollView(
+      scrollDirection: axis,
+      padding: vertical ? const EdgeInsets.symmetric(vertical: 4) : const EdgeInsets.symmetric(horizontal: 4),
+      child: vertical
+          ? Column(mainAxisSize: MainAxisSize.min, children: children)
+          : Row(mainAxisSize: MainAxisSize.min, children: children),
+    );
+    if (vertical) return scroll;
+    return ConstrainedBox(
+      constraints: BoxConstraints(maxWidth: MediaQuery.sizeOf(context).width * 0.6),
+      child: scroll,
     );
   }
 
