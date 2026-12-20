@@ -269,6 +269,10 @@ const Map<String, String> arAr = {
   TranslationKeys.fgChannelName: 'التنزيلات والنقل',
   TranslationKeys.fgChannelDesc: 'يُبقي التنزيلات وعمليات نقل الغرف تعمل في الخلفية.',
   TranslationKeys.fgActiveTransfers: 'عمليات نشطة',
+  TranslationKeys.fgInRoom: 'في الغرفة: {name}',
+  TranslationKeys.roomBatteryTitle: 'استمرار التشغيل والشاشة مقفلة',
+  TranslationKeys.roomBatteryBody: 'بعض الهواتف توقف التطبيقات عند قفل الشاشة. اسمح لـ TeleCinema بالعمل بدون قيود البطارية حتى يستمر الفيديو والصوت والمكالمات.',
+  TranslationKeys.roomBatteryAllow: 'سماح',
 
   TranslationKeys.subtitleImdbHint: 'معرّف IMDb (مثال tt1190634)',
   TranslationKeys.subtitleSeasonHint: 'الموسم',

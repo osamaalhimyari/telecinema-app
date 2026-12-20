@@ -7,6 +7,7 @@ import 'package:flutter/foundation.dart'
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart' show Clipboard, ClipboardData;
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:flutter_foreground_task/flutter_foreground_task.dart';
 import 'package:go_router/go_router.dart';
 import 'package:media_kit_video/media_kit_video.dart';
 import 'package:qr_flutter/qr_flutter.dart';
@@ -19,6 +20,7 @@ import 'package:simple_pip_mode/simple_pip.dart';
 import '/core/config/app_config.dart';
 import '/core/extensions/context_extensions.dart';
 import '/core/localization/translation_keys.dart';
+import '/core/services/foreground_service_controller.dart';
 import '/core/shared/name_dialog.dart';
 import '/core/shared/status_view.dart';
 import '/features/cache/presentation/widgets/download_button.dart';
@@ -37,6 +39,7 @@ import '/injections/injection.dart';
 import '/logic/auth/auth_cubit.dart';
 import '/logic/identity/identity_cubit.dart';
 import '/logic/socket/socket_status_indicator.dart';
+import '/logic/storage/key_value_storage.dart';
 import '/routes/routes_names.dart';
 import '../bloc/chat_divider/chat_divider_cubit.dart';
 import '../bloc/chat_divider/chat_divider_state.dart';
@@ -119,10 +122,16 @@ class _RoomViewState extends State<_RoomView> {
   StreamSubscription<void>? _deniedSub;
   StreamSubscription<bool>? _readyDoneSub;
   StreamSubscription<String>? _noticeSub;
+  StreamSubscription<String?>? _roomNameSub;
 
   @override
   void initState() {
     super.initState();
+    // Keep the video, voice and calls going with the screen locked: a
+    // foreground service ("In room: <name>") while this room is open.
+    final watch = context.read<WatchCubit>();
+    _reportRoom(watch.state.room?.name);
+    _roomNameSub = watch.stream.map((s) => s.room?.name).distinct().listen(_reportRoom);
     // `chat_throttled` → tell the sender to slow down.
     _throttleSub = context.read<WatchCubit>().chatThrottled.listen((_) {
       if (mounted) context.showSnack(context.tr(TranslationKeys.chatThrottled));
@@ -155,9 +164,10 @@ class _RoomViewState extends State<_RoomView> {
     // a clip this device has never seen, so the list wants to be current before
     // that happens rather than after.
     sl<MemeLibraryCubit>().ensureFresh();
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      _ensureName();
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
       _enableAutoPip();
+      await _ensureName();
+      await _askBatteryOnce();
     });
   }
 
@@ -216,8 +226,61 @@ class _RoomViewState extends State<_RoomView> {
     _deniedSub?.cancel();
     _readyDoneSub?.cancel();
     _noticeSub?.cancel();
+    _roomNameSub?.cancel();
+    sl<ForegroundServiceController>().report(ForegroundServiceController.roomSource, ForegroundJobs.none);
     _disableAutoPip();
     super.dispose();
+  }
+
+  void _reportRoom(String? name) {
+    sl<ForegroundServiceController>().report(
+      ForegroundServiceController.roomSource,
+      ForegroundJobs(
+        count: 1,
+        label: name ?? '',
+        types: const [ForegroundServiceTypes.mediaPlayback, ForegroundServiceTypes.microphone],
+      ),
+    );
+  }
+
+  static const _batteryAskedKey = 'room_battery_asked';
+
+  /// Once per install (Android): some phones (Xiaomi, Huawei, Oppo, Samsung)
+  /// stop apps with the screen locked even with the service running. Explain,
+  /// then open the system's "no battery limits" request.
+  Future<void> _askBatteryOnce() async {
+    if (!_pipSupported || !mounted) return;
+    final storage = sl<KeyValueStorage>();
+    if (storage.getBool(_batteryAskedKey) == true) return;
+    try {
+      if (await FlutterForegroundTask.isIgnoringBatteryOptimizations) return;
+    } catch (_) {
+      return;
+    }
+    await storage.setBool(_batteryAskedKey, true);
+    if (!mounted) return;
+    final allow = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(ctx.tr(TranslationKeys.roomBatteryTitle)),
+        content: Text(ctx.tr(TranslationKeys.roomBatteryBody)),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(false),
+            child: Text(ctx.tr(TranslationKeys.cancel)),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(ctx).pop(true),
+            child: Text(ctx.tr(TranslationKeys.roomBatteryAllow)),
+          ),
+        ],
+      ),
+    );
+    if (allow == true) {
+      try {
+        await FlutterForegroundTask.requestIgnoreBatteryOptimization();
+      } catch (_) {}
+    }
   }
 
   @override

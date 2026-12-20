@@ -298,6 +298,10 @@ class TranslationKeys {
   static const fgChannelName = 'fg_channel_name';
   static const fgChannelDesc = 'fg_channel_desc';
   static const fgActiveTransfers = 'fg_active_transfers'; // suffix: "3 <this>"
+  static const fgInRoom = 'fg_in_room';
+  static const roomBatteryTitle = 'room_battery_title';
+  static const roomBatteryBody = 'room_battery_body';
+  static const roomBatteryAllow = 'room_battery_allow';
 
   // Online subtitles (OpenSubtitles search)
   static const downloadSubtitle = 'download_subtitle';

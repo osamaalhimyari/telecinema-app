@@ -10,6 +10,7 @@ import 'package:just_audio/just_audio.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:record/record.dart';
 
+import '/core/services/foreground_service_controller.dart';
 import '/injections/injection.dart';
 import '/logic/identity/identity_cubit.dart';
 import '/logic/storage/key_value_storage.dart';
@@ -165,6 +166,10 @@ class VoiceCubit extends Cubit<VoiceState> {
       _repo.liveStart();
       _micSub = stream.listen(_onMicChunk, onError: (_) => stopTalking());
       emit(state.copyWith(micActive: true, permissionDenied: false));
+      // The mic may have just been allowed: let the room's foreground service
+      // add "microphone" now, while the app is in front, so the mic keeps
+      // working with the screen locked.
+      if (sl.isRegistered<ForegroundServiceController>()) sl<ForegroundServiceController>().refresh();
       // Show ourselves in the speaking indicator too (listeners already see us).
       _meName = _identity.state.trim();
       _syncSpeakers();

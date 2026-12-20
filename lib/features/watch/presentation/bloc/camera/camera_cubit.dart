@@ -369,11 +369,20 @@ class CameraCubit extends Cubit<CameraState> with WidgetsBindingObserver {
 
   // ---- lifecycle -------------------------------------------------------------
 
+  /// My camera was on when the screen locked / the app left the front.
+  bool _resumeMine = false;
+
+  /// Android closes the camera with the screen off, so mine stops then (voice
+  /// keeps going) and turns back on by itself when the app is in front again.
   @override
   void didChangeAppLifecycleState(AppLifecycleState lifecycle) {
     if ((lifecycle == AppLifecycleState.paused || lifecycle == AppLifecycleState.hidden) &&
         (state.myOn || state.starting)) {
+      _resumeMine = true;
       unawaited(stopMine());
+    } else if (lifecycle == AppLifecycleState.resumed && _resumeMine) {
+      _resumeMine = false;
+      if (!isClosed) unawaited(startMine());
     }
   }
 

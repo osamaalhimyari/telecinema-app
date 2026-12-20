@@ -275,6 +275,10 @@ const Map<String, String> enUs = {
   TranslationKeys.fgChannelDesc:
       'Keeps downloads and room transfers running in the background.',
   TranslationKeys.fgActiveTransfers: 'active transfers',
+  TranslationKeys.fgInRoom: 'In room: {name}',
+  TranslationKeys.roomBatteryTitle: 'Keep playing with the screen off',
+  TranslationKeys.roomBatteryBody: 'Some phones stop apps when the screen is locked. Allow TeleCinema to run without battery limits so the video, voice and calls keep going.',
+  TranslationKeys.roomBatteryAllow: 'Allow',
 
   TranslationKeys.subtitleImdbHint: 'IMDb ID (e.g. tt1190634)',
   TranslationKeys.subtitleSeasonHint: 'Season',
