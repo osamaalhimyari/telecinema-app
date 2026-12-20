@@ -17,6 +17,7 @@ import '/features/favorites/injections/favorites_injection.dart';
 import '/features/memes/injections/meme_injection.dart';
 import '/features/imdb/injections/imdb_injection.dart';
 import '/features/app_update/injections/app_update_injection.dart';
+import '/features/social_download/injections/social_download_injection.dart';
 import '/features/auth/injections/auth_injection.dart';
 import '/features/groups/injections/groups_injection.dart';
 import '/features/operations/injections/operations_injection.dart';
@@ -137,6 +138,9 @@ Future<void> injectSingletons(GetIt sl) async {
   await injectOperationsSingletons(sl);
   // In-app updates — checks the server for a newer APK, downloads + installs it.
   await injectAppUpdateSingletons(sl);
+
+  // Downloads page: YouTube, Instagram, TikTok… through yt-dlp on the phone.
+  await injectSocialDownloadSingletons(sl);
 
   // Android foreground service: keeps the process (and its in-flight transfers)
   // alive while backgrounded. Must run last — it binds to the cache + operations

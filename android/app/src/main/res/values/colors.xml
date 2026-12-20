@@ -1,4 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <color name="ic_launcher_background">#161C2E</color>
+    <!-- Share window ("Download with TeleCinema"), light; dark in values-night.
+         Same palette as the app (lib/core/theme/app_colors.dart). -->
+    <color name="tc_accent">#14B8A6</color>
+    <color name="tc_surface">#FFFFFF</color>
+    <color name="tc_well">#F1F4F7</color>
+    <color name="tc_text">#111827</color>
+    <color name="tc_text2">#6B7280</color>
+    <color name="tc_handle">#D1D5DB</color>
 </resources>

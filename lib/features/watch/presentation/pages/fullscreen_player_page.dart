@@ -172,8 +172,6 @@ class _FullscreenView extends StatelessWidget {
                                 const SizedBox(width: 10),
                                 const FullscreenReadyButton(),
                                 const SizedBox(width: 10),
-                                // Previous / next episode (series rooms).
-                                const FullscreenEpisodeNavButtons(axis: Axis.horizontal),
                                 FullscreenMessagesButton(
                                   open: state.messagesOpen,
                                   onTap: ui.toggleMessages,

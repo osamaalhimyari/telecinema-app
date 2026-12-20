@@ -1,3 +1,7 @@
+import 'dart:io';
+
+import 'package:flutter/foundation.dart' show kIsWeb;
+import 'package:flutter/services.dart';
 import 'package:dio/dio.dart';
 import 'package:path_provider/path_provider.dart';
 
@@ -26,6 +30,19 @@ class AppUpdateRemoteDataSourceImpl implements AppUpdateRemoteDataSource {
   /// (different content type, progress stream, and an absolute URL).
   final Dio _downloadDio = Dio();
 
+  static const _abiChannel = MethodChannel('telecinema/abi');
+
+  /// The phone's CPU types, best first (e.g. arm64-v8a, armeabi-v7a), or null
+  /// off Android.
+  Future<List<String>?> _abis() async {
+    if (kIsWeb || !Platform.isAndroid) return null;
+    try {
+      return (await _abiChannel.invokeListMethod<String>('abis'))?.toList();
+    } catch (_) {
+      return null;
+    }
+  }
+
   @override
   Future<AppUpdateInfo> check(int currentVersionCode, String versionName) async {
     final res = await _client.get(
@@ -34,6 +51,9 @@ class AppUpdateRemoteDataSourceImpl implements AppUpdateRemoteDataSource {
         'versionCode': currentVersionCode,
         'versionName': versionName,
         'platform': 'android',
+        // The server answers with the APK built for this phone's CPU when it
+        // has one (smaller than the APK for every phone).
+        if (await _abis() case final abis? when abis.isNotEmpty) 'abis': abis.join(','),
       },
     );
     if (!res.success) {

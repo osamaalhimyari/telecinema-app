@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="share_label">تنزيل بـ TeleCinema</string>
+    <string name="dl_reading">جاري قراءة الرابط…</string>
+    <string name="dl_choose">اختر الجودة</string>
+    <string name="dl_audio">صوت</string>
+    <string name="dl_video">فيديو</string>
+    <string name="dl_best">أفضل جودة</string>
+    <string name="dl_cancel">إلغاء</string>
+    <string name="dl_started">جاري التنزيل… تابع الإشعار</string>
+    <string name="dl_channel">التنزيلات</string>
+    <string name="dl_channel_done">التنزيلات المكتملة</string>
+    <string name="dl_starting">جاري البدء…</string>
+    <string name="dl_many">جاري تنزيل %1$d ملفات</string>
+    <string name="dl_done">اكتمل التنزيل. اضغط للفتح.</string>
+    <string name="dl_err_no_link">لا يوجد رابط فيما تمت مشاركته.</string>
+    <string name="dl_err_unsupported">هذا الرابط غير مدعوم.</string>
+    <string name="dl_err_drm">هذا الفيديو محمي (DRM) ولا يمكن تنزيله.</string>
+    <string name="dl_err_private">هذا الفيديو خاص أو يحتاج تسجيل دخول.</string>
+    <string name="dl_err_unavailable">هذا الفيديو محذوف أو غير متاح.</string>
+    <string name="dl_err_space">لا توجد مساحة كافية على الهاتف.</string>
+    <string name="dl_err_network">لا يوجد اتصال بالموقع. تحقق من الإنترنت وحاول مرة أخرى.</string>
+    <string name="dl_err_failed">فشل التنزيل. حاول مرة أخرى.</string>
+</resources>

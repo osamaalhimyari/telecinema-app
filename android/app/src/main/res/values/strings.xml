@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Name in the Share menu of other apps. -->
+    <string name="share_label">Download with TeleCinema</string>
+    <string name="dl_reading">Reading the link…</string>
+    <string name="dl_choose">Choose a quality</string>
+    <string name="dl_audio">Audio</string>
+    <string name="dl_video">Video</string>
+    <string name="dl_best">Best</string>
+    <string name="dl_cancel">Cancel</string>
+    <string name="dl_started">Downloading… see the notification</string>
+    <string name="dl_channel">Downloads</string>
+    <string name="dl_channel_done">Finished downloads</string>
+    <string name="dl_starting">Starting…</string>
+    <string name="dl_many">Downloading %1$d files</string>
+    <string name="dl_done">Downloaded. Tap to open.</string>
+    <string name="dl_err_no_link">No link found in what was shared.</string>
+    <string name="dl_err_unsupported">This link is not supported.</string>
+    <string name="dl_err_drm">This video is protected (DRM) and can\'t be downloaded.</string>
+    <string name="dl_err_private">This video is private or needs a login.</string>
+    <string name="dl_err_unavailable">This video was removed or is not available.</string>
+    <string name="dl_err_space">Not enough space on the phone.</string>
+    <string name="dl_err_network">No connection to the site. Check the internet and try again.</string>
+    <string name="dl_err_failed">The download failed. Try again.</string>
+</resources>

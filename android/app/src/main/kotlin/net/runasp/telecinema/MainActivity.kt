@@ -26,10 +26,42 @@ import kotlin.concurrent.thread
 // exit / action buttons) reach the Flutter side.
 class MainActivity : PipCallbackHelperActivityWrapper() {
 
+    // A download notification opens the Downloads page (ShareInbox → Dart).
+    override fun onCreate(savedInstanceState: android.os.Bundle?) {
+        super.onCreate(savedInstanceState)
+        openFrom(intent)
+    }
+
+    override fun onNewIntent(intent: android.content.Intent) {
+        super.onNewIntent(intent)
+        openFrom(intent)
+    }
+
+    private fun openFrom(intent: android.content.Intent?) {
+        if (intent?.getStringExtra("open") == "downloads") {
+            intent.removeExtra("open")
+            ShareInbox.offer(ShareInbox.OPEN_DOWNLOADS)
+        }
+    }
+
+    override fun cleanUpFlutterEngine(flutterEngine: FlutterEngine) {
+        ShareInbox.detach()
+        super.cleanUpFlutterEngine(flutterEngine)
+    }
+
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
         // Room cameras: H.264 through the phone's video chip (CameraVideo.kt).
         CameraVideo(flutterEngine)
+        // Downloads page: yt-dlp on the phone (SocialDownloader.kt), and links
+        // shared to TeleCinema from other apps (ShareInbox.kt).
+        SocialDownloader(applicationContext, flutterEngine)
+        ShareInbox.attach(flutterEngine)
+        // In-app updates: the phone's CPU types (best first), so the server
+        // sends only the APK built for this phone (a smaller download).
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "telecinema/abi").setMethodCallHandler { call, result ->
+            if (call.method == "abis") result.success(Build.SUPPORTED_ABIS.toList()) else result.notImplemented()
+        }
         // Push notifications (new room / invite to watch) use this channel;
         // high importance makes them pop up as an alert with sound.
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {

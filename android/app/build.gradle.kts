@@ -64,8 +64,17 @@ android {
         }
     }
 
+    // yt-dlp's Python and ffmpeg run as programs from the app's native library
+    // folder, so the .so files must be unpacked at install.
+    packaging {
+        jniLibs {
+            useLegacyPackaging = true
+        }
+    }
+
     buildTypes {
         release {
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
             // Use the release keystore when key.properties is present, otherwise
             // fall back to debug signing so a fresh checkout still builds.
             signingConfig = if (keystorePropertiesFile.exists()) {
@@ -85,6 +94,11 @@ kotlin {
 
 dependencies {
     coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.4")
+    // Downloads from YouTube, Instagram, TikTok… (Downloads page / Share to
+    // TeleCinema): yt-dlp run on the phone, with ffmpeg to merge video + audio
+    // and make MP3. The fork the open-source Seal app uses.
+    implementation("io.github.junkfood02.youtubedl-android:library:0.18.1")
+    implementation("io.github.junkfood02.youtubedl-android:ffmpeg:0.18.1")
 }
 
 flutter {

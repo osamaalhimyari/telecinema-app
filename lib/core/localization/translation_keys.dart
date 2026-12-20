@@ -707,4 +707,24 @@ class TranslationKeys {
   static const subtitleSaveFile = 'subtitle_save_file';
   static const subtitleSaved = 'subtitle_saved';
   static const subtitleSaveFailed = 'subtitle_save_failed';
+
+  // ---- Downloads page (YouTube, Instagram, TikTok…) ----
+  static const socialDownloads = 'social_downloads';
+  static const socialDlHint = 'social_dl_hint';
+  static const socialDlPaste = 'social_dl_paste';
+  static const socialDlGet = 'social_dl_get';
+  static const socialDlReading = 'social_dl_reading';
+  static const socialDlEmpty = 'social_dl_empty';
+  static const socialDlBest = 'social_dl_best';
+  static const socialDlAudio = 'social_dl_audio';
+  static const socialDlVideo = 'social_dl_video';
+  static const socialDlNoLink = 'social_dl_no_link';
+  static const socialDlAndroidOnly = 'social_dl_android_only';
+  static const socialDlUnsupported = 'social_dl_unsupported';
+  static const socialDlDrm = 'social_dl_drm';
+  static const socialDlPrivate = 'social_dl_private';
+  static const socialDlUnavailable = 'social_dl_unavailable';
+  static const socialDlNoSpace = 'social_dl_no_space';
+  static const socialDlNetwork = 'social_dl_network';
+  static const socialDlFailed = 'social_dl_failed';
 }

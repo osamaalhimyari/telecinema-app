@@ -28,7 +28,8 @@
         android:label="TeleCinema"
         android:name="${applicationName}"
         android:icon="@mipmap/ic_launcher"
-        android:usesCleartextTraffic="true">
+        android:usesCleartextTraffic="true"
+        android:supportsRtl="true">
         <activity
             android:name=".MainActivity"
             android:exported="true"
@@ -78,6 +79,26 @@
                 <data android:pathPrefix="/r/" />
             </intent-filter>
         </activity>
+        <!-- "Share → Download with TeleCinema" from YouTube, Instagram, TikTok…
+             A small window over the other app: reads the link, lists the
+             qualities, then the download runs in SocialDownloadService with a
+             progress notification (ShareInbox.kt). TeleCinema doesn't open,
+             except while signed out. -->
+        <activity
+            android:name=".ShareReceiverActivity"
+            android:exported="true"
+            android:label="@string/share_label"
+            android:icon="@mipmap/ic_launcher"
+            android:taskAffinity=""
+            android:excludeFromRecents="true"
+            android:configChanges="orientation|keyboardHidden|keyboard|screenSize|smallestScreenSize|screenLayout|density|uiMode"
+            android:theme="@android:style/Theme.Translucent.NoTitleBar">
+            <intent-filter>
+                <action android:name="android.intent.action.SEND" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="text/plain" />
+            </intent-filter>
+        </activity>
         <!-- Push notifications land in the "rooms" channel (created in
              MainActivity with high importance, so they pop up as an alert). -->
         <meta-data
@@ -94,6 +115,13 @@
         <service
             android:name="com.pravera.flutter_foreground_task.service.ForegroundService"
             android:foregroundServiceType="dataSync|mediaPlayback|microphone"
+            android:exported="false" />
+
+        <!-- Downloads from YouTube, Instagram, TikTok… (SocialDownloadService.kt):
+             keeps going with the app closed, with a progress notification. -->
+        <service
+            android:name=".SocialDownloadService"
+            android:foregroundServiceType="dataSync"
             android:exported="false" />
 
         <!-- Don't delete the meta-data below.

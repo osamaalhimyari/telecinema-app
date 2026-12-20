@@ -14,6 +14,8 @@ import 'core/constants/app_constants.dart';
 import 'core/localization/app_localizations.dart';
 import 'core/services/locale_service.dart';
 import 'core/services/theme_service.dart';
+import 'features/social_download/data/share_in_service.dart';
+import 'features/social_download/data/social_dl_channel.dart';
 import 'features/app_update/presentation/bloc/app_update_cubit.dart';
 import 'features/app_update/presentation/widgets/update_gate.dart';
 import 'features/device_gate/device_gate.dart';
@@ -23,6 +25,7 @@ import 'features/favorites/presentation/bloc/catalog_favorites_cubit.dart';
 import 'features/groups/presentation/bloc/groups_cubit.dart';
 import 'features/releases/presentation/bloc/releases_cubit.dart';
 import 'logic/auth/auth_cubit.dart';
+import 'logic/auth/auth_state.dart';
 import 'features/operations/presentation/bloc/operations_cubit.dart';
 import 'injections/injection.dart';
 import 'logic/favorites/favorites_cubit.dart';
@@ -99,6 +102,23 @@ await Firebase.initializeApp(
   sl<AuthCubit>().restore();
 
   runApp(const App());
+
+  // A link shared to TeleCinema while signed out, or a download notification,
+  // opens the Downloads page (after sign-in when signed out). Started after
+  // the first frame so the router is mounted when a link arrives at launch.
+  WidgetsBinding.instance.addPostFrameCallback((_) {
+    ShareInService(
+      onLink: (url) => router.push(
+        url == ShareInService.openDownloads ? '/downloads' : '/downloads?url=${Uri.encodeQueryComponent(url)}',
+      ),
+    ).start();
+    // The share window downloads straight away only for a signed-in user.
+    final channel = sl<SocialDlChannel>();
+    final auth = sl<AuthCubit>();
+    bool signedIn(AuthState s) => s.status == AuthStatus.signedIn;
+    channel.setSignedIn(signedIn(auth.state));
+    auth.stream.map(signedIn).distinct().listen(channel.setSignedIn);
+  });
 }
 
 /// Last-resort screen when startup itself fails. A readable error beats the

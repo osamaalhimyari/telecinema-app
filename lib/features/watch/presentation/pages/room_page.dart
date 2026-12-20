@@ -725,7 +725,6 @@ class _RoomScaffold extends StatelessWidget {
                                       const ChatToggleButton(),
                                       const HandRaiseButton(),
                                       const ReadyCheckButton(),
-                                      const EpisodeNavButtons(),
                                       const MemeBoardButton(),
                                       const SizedBox(width: 4),
                                       const BookmarkButton(),

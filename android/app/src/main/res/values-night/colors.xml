@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="tc_accent">#14B8A6</color>
+    <color name="tc_surface">#14171D</color>
+    <color name="tc_well">#1C2027</color>
+    <color name="tc_text">#EDEFF2</color>
+    <color name="tc_text2">#9AA3B0</color>
+    <color name="tc_handle">#3A404A</color>
+</resources>

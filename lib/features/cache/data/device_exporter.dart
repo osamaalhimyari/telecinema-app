@@ -27,7 +27,15 @@ class DeviceExporter {
     if (kIsWeb || !video.isDone || path == null) return null;
     final src = File(path);
     if (!await src.exists()) return null;
-    final name = await _fileName(video, src);
+    return saveFile(path, await _fileName(video, src), shareOrigin: shareOrigin);
+  }
+
+  /// Copies any file of the app ([path]) out as [name] (a Downloads page
+  /// video or audio); same answers as [save].
+  Future<String?> saveFile(String path, String name, {Rect? shareOrigin}) async {
+    if (kIsWeb) return null;
+    final src = File(path);
+    if (!await src.exists()) return null;
 
     try {
       if (Platform.isAndroid) {

@@ -1,6 +1,9 @@
 class RoutesNames {
   RoutesNames._();
 
+  /// Downloads from YouTube, Instagram, TikTok… (`/downloads?url=`).
+  static const downloads = 'downloads';
+
   /// Startup splash while the stored session is checked.
   static const splash = 'splash';
 

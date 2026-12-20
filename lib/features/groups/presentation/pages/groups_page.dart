@@ -75,6 +75,7 @@ class GroupsPage extends StatelessWidget {
                 MaterialPageRoute(builder: (_) => const TvGroupsPage()),
               ),
               _MenuAction.cached => context.pushNamed(RoutesNames.cached),
+              _MenuAction.downloads => context.pushNamed(RoutesNames.downloads),
               _MenuAction.publicGroups => context.pushNamed(RoutesNames.publicGroups),
               _MenuAction.join => _join(context),
               _MenuAction.settings => SettingsSheet.show(context),
@@ -83,6 +84,7 @@ class GroupsPage extends StatelessWidget {
               _menuItem(context, _MenuAction.tv, Icons.live_tv_rounded, TranslationKeys.tvTitle),
               if (sl<CacheManager>().list().isNotEmpty)
                 _menuItem(context, _MenuAction.cached, Icons.download_for_offline_outlined, TranslationKeys.cachedVideos),
+              _menuItem(context, _MenuAction.downloads, Icons.download_rounded, TranslationKeys.socialDownloads),
               _menuItem(context, _MenuAction.publicGroups, Icons.public_rounded, TranslationKeys.publicGroups),
               _menuItem(context, _MenuAction.join, Icons.group_add_outlined, TranslationKeys.joinGroup),
               _menuItem(context, _MenuAction.settings, Icons.settings_outlined, TranslationKeys.settings),
@@ -216,7 +218,7 @@ class _GroupTile extends StatelessWidget {
   }
 }
 
-enum _MenuAction { tv, cached, publicGroups, join, settings }
+enum _MenuAction { tv, cached, downloads, publicGroups, join, settings }
 
 PopupMenuItem<_MenuAction> _menuItem(BuildContext context, _MenuAction value, IconData icon, String labelKey) {
   return PopupMenuItem<_MenuAction>(

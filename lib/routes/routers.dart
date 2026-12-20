@@ -23,6 +23,7 @@ import '/features/discover/presentation/pages/discover_page.dart';
 import '/features/discover/presentation/pages/recent_releases_page.dart';
 import '/features/favorites/presentation/pages/favorites_page.dart';
 import '/features/shell/main_shell.dart';
+import '/features/social_download/presentation/pages/downloads_page.dart';
 import '/features/web_browser/presentation/pages/web_browser_page.dart';
 // import '/features/tv/presentation/pages/tv_groups_page.dart';
 import '../features/rooms/domain/entities/room.dart';
@@ -223,6 +224,12 @@ final router = GoRouter(
       path: '/cached',
       parentNavigatorKey: _rootNavigatorKey,
       builder: (_, _) => const CachedVideosPage(),
+    ),
+    GoRoute(
+      name: RoutesNames.downloads,
+      path: '/downloads',
+      parentNavigatorKey: _rootNavigatorKey,
+      builder: (_, state) => DownloadsPage(initialUrl: state.uri.queryParameters['url']),
     ),
     GoRoute(
       name: RoutesNames.subtitles,
