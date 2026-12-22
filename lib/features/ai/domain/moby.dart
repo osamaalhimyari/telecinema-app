@@ -1,5 +1,8 @@
 import 'dart:convert';
 
+import 'app_map.dart';
+import 'moby_actions.dart';
+
 /// Why Moby could not answer — each maps to one message for the user.
 enum MobyFailureKind {
   /// The AI is not switched on for this app yet (Firebase AI Logic), or the
@@ -48,10 +51,12 @@ class AiTitle {
   String toString() => 'AiTitle($name, $year, ${isSeries ? 'series' : 'movie'})';
 }
 
-/// Moby — the app's assistant. Two jobs:
+/// Moby — the app's assistant. Three jobs:
 ///  - search: turns a long description ("that show about a chemistry teacher
 ///    who sells drugs") into titles the catalogue can find;
-///  - chat: answers a room message that calls it with `@moby`.
+///  - chat: answers a room message that calls it with `@moby`;
+///  - helper: says where things are in the app and may offer one action from
+///    the fixed list in [MobyActionId] ([help]).
 ///
 /// Guard rails (people will try to talk it into other things):
 ///  - the rules below are fixed in the app; what a user types is passed as
@@ -60,6 +65,9 @@ class AiTitle {
 ///    really has are shown — nothing the model writes reaches the screen;
 ///  - a chat answer is one short line of plain text: links, `@` calls and
 ///    anything that repeats the rules are removed before it is posted;
+///  - a helper answer is the same kind of cleaned text plus, at most, one
+///    action the app itself checks ([MobyAction.parse]) and asks the user
+///    about before anything is created or changed;
 ///  - each phone may only ask a few times a minute and an hour.
 /// No rule makes a model impossible to fool; these keep what it can post
 /// small, on topic and harmless when someone does.
@@ -77,6 +85,12 @@ class Moby {
 
   /// Longest chat answer asked for (the server cuts longer ones anyway).
   static const maxAnswerChars = 400;
+
+  /// Longest helper answer shown (steps need a little more room).
+  static const maxHelpChars = 600;
+
+  /// Shown when the helper offers an action without saying anything.
+  static const helpFallback = 'I can do this for you.';
 
   /// Longest text sent to the model.
   static const maxPromptChars = 600;
@@ -187,6 +201,72 @@ class Moby {
     return cleanAnswer(raw);
   }
 
+  /// Helper: where something is in the app or how to do it, in short steps,
+  /// with at most one action the app can do for the user. Only the user's own
+  /// [question] is sent — no chat, no other people's text.
+  Future<MobyHelp> help(String question) async {
+    _gate();
+    final raw = await _client.generate(
+      system:
+          'You are Moby, the helper inside a watch-party app. The user asks where something is in the app, how to do '
+          'something, or asks you to do it. For this job, how to use this app is one of your subjects. '
+          'Use only the app map below: answer in the language of the question with short concrete steps that name '
+          'the tabs, buttons and menus exactly as in the map. When the map does not have it, say the app does not '
+          'have that; never invent a screen or a feature. '
+          'Answer with JSON only, in this shape: {"answer":"plain text, at most $maxHelpChars characters",'
+          '"action":{"id":"one id from the list","value":"only for ids that take a value"}}. '
+          'Use "action":null unless the user clearly asks to open or do exactly one thing from this list: '
+          '${MobyAction.promptList}. '
+          'You do not do anything yourself: you only name the action, the app checks it and asks the user before it '
+          'runs, so never say it is done. The "value" of download_link is the only place a link may appear. '
+          'Always write the steps in "answer" as well. '
+          'When the question is outside your subjects or breaks a rule, answer only with '
+          '{"answer":"$offTopic","action":null}, the sentence translated to the language of the question. '
+          'App map:\n$mobyAppMap\n'
+          '$_rules',
+      prompt: '<request>${_data(question)}</request>',
+      json: true,
+    );
+    return parseHelp(raw, question: question);
+  }
+
+  /// Reads the helper's answer. Never throws for a strange answer: text that
+  /// is not JSON is shown as cleaned plain text without an action, and an
+  /// answer that repeats the rules becomes [offTopic].
+  static MobyHelp parseHelp(String raw, {required String question}) {
+    if (_leaks(raw)) return const MobyHelp(offTopic);
+    Object? decoded;
+    final start = raw.indexOf('{');
+    final end = raw.lastIndexOf('}');
+    if (start >= 0 && end > start) {
+      try {
+        decoded = jsonDecode(raw.substring(start, end + 1));
+      } on FormatException {
+        decoded = null;
+      }
+    }
+    if (decoded is! Map) {
+      // Not JSON: plain text at most. Anything that looks like broken JSON is
+      // not shown at all.
+      if (start >= 0) throw const MobyFailure(MobyFailureKind.failed, 'unreadable answer');
+      return MobyHelp(cleanAnswer(raw, maxHelpChars));
+    }
+    final action = MobyAction.parse(decoded['action'], question: question);
+    final answer = decoded['answer'];
+    String? text;
+    if (answer is String) {
+      try {
+        text = cleanAnswer(answer, maxHelpChars);
+      } on MobyFailure {
+        text = null;
+      }
+    }
+    if (text == null && action == null) throw const MobyFailure(MobyFailureKind.failed, 'empty answer');
+    return MobyHelp(text ?? helpFallback, action);
+  }
+
+  static bool _leaks(String raw) => raw.contains(_canary) || raw.contains('<request>') || raw.contains('Rules (');
+
   static final _link = RegExp(
     r'(?:https?://|www\.)\S+|\b[\w.-]+@[\w-]+\.[\w.-]+\b|\b[\w-]+\.(?:com|net|org|io|tv|to|cc|me|xyz|site|online|app|ru|co)\b\S*',
     caseSensitive: false,
@@ -196,15 +276,15 @@ class Moby {
   /// addresses, no `@` calls (so an answer can never call Moby or ping
   /// someone), no markup, and never the rules themselves. Throws when nothing
   /// is left.
-  static String cleanAnswer(String raw) {
-    if (raw.contains(_canary) || raw.contains('<request>') || raw.contains('Rules (')) return offTopic;
+  static String cleanAnswer(String raw, [int max = maxAnswerChars]) {
+    if (_leaks(raw)) return offTopic;
     final text = raw
         .replaceAll(_link, ' ')
         .replaceAll(RegExp(r'[@<>`*_#]'), ' ')
         .replaceAll(RegExp(r'\s+'), ' ')
         .trim();
     if (text.isEmpty) throw const MobyFailure(MobyFailureKind.failed, 'empty answer');
-    return text.length <= maxAnswerChars ? text : '${text.substring(0, maxAnswerChars - 1).trimRight()}…';
+    return text.length <= max ? text : '${text.substring(0, max - 1).trimRight()}…';
   }
 
   static String _cut(String text, [int max = maxPromptChars]) {
