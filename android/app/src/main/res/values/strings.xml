@@ -22,4 +22,11 @@
     <string name="dl_err_space">Not enough space on the phone.</string>
     <string name="dl_err_network">No connection to the site. Check the internet and try again.</string>
     <string name="dl_err_failed">The download failed. Try again.</string>
+    <string name="dl_videos_n">Videos: %1$d</string>
+    <string name="dl_select_all">Select all</string>
+    <string name="dl_download_n">Download (%1$d)</string>
+    <string name="dl_quality_all">One quality for all the videos: each takes its best at or below it.</string>
+    <string name="dl_up_to">Up to %1$s</string>
+    <string name="dl_started_many">Downloading %1$d files… see the notification</string>
+    <string name="dl_err_limit">Storage limit reached — delete some downloads or raise the limit.</string>
 </resources>

@@ -21,4 +21,11 @@
     <string name="dl_err_space">لا توجد مساحة كافية على الهاتف.</string>
     <string name="dl_err_network">لا يوجد اتصال بالموقع. تحقق من الإنترنت وحاول مرة أخرى.</string>
     <string name="dl_err_failed">فشل التنزيل. حاول مرة أخرى.</string>
+    <string name="dl_videos_n">الفيديوهات: %1$d</string>
+    <string name="dl_select_all">تحديد الكل</string>
+    <string name="dl_download_n">تنزيل (%1$d)</string>
+    <string name="dl_quality_all">جودة واحدة لكل الفيديوهات: كل فيديو يأخذ أفضل جودة متاحة حتى هذا الحد.</string>
+    <string name="dl_up_to">حتى %1$s</string>
+    <string name="dl_started_many">جاري تنزيل %1$d ملفات… تابع الإشعار</string>
+    <string name="dl_err_limit">تم الوصول إلى حد التخزين — احذف بعض التنزيلات أو ارفع الحد.</string>
 </resources>

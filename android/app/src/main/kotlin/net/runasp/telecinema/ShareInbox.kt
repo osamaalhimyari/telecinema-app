@@ -27,6 +27,7 @@ import android.view.ViewGroup
 import android.view.ViewOutlineProvider
 import android.view.Window
 import android.view.WindowManager
+import android.widget.CheckBox
 import android.widget.FrameLayout
 import android.widget.ImageView
 import android.widget.LinearLayout
@@ -92,7 +93,8 @@ object ShareInbox {
  * "Share → Download with TeleCinema" from YouTube, Instagram, TikTok…: a sheet
  * at the bottom, over the other app, in the app's own colours. It reads the
  * link, lists the qualities (audio first, then video), and the picked one
- * downloads in the background with a progress notification. TeleCinema itself
+ * downloads in the background with a progress notification. A playlist link
+ * lists its videos to tick, then one quality for all of them. TeleCinema itself
  * doesn't open. While signed out, the app opens instead (to sign in) and shows
  * the link on the Downloads page.
  */
@@ -100,7 +102,7 @@ class ShareReceiverActivity : Activity() {
     private val main = Handler(Looper.getMainLooper())
     private var sheet: Dialog? = null
     private var body: FrameLayout? = null
-    private var pendingJob: JSONObject? = null
+    private var pendingJobs: List<JSONObject>? = null
     private var closed = false
     private var reading = 0
 
@@ -263,7 +265,10 @@ class ShareReceiverActivity : Activity() {
             try {
                 val info = SocialEngine.info(this, link)
                 val picture = info.optString("thumbnail").takeIf { it.startsWith("http") }?.let { thumb(it) }
-                main.post { if (!closed && run == reading) pick(info, picture) }
+                main.post {
+                    if (closed || run != reading) return@post
+                    if (info.optBoolean("playlist")) pickVideos(info) else pick(info, picture)
+                }
             } catch (e: Throwable) {
                 main.post { if (!closed && run == reading) fail(getString(ShareErrors.of(e.message))) }
             }
@@ -293,20 +298,16 @@ class ShareReceiverActivity : Activity() {
 
     // ---- 2. The qualities ---------------------------------------------------
 
-    private fun pick(info: JSONObject, picture: Bitmap?) {
-        val list = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(dp(12), dp(4), dp(12), dp(4))
-        }
-        // The link: picture, title, site.
-        list.addView(LinearLayout(this).apply {
+    /** The link: picture (or an icon), title and a line under it. */
+    private fun card(picture: Bitmap?, title: String, meta: String, iconRes: Int = R.drawable.ic_dl_video): View =
+        LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
             background = rounded(well, 14)
             setPadding(dp(10), dp(10), dp(12), dp(10))
             addView(ImageView(context).apply {
                 if (picture != null) setImageBitmap(picture) else {
-                    setImageResource(R.drawable.ic_dl_video)
+                    setImageResource(iconRes)
                     imageTintList = ColorStateList.valueOf(text2)
                     setPadding(dp(18), dp(10), dp(18), dp(10))
                 }
@@ -321,40 +322,174 @@ class ShareReceiverActivity : Activity() {
             }, LinearLayout.LayoutParams(dp(112), dp(63)))
             addView(LinearLayout(context).apply {
                 orientation = LinearLayout.VERTICAL
-                addView(label(info.optString("title"), 14f, text1, bold = true, lines = 2))
-                val meta = listOf(info.optString("extractor_key"), info.optString("uploader")).filter { it.isNotBlank() }.joinToString(" · ")
+                addView(label(title, 14f, text1, bold = true, lines = 2))
                 if (meta.isNotEmpty()) addView(label(meta, 12f, text2).apply { setPadding(0, dp(4), 0, 0) })
             }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply { marginStart = dp(12) })
-        }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { bottomMargin = dp(4) })
-
-        val qualities = info.optJSONArray("qualities")
-        val items = (0 until (qualities?.length() ?: 0)).mapNotNull { qualities!!.optJSONObject(it) }
-        for ((kind, header) in listOf("audio" to R.string.dl_audio, "video" to R.string.dl_video)) {
-            val rows = items.filter { it.optString("kind") == kind }
-            if (rows.isEmpty()) continue
-            list.addView(label(getString(header), 12f, accent, bold = true).apply {
-                letterSpacing = 0.06f
-                setPadding(dp(8), dp(14), dp(8), dp(6))
-            })
-            for (q in rows) list.addView(row(q, kind == "audio") { start(info, q) })
         }
+
+    private fun header(text: String) = label(text, 12f, accent, bold = true).apply {
+        letterSpacing = 0.06f
+        setPadding(dp(8), dp(14), dp(8), dp(6))
+    }
+
+    /** Long lists scroll inside the sheet (at most [part] of the screen). */
+    private fun scrolling(list: View, part: Float = 0.7f): View {
         val scroll = ScrollView(this).apply {
             isVerticalScrollBarEnabled = false
             addView(list)
         }
-        // Long lists scroll inside the sheet (at most ~70% of the screen).
         val box = object : FrameLayout(this) {
             override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
-                val max = (resources.displayMetrics.heightPixels * 0.7f).toInt()
+                val max = (resources.displayMetrics.heightPixels * part).toInt()
                 super.onMeasure(widthMeasureSpec, MeasureSpec.makeMeasureSpec(max, MeasureSpec.AT_MOST))
             }
         }
         box.addView(scroll)
-        setBody(box)
+        return box
+    }
+
+    /** The quality rows of [info], audio first; [onPick] gets the tapped one. */
+    private fun qualityRows(list: LinearLayout, info: JSONObject, onPick: (JSONObject) -> Unit) {
+        val qualities = info.optJSONArray("qualities")
+        val items = (0 until (qualities?.length() ?: 0)).mapNotNull { qualities!!.optJSONObject(it) }
+        for ((kind, title) in listOf("audio" to R.string.dl_audio, "video" to R.string.dl_video)) {
+            val rows = items.filter { it.optString("kind") == kind }
+            if (rows.isEmpty()) continue
+            list.addView(header(getString(title)))
+            for (q in rows) list.addView(row(q, kind == "audio") { onPick(q) })
+        }
+    }
+
+    private fun pick(info: JSONObject, picture: Bitmap?) {
+        val list = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(12), dp(4), dp(12), dp(4))
+        }
+        val meta = listOf(info.optString("extractor_key"), info.optString("uploader")).filter { it.isNotBlank() }.joinToString(" · ")
+        list.addView(card(picture, info.optString("title"), meta),
+            LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { bottomMargin = dp(4) })
+        qualityRows(list, info) { q ->
+            start(listOf(job(info.optString("webpage_url"), info.optString("title"), info.optString("extractor_key"), info.optString("thumbnail"), q, System.currentTimeMillis(), 0)))
+        }
+        setBody(scrolling(list))
+    }
+
+    // ---- 2b. A playlist: its videos, then one quality for all ---------------
+
+    private fun playlistCard(info: JSONObject, count: Int): View {
+        val meta = listOf(getString(R.string.dl_videos_n, count), info.optString("extractor_key"), info.optString("uploader"))
+            .filter { it.isNotBlank() }.joinToString(" · ")
+        return card(null, info.optString("title"), meta, R.drawable.ic_dl_list)
+    }
+
+    private fun duration(seconds: Long): String {
+        if (seconds <= 0) return ""
+        val h = seconds / 3600
+        val m = seconds % 3600 / 60
+        val sec = seconds % 60
+        return if (h > 0) String.format(java.util.Locale.US, "%d:%02d:%02d", h, m, sec) else String.format(java.util.Locale.US, "%d:%02d", m, sec)
+    }
+
+    private fun tick(checked: Boolean) = CheckBox(this).apply {
+        isChecked = checked
+        buttonTintList = ColorStateList(arrayOf(intArrayOf(android.R.attr.state_checked), intArrayOf()), intArrayOf(accent, text2))
+        // The whole row is the button.
+        isClickable = false
+        isFocusable = false
+    }
+
+    private fun pickVideos(info: JSONObject) {
+        val array = info.optJSONArray("entries")
+        val entries = (0 until (array?.length() ?: 0)).mapNotNull { array!!.optJSONObject(it) }
+        val chosen = BooleanArray(entries.size) { true }
+        val ticks = ArrayList<CheckBox>()
+        val all = tick(true)
+        val go = label("", 15f, Color.WHITE, bold = true).apply {
+            gravity = Gravity.CENTER
+            textAlignment = View.TEXT_ALIGNMENT_CENTER
+            background = rounded(accent, 14)
+            minimumHeight = dp(48)
+            setPadding(dp(16), dp(12), dp(16), dp(12))
+        }
+        fun sync() {
+            val n = chosen.count { it }
+            all.isChecked = n == entries.size
+            go.text = getString(R.string.dl_download_n, n)
+            go.isEnabled = n > 0
+            go.alpha = if (n > 0) 1f else 0.4f
+        }
+        val list = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(12), dp(4), dp(12), dp(4))
+        }
+        list.addView(playlistCard(info, entries.size),
+            LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { bottomMargin = dp(4) })
+        fun line(box: CheckBox, title: String, bold: Boolean, chip: String, onTap: () -> Unit) = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            minimumHeight = dp(48)
+            setPadding(dp(4), dp(4), dp(12), dp(4))
+            background = ripple(12)
+            isClickable = true
+            setOnClickListener { onTap() }
+            addView(box)
+            addView(label(title, 14f, text1, bold = bold, lines = 2),
+                LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply { marginStart = dp(6) })
+            if (chip.isNotEmpty()) {
+                addView(label(chip, 12f, text2).apply {
+                    background = rounded(well, 8)
+                    setPadding(dp(8), dp(3), dp(8), dp(3))
+                }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { marginStart = dp(8) })
+            }
+        }
+        list.addView(line(all, getString(R.string.dl_select_all), true, "") {
+            val on = chosen.any { !it }
+            for (i in chosen.indices) {
+                chosen[i] = on
+                ticks[i].isChecked = on
+            }
+            sync()
+        })
+        entries.forEachIndexed { i, e ->
+            val box = tick(true)
+            ticks.add(box)
+            list.addView(line(box, e.optString("title").ifBlank { e.optString("url") }, false, duration(e.optLong("duration", 0))) {
+                chosen[i] = !chosen[i]
+                box.isChecked = chosen[i]
+                sync()
+            })
+        }
+        go.setOnClickListener { pickForAll(info, entries.filterIndexed { i, _ -> chosen[i] }) }
+        sync()
+        setBody(LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            addView(scrolling(list, 0.55f))
+            addView(go, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
+                setMargins(dp(16), dp(10), dp(16), 0)
+            })
+        })
+    }
+
+    /** One quality for every picked video: each takes its best at or below it. */
+    private fun pickForAll(info: JSONObject, entries: List<JSONObject>) {
+        val list = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(12), dp(4), dp(12), dp(4))
+        }
+        list.addView(playlistCard(info, entries.size),
+            LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { bottomMargin = dp(4) })
+        list.addView(label(getString(R.string.dl_quality_all), 13f, text2).apply { setPadding(dp(8), dp(10), dp(8), 0) })
+        qualityRows(list, info) { q ->
+            val now = System.currentTimeMillis()
+            start(entries.mapIndexed { i, e -> job(e.optString("url"), e.optString("title"), e.optString("site"), e.optString("thumbnail"), q, now, i) })
+        }
+        setBody(scrolling(list))
     }
 
     private fun qualityLabel(q: JSONObject): String = when {
         q.optBoolean("mp3") -> "MP3"
+        q.optString("mode") == "auto" && q.optString("kind") == "audio" -> getString(R.string.dl_best)
+        q.optString("mode") == "auto" && q.optInt("height", 0) > 0 -> getString(R.string.dl_up_to, "${q.optInt("height")}p")
         q.optString("kind") == "audio" -> {
             val ext = q.optString("ext").uppercase().ifEmpty { "M4A" }
             val abr = q.optInt("abr", 0)
@@ -407,35 +542,47 @@ class ShareReceiverActivity : Activity() {
 
     // ---- 3. Download in the background -------------------------------------
 
-    private fun start(info: JSONObject, q: JSONObject) {
-        val now = System.currentTimeMillis()
-        val job = JSONObject()
-            .put("id", now.toString(36) + (0..999).random())
-            .put("url", info.optString("webpage_url"))
-            .put("title", info.optString("title"))
-            .put("site", info.optString("extractor_key"))
-            .put("thumbnail", info.optString("thumbnail"))
-            .put("quality", q)
-            .put("createdAt", now)
+    private fun job(url: String, title: String, site: String, thumbnail: String, q: JSONObject, now: Long, index: Int): JSONObject {
+        return JSONObject()
+            .put("id", now.toString(36) + (0..999).random() + "x" + index)
+            .put("url", url)
+            .put("title", title)
+            .put("site", site)
+            .put("thumbnail", thumbnail)
+            .put("quality", JSONObject(q.toString()))
+            // A playlist keeps its order in the list (newest first).
+            .put("createdAt", now - index)
+    }
+
+    private fun start(jobs: List<JSONObject>) {
+        if (jobs.isEmpty()) return
+        // One download: its size is known. A playlist: each video is checked when its turn comes.
+        val extra = jobs.singleOrNull()?.optJSONObject("quality")?.optLong("bytes", 0) ?: 0L
+        if (SocialStore.overLimit(this, extra)) {
+            // Nothing is deleted to make room: the user decides.
+            fail(getString(R.string.dl_err_limit))
+            return
+        }
         if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
-            pendingJob = job
+            pendingJobs = jobs
             sheet?.setOnDismissListener(null)
             sheet?.hide()
             requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 41)
             return
         }
-        begin(job)
+        begin(jobs)
     }
 
     override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
-        pendingJob?.let { begin(it) }
-        pendingJob = null
+        pendingJobs?.let { begin(it) }
+        pendingJobs = null
     }
 
-    private fun begin(job: JSONObject) {
-        SocialDownloadService.start(this, job)
-        Toast.makeText(this, R.string.dl_started, Toast.LENGTH_SHORT).show()
+    private fun begin(jobs: List<JSONObject>) {
+        SocialDownloadService.enqueue(this, jobs)
+        val text = if (jobs.size > 1) getString(R.string.dl_started_many, jobs.size) else getString(R.string.dl_started)
+        Toast.makeText(this, text, Toast.LENGTH_SHORT).show()
         sheet?.setOnDismissListener(null)
         sheet?.dismiss()
         close()

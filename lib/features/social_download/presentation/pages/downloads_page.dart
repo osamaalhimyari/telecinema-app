@@ -11,7 +11,9 @@ import '/injections/injection.dart';
 import '../../data/downloads_store.dart';
 import '../../data/social_dl_channel.dart';
 import '../bloc/social_downloads_cubit.dart';
+import '../widgets/playlist_sheet.dart';
 import '../widgets/quality_sheet.dart';
+import '../widgets/storage_sheet.dart';
 import 'local_player_page.dart';
 
 /// Downloads from YouTube, Instagram, TikTok… : paste a link and pick a
@@ -99,18 +101,43 @@ class _DownloadsPageState extends State<DownloadsPage> {
     }
     if (!mounted) return;
     setState(() => _reading = false);
-    final picked = info.qualities.length == 1
-        ? info.qualities.first
-        : await showQualitySheet(context, info);
-    if (picked == null || !mounted) return;
-    await sl<SocialDownloadsCubit>().start(info, picked);
+    final cubit = sl<SocialDownloadsCubit>();
+    String? refused;
+    if (info.isPlaylist) {
+      // A playlist: tick its videos, then one quality for all of them.
+      final picked = await showPlaylistSheet(context, info);
+      if (picked == null || !mounted) return;
+      refused = await cubit.startAll(info, picked.entries, picked.quality);
+    } else {
+      final picked = info.qualities.length == 1
+          ? info.qualities.first
+          : await showQualitySheet(context, info);
+      if (picked == null || !mounted) return;
+      refused = await cubit.start(info, picked);
+    }
+    if (!mounted) return;
+    if (refused != null) {
+      // The storage limit: nothing started, nothing was deleted.
+      setState(() => _error = refused);
+      return;
+    }
     _link.clear();
   }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: Text(context.tr(TranslationKeys.socialDownloads))),
+      appBar: AppBar(
+        title: Text(context.tr(TranslationKeys.socialDownloads)),
+        actions: [
+          if (_channel.supported)
+            IconButton(
+              tooltip: context.tr(TranslationKeys.socialDlStorage),
+              icon: const Icon(Icons.settings_outlined),
+              onPressed: () => showStorageSheet(context, _channel),
+            ),
+        ],
+      ),
       body: Column(
         children: [
           Padding(
@@ -299,12 +326,14 @@ class _DownloadTile extends StatelessWidget {
             )
           else
             Text(
-              downloading
-                  ? '${_meta(context)} · ${item.progress.floor()}%'
-                  : _meta(context),
+              !downloading
+                  ? _meta(context)
+                  : item.waiting
+                  ? context.tr(TranslationKeys.socialDlWaiting)
+                  : '${_meta(context)} · ${item.progress.floor()}%',
               style: context.text.bodySmall,
             ),
-          if (downloading) ...[
+          if (downloading && !item.waiting) ...[
             const SizedBox(height: 6),
             ClipRRect(
               borderRadius: BorderRadius.circular(3),
@@ -327,9 +356,14 @@ class _DownloadTile extends StatelessWidget {
               mainAxisSize: MainAxisSize.min,
               children: [
                 IconButton(
-                  tooltip: context.tr(TranslationKeys.retry),
+                  tooltip: context.tr(TranslationKeys.socialDlAgain),
                   icon: const Icon(Icons.refresh_rounded),
-                  onPressed: () => cubit.retry(item),
+                  onPressed: () async {
+                    final refused = await cubit.retry(item);
+                    if (refused != null && context.mounted) {
+                      context.showSnack(context.tr(refused));
+                    }
+                  },
                 ),
                 IconButton(
                   tooltip: context.tr(TranslationKeys.delete),

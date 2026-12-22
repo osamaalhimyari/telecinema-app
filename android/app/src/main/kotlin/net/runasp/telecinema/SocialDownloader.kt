@@ -16,12 +16,14 @@ import java.util.concurrent.Executors
  * `telecinema/social_dl`:
  *  - `info(url)` → JSON text: title, thumbnail, site, uploader and the
  *    qualities (audio first, then video), as the share dialog shows them.
- *  - `start(job)` (JSON text: id, url, title, site, thumbnail, quality, createdAt).
- *  - `cancel(id)`, `delete(id)`, `list()` (finished, JSON array text),
- *    `active()` (running, JSON array text), `setSignedIn(bool)`.
+ *  - `start(jobs)` (JSON array text; each: id, url, title, site, thumbnail,
+ *    quality, createdAt). Fails with code `limit` when the storage limit is reached.
+ *  - `cancel(id)`, `delete(id)`, `list()` (finished and failed, JSON array text),
+ *    `active()` (waiting and running, JSON array text), `setSignedIn(bool)`.
+ *  - `storage()` → JSON text `{used, limit}` in bytes (limit 0 = none), `setLimit(bytes)`.
  *
- * `telecinema/social_dl/progress` events: `{id, started, job}`,
- * `{id, progress}`, `{id, done, item}`, `{id, error}`, `{id, canceled}`.
+ * `telecinema/social_dl/progress` events: `{id, started, job}`, `{id, running}`
+ * (its turn came), `{id, progress}`, `{id, done, item}`, `{id, error}`, `{id, canceled}`.
  */
 class SocialDownloader(private val context: Context, engine: FlutterEngine) {
     private val main = Handler(Looper.getMainLooper())
@@ -54,13 +56,30 @@ class SocialDownloader(private val context: Context, engine: FlutterEngine) {
                         }
                     }
                 }
-                "start" -> {
+                "start" -> pool.execute {
                     try {
-                        SocialDownloadService.start(context, org.json.JSONObject(call.argument<String>("job") ?: ""))
-                        result.success(null)
+                        val list = JSONArray(call.argument<String>("jobs") ?: "[]")
+                        val jobs = (0 until list.length()).map { list.getJSONObject(it) }
+                        // One download: its size is known. A playlist: each video is checked when its turn comes.
+                        val extra = jobs.singleOrNull()?.optJSONObject("quality")?.optLong("bytes", 0) ?: 0L
+                        if (SocialStore.overLimit(context, extra)) {
+                            main.post { result.error("limit", SocialStore.LIMIT_ERROR, null) }
+                        } else {
+                            SocialDownloadService.enqueue(context, jobs)
+                            main.post { result.success(null) }
+                        }
                     } catch (e: Throwable) {
-                        result.error("start", e.message, null)
+                        main.post { result.error("start", e.message, null) }
                     }
+                }
+                "storage" -> pool.execute {
+                    val json = org.json.JSONObject()
+                        .put("used", SocialStore.used(context)).put("limit", SocialStore.limit(context)).toString()
+                    main.post { result.success(json) }
+                }
+                "setLimit" -> {
+                    SocialStore.setLimit(context, (call.argument<Number>("bytes") ?: 0).toLong())
+                    result.success(null)
                 }
                 "cancel" -> {
                     SocialDownloadService.cancel(context, call.argument<String>("id") ?: "")

@@ -4,8 +4,8 @@ import 'social_dl_channel.dart';
 
 enum SocialStatus { downloading, done, failed }
 
-/// One row of the Downloads page: a running, failed or finished download.
-/// [job] is what Android was given (sent again to retry).
+/// One row of the Downloads page: a waiting, running, failed or finished
+/// download. [job] is what Android was given (sent again to download again).
 class SocialItem extends Equatable {
   const SocialItem({
     required this.job,
@@ -15,6 +15,7 @@ class SocialItem extends Equatable {
     this.status = SocialStatus.downloading,
     this.progress = 0,
     this.errorKey,
+    this.waiting = false,
   });
 
   final Map<String, dynamic> job;
@@ -26,6 +27,9 @@ class SocialItem extends Equatable {
   /// 0–100 while downloading.
   final double progress;
   final String? errorKey;
+
+  /// Queued behind the two that download now.
+  final bool waiting;
 
   String get id => job['id']?.toString() ?? '';
   String get url => job['url']?.toString() ?? '';
@@ -47,7 +51,19 @@ class SocialItem extends Equatable {
   factory SocialItem.running(Map<String, dynamic> job) => SocialItem(
     job: job,
     progress: (job['progress'] as num?)?.toDouble() ?? 0,
+    waiting: job['waiting'] == true,
   );
+
+  /// A row of `list()`: finished, or failed (also one cut off by the app
+  /// closing, or whose file was deleted) and ready to download again.
+  factory SocialItem.stored(Map<String, dynamic> item) =>
+      item['status'] == 'failed'
+      ? SocialItem(
+          job: item,
+          status: SocialStatus.failed,
+          errorKey: socialErrorKey(item['error']?.toString()),
+        )
+      : SocialItem.done(item);
 
   /// A finished download (`list()` or a `done` event).
   factory SocialItem.done(Map<String, dynamic> item) => SocialItem(
@@ -67,6 +83,7 @@ class SocialItem extends Equatable {
     SocialStatus? status,
     double? progress,
     String? errorKey,
+    bool? waiting,
   }) => SocialItem(
     job: job,
     kindOverride: kindOverride,
@@ -75,6 +92,7 @@ class SocialItem extends Equatable {
     status: status ?? this.status,
     progress: progress ?? this.progress,
     errorKey: errorKey ?? this.errorKey,
+    waiting: waiting ?? this.waiting,
   );
 
   @override
@@ -86,5 +104,6 @@ class SocialItem extends Equatable {
     status,
     progress,
     errorKey,
+    waiting,
   ];
 }

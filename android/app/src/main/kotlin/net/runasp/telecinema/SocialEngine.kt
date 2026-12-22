@@ -78,15 +78,24 @@ object SocialEngine {
      * Reads [url]: title, picture, site and the qualities to offer — audio
      * first (best first), then video (largest first). Each quality carries
      * what [download] needs to fetch exactly that.
+     *
+     * A playlist link gives `playlist: true` and its `entries` (url, title,
+     * duration, thumbnail, site) instead; its qualities are the "for all" choices
+     * ([autoQualities]), each settled per video when it downloads ([resolve]).
+     * A video opened inside a playlist (`watch?v=…&list=…`) is that video only.
+     *
+     * [processId] lets [SocialDownloadService] stop the read (cancel).
      */
-    fun info(context: Context, url: String): JSONObject {
+    fun info(context: Context, url: String, processId: String? = null): JSONObject {
         ensureReady(context)
         val request = YoutubeDLRequest(url)
         request.addOption("--dump-single-json")
+        request.addOption("--flat-playlist")
         request.addOption("--no-playlist")
         request.addOption("--no-warnings")
-        val response = locked { YoutubeDL.getInstance().execute(request, null, null) }
+        val response = locked { YoutubeDL.getInstance().execute(request, processId, null) }
         val raw = JSONObject(response.out.trim().lines().last { it.startsWith("{") })
+        playlist(raw, url)?.let { return it }
         val out = JSONObject()
         for (key in listOf("title", "thumbnail", "duration", "extractor_key", "uploader", "webpage_url")) {
             if (raw.has(key) && !raw.isNull(key)) out.put(key, raw.get(key))
@@ -94,6 +103,70 @@ object SocialEngine {
         if (!out.has("webpage_url")) out.put("webpage_url", url)
         out.put("qualities", qualities(raw))
         return out
+    }
+
+    /**
+     * The videos of a playlist, or null when [raw] is one video — or one post
+     * whose parts came already read (they download as one link, as before).
+     */
+    private fun playlist(raw: JSONObject, url: String): JSONObject? {
+        if (raw.optString("_type") != "playlist") return null
+        val list = raw.optJSONArray("entries") ?: return null
+        val entries = JSONArray()
+        for (i in 0 until list.length()) {
+            val e = list.optJSONObject(i) ?: continue
+            if (e.has("formats")) return null
+            val link = listOf(e.optString("url"), e.optString("webpage_url")).firstOrNull { it.startsWith("http") } ?: continue
+            val entry = JSONObject().put("url", link).put("title", if (e.isNull("title")) "" else e.optString("title"))
+            if (!e.isNull("ie_key")) entry.put("site", e.optString("ie_key"))
+            val duration = e.optDouble("duration", 0.0)
+            if (!duration.isNaN() && duration > 0) entry.put("duration", duration.roundToLong())
+            val thumbs = e.optJSONArray("thumbnails")
+            val thumb = if (!e.isNull("thumbnail") && e.optString("thumbnail").startsWith("http")) e.optString("thumbnail")
+            else thumbs?.optJSONObject(thumbs.length() - 1)?.optString("url") ?: ""
+            if (thumb.startsWith("http")) entry.put("thumbnail", thumb)
+            entries.put(entry)
+        }
+        if (entries.length() == 0) return null
+        val out = JSONObject().put("playlist", true).put("entries", entries)
+        for (key in listOf("title", "extractor_key", "uploader", "webpage_url")) {
+            if (raw.has(key) && !raw.isNull(key)) out.put(key, raw.get(key))
+        }
+        if (!out.has("webpage_url")) out.put("webpage_url", url)
+        // "YoutubeTab" (a playlist or channel page), "YoutubeSearchURL" → "Youtube".
+        out.put("extractor_key", out.optString("extractor_key").removeSuffix("Tab").removeSuffix("SearchURL"))
+        out.put("qualities", autoQualities())
+        return out
+    }
+
+    /** One choice for every video of a playlist: the best audio, or the best video up to a height. */
+    private fun autoQualities(): JSONArray {
+        val out = JSONArray()
+        if (ffmpeg) out.put(q("audio", "auto", "", 0).put("mp3", true))
+        out.put(q("audio", "auto", "", 0))
+        for (h in listOf(0, 1080, 720, 480, 360)) out.put(q("video", "auto", "", 0).put("height", h))
+        return out
+    }
+
+    /**
+     * Settles a "for all" choice ([auto]) for one video: reads [url] and takes
+     * its MP3 / best audio row, or its largest video row at or below the
+     * height (the smallest one when all are larger). Returns the video's info
+     * and the row to give [download].
+     */
+    fun resolve(context: Context, id: String, url: String, auto: JSONObject): Pair<JSONObject, JSONObject> {
+        val info = info(context, url, id)
+        if (info.optBoolean("playlist")) throw IllegalStateException("Unsupported URL: a list inside a list")
+        val list = info.optJSONArray("qualities")
+        val rows = (0 until (list?.length() ?: 0)).mapNotNull { list!!.optJSONObject(it) }
+        val mine = rows.filter { it.optString("kind") == auto.optString("kind") }
+        val picked = if (auto.optString("kind") == "audio") {
+            mine.firstOrNull { it.optBoolean("mp3") == auto.optBoolean("mp3") } ?: mine.firstOrNull()
+        } else {
+            val max = auto.optInt("height", 0)
+            if (max <= 0) mine.firstOrNull() else mine.firstOrNull { it.optInt("height", 0) in 1..max } ?: mine.lastOrNull()
+        }
+        return info to (picked ?: rows.firstOrNull() ?: throw IllegalStateException("no formats"))
     }
 
     private fun <T> locked(block: () -> T): T {
@@ -260,7 +333,8 @@ object SocialEngine {
                 }
             }
         } catch (e: Throwable) {
-            dir.listFiles()?.filter { it.name.startsWith("$prefix.") }?.forEach { it.delete() }
+            // Everything of this download but its record (the Downloads page offers "download again").
+            dir.listFiles()?.filter { it.name.startsWith("$prefix.") && !it.name.endsWith(".json") }?.forEach { it.delete() }
             throw e
         }
     }

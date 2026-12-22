@@ -727,4 +727,18 @@ class TranslationKeys {
   static const socialDlNoSpace = 'social_dl_no_space';
   static const socialDlNetwork = 'social_dl_network';
   static const socialDlFailed = 'social_dl_failed';
+  static const socialDlLimit = 'social_dl_limit';
+  static const socialDlFileGone = 'social_dl_file_gone';
+  static const socialDlAgain = 'social_dl_again';
+  static const socialDlWaiting = 'social_dl_waiting';
+  static const socialDlVideos = 'social_dl_videos';
+  static const socialDlSelectAll = 'social_dl_select_all';
+  static const socialDlDownloadPicked = 'social_dl_download_picked';
+  static const socialDlQualityAll = 'social_dl_quality_all';
+  static const socialDlUpTo = 'social_dl_up_to';
+  static const socialDlStorage = 'social_dl_storage';
+  static const socialDlStorageUsed = 'social_dl_storage_used';
+  static const socialDlKeepAtMost = 'social_dl_keep_at_most';
+  static const socialDlNoLimit = 'social_dl_no_limit';
+  static const socialDlStorageNote = 'social_dl_storage_note';
 }
