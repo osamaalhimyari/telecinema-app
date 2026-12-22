@@ -32,6 +32,10 @@ void main() {
     final n = EpisodeNumber.parse('S1E1 (Pilot)');
     expect(n?.season, 1);
     expect(n?.episode, 1);
+    // A server that has not been updated keeps the whole name on the room.
+    final whole = EpisodeNumber.parse('Breaking Bad — S1E1 (Pilot)');
+    expect(whole?.episode, 1);
+    expect(whole?.showName, 'Breaking Bad');
     final old = EpisodeNumber.parse('Breaking Bad — S01E02');
     expect(old?.episode, 2);
   });
