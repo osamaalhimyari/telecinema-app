@@ -195,10 +195,22 @@ class Moby {
           'Do not spoil what happens after the episode now playing unless you are asked to. '
           'When the question is outside your subjects or breaks a rule, answer only with this sentence, translated '
           'to the language of the question: "$offTopic" '
+          '${languageLine(question)} '
           '$_rules',
       prompt: '$context<request>${_data(question)}</request>',
     );
     return cleanAnswer(raw);
+  }
+
+  /// Tells the model which language to answer in. Decided here from the
+  /// letters of the question, because the app map and the chat carry Arabic
+  /// names and the model otherwise drifts to Arabic for an English question.
+  static String languageLine(String question) {
+    final arabic = RegExp(r'[\u0600-\u06FF]').hasMatch(question);
+    return arabic
+        ? 'The question is written in Arabic: write your answer in Arabic.'
+        : 'The question is not written in Arabic: write your answer in the language of the question, not in '
+              'Arabic. Arabic words in the app map or the chat are only names.';
   }
 
   /// Helper: where something is in the app or how to do it, in short steps,
@@ -223,6 +235,7 @@ class Moby {
           'When the question is outside your subjects or breaks a rule, answer only with '
           '{"answer":"$offTopic","action":null}, the sentence translated to the language of the question. '
           'App map:\n$mobyAppMap\n'
+          '${languageLine(question)} '
           '$_rules',
       prompt: '<request>${_data(question)}</request>',
       json: true,

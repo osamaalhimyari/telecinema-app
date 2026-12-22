@@ -350,6 +350,8 @@ void main() {
       final done = <MobyAction>[];
       await tester.pumpWidget(
         MaterialApp(
+          // Moby's face animates without end; still, so pumpAndSettle can finish.
+          builder: (context, child) => MediaQuery(data: MediaQuery.of(context).copyWith(disableAnimations: true), child: child!),
           localizationsDelegates: const [AppLocalizations.delegate, DefaultMaterialLocalizations.delegate],
           home: Scaffold(
             body: Builder(

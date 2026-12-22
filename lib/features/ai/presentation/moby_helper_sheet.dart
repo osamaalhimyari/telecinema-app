@@ -6,6 +6,7 @@ import '/core/localization/translation_keys.dart';
 import '/injections/injection.dart';
 import '../domain/moby.dart';
 import '../domain/moby_actions.dart';
+import 'moby_face.dart';
 import 'moby_helper_cubit.dart';
 
 /// What the button of an offered [action] says, e.g. `Open Downloads`.
@@ -78,8 +79,16 @@ class _MobyHelperSheetState extends State<MobyHelperSheet> {
               children: [
                 Row(
                   children: [
-                    Icon(Icons.auto_awesome_rounded, size: 20, color: context.colors.primary),
-                    const SizedBox(width: 8),
+                    MobyFace(
+                      size: 44,
+                      mood: switch (state.status) {
+                        MobyHelperStatus.asking => MobyMood.thinking,
+                        MobyHelperStatus.answered => MobyMood.happy,
+                        MobyHelperStatus.failed => MobyMood.sad,
+                        _ => MobyMood.listening,
+                      },
+                    ),
+                    const SizedBox(width: 10),
                     Text(context.tr(TranslationKeys.mobyHelper), style: context.text.titleLarge),
                   ],
                 ),

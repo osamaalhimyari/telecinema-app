@@ -126,6 +126,8 @@ void main() {
           BlocProvider<ReleasesCubit>(create: (_) => FakeReleases()),
         ],
         child: MaterialApp.router(
+          // Moby's face animates without end; still, so pumpAndSettle can finish.
+          builder: (context, child) => MediaQuery(data: MediaQuery.of(context).copyWith(disableAnimations: true), child: child!),
           locale: locale,
           supportedLocales: const [Locale('en'), Locale('ar')],
           localizationsDelegates: const [
@@ -158,7 +160,9 @@ void main() {
         (e.widget as Text).data,
     ];
     // Everything else stays as it was; "Public groups" moved into the page.
-    expect(labels, ['Live TV', 'Join a group', 'Ask Moby', 'Settings']);
+    expect(labels, ['Live TV', 'Join a group', 'Settings']);
+    // Moby is the floating button, not a menu entry.
+    expect(find.byTooltip('Ask Moby'), findsOneWidget);
   });
 
   testWidgets('public groups are listed under my groups', (tester) async {

@@ -7,7 +7,7 @@ BOTTOM BAR: three tabs — Groups (المجموعات), Browse (استكشاف),
 
 GROUPS TAB (title "My groups"): the list of your groups. Tap a group to open it. "New group" button (مجموعة جديدة) at the bottom creates a group; a group with only you is for watching alone.
 Top bar of the Groups tab: a button that shows only when an app update is available; Transfers (server downloads and uploads; shows only when there are some); a bell = New releases (new episodes and movies of your groups' favorites); a download icon = Downloads (التنزيلات); and the More menu (three dots).
-The More menu of the Groups tab holds: Live TV (البث المباشر), Cached videos (الفيديوهات المحفوظة — shows only when something is saved offline), Join a group (انضم إلى مجموعة — type an invite code or link), Ask Moby, Settings (الإعدادات).
+A floating robot button at the bottom of the Groups tab = Ask Moby (this helper). The More menu of the Groups tab holds: Live TV (البث المباشر), Cached videos (الفيديوهات المحفوظة — shows only when something is saved offline), Join a group (انضم إلى مجموعة — type an invite code or link), Settings (الإعدادات).
 
 A GROUP PAGE: top bar has a bell to mute or unmute this group's notifications and a Members button. Members sheet: the member list; for the group owner: Invite people (create an invite link, copy or share it), Public group switch, remove a member, Rename group, Delete group; for other members: Leave group. Two tabs: Rooms and Favorites (titles saved to this group).
 Rooms tab of a group: search rooms, chips Favorites / Recent / categories, and the "Create room" button.

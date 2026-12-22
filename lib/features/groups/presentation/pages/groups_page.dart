@@ -7,6 +7,7 @@ import '/core/errors/exceptions.dart';
 import '/core/extensions/context_extensions.dart';
 import '/core/localization/translation_keys.dart';
 import '/core/shared/status_view.dart';
+import '/features/ai/presentation/moby_face.dart';
 import '/features/ai/presentation/moby_helper.dart';
 import '/features/app_update/presentation/widgets/update_button.dart';
 import '/features/cache/data/cache_manager.dart';
@@ -86,7 +87,6 @@ class GroupsPage extends StatelessWidget {
               ),
               _MenuAction.cached => context.pushNamed(RoutesNames.cached),
               _MenuAction.join => _join(context),
-              _MenuAction.moby => askMoby(context),
               _MenuAction.settings => SettingsSheet.show(context),
             },
             itemBuilder: (context) => [
@@ -94,16 +94,29 @@ class GroupsPage extends StatelessWidget {
               if (sl<CacheManager>().list().isNotEmpty)
                 _menuItem(context, _MenuAction.cached, Icons.download_for_offline_outlined, TranslationKeys.cachedVideos),
               _menuItem(context, _MenuAction.join, Icons.group_add_outlined, TranslationKeys.joinGroup),
-              _menuItem(context, _MenuAction.moby, Icons.auto_awesome_rounded, TranslationKeys.mobyHelper),
               _menuItem(context, _MenuAction.settings, Icons.settings_outlined, TranslationKeys.settings),
             ],
           ),
         ],
       ),
-      floatingActionButton: FloatingActionButton.extended(
-        onPressed: () => _create(context),
-        icon: const Icon(Icons.add_rounded),
-        label: Text(context.tr(TranslationKeys.newGroup)),
+      // Moby floats on the start side, "New group" stays on the end side.
+      floatingActionButton: Padding(
+        padding: const EdgeInsetsDirectional.only(start: 32),
+        child: Row(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          crossAxisAlignment: CrossAxisAlignment.end,
+          children: [
+            MobyButton(
+              tooltip: context.tr(TranslationKeys.mobyHelper),
+              onPressed: () => askMoby(context),
+            ),
+            FloatingActionButton.extended(
+              onPressed: () => _create(context),
+              icon: const Icon(Icons.add_rounded),
+              label: Text(context.tr(TranslationKeys.newGroup)),
+            ),
+          ],
+        ),
       ),
       body: const _GroupsBody(),
       ),
@@ -306,7 +319,7 @@ class _GroupTile extends StatelessWidget {
   }
 }
 
-enum _MenuAction { tv, cached, join, settings, moby }
+enum _MenuAction { tv, cached, join, settings }
 
 PopupMenuItem<_MenuAction> _menuItem(BuildContext context, _MenuAction value, IconData icon, String labelKey) {
   return PopupMenuItem<_MenuAction>(

@@ -169,4 +169,10 @@ void main() {
     expect(FirebaseAiTextClient.classify('RESOURCE_EXHAUSTED'), MobyFailureKind.busy);
     expect(FirebaseAiTextClient.classify('SocketException: Failed host lookup'), MobyFailureKind.failed);
   });
+
+  test('the answer language follows the letters of the question', () {
+    expect(Moby.languageLine('where are my downloads'), contains('not in Arabic'));
+    expect(Moby.languageLine('وين التنزيلات؟'), contains('answer in Arabic'));
+    expect(Moby.languageLine('où sont mes téléchargements'), contains('language of the question'));
+  });
 }
