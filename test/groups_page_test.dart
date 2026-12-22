@@ -6,6 +6,7 @@ import 'package:flutter_localizations/flutter_localizations.dart' show GlobalWid
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
 import 'package:watch_aprty_app/core/errors/exceptions.dart';
 import 'package:watch_aprty_app/core/localization/app_localizations.dart';
 import 'package:watch_aprty_app/features/app_update/presentation/bloc/app_update_cubit.dart';
@@ -21,6 +22,7 @@ import 'package:watch_aprty_app/features/operations/presentation/bloc/operations
 import 'package:watch_aprty_app/features/operations/presentation/bloc/operations_state.dart';
 import 'package:watch_aprty_app/features/releases/presentation/bloc/releases_cubit.dart';
 import 'package:watch_aprty_app/injections/injection.dart';
+import 'package:watch_aprty_app/routes/routes_names.dart';
 
 /// The server's groups, in memory.
 class FakeGroups implements GroupsRemoteDataSource {
@@ -37,6 +39,15 @@ class FakeGroups implements GroupsRemoteDataSource {
     publicLoads++;
     if (publicFails) throw const ServerException('error_unknown');
     return public;
+  }
+
+  @override
+  Future<Group> joinPublic(int id) async {
+    final g = public.firstWhere((g) => g.id == id);
+    final joined = Group(id: g.id, name: g.name, role: GroupRole.member, isPublic: true, memberCount: g.memberCount + 1);
+    public = [for (final g in public) g.id == id ? joined : g];
+    mine = [...mine, joined];
+    return joined;
   }
 
   @override
@@ -95,6 +106,17 @@ void main() {
 
   Future<void> pump(WidgetTester tester, {Locale locale = const Locale('en')}) async {
     await groups.load();
+    final router = GoRouter(
+      routes: [
+        GoRoute(path: '/', builder: (_, _) => const GroupsPage()),
+        GoRoute(
+          name: RoutesNames.group,
+          path: '/groups/:id',
+          builder: (_, state) => Scaffold(appBar: AppBar(), body: Text('GROUP ${state.pathParameters['id']}')),
+        ),
+      ],
+    );
+    addTearDown(router.dispose);
     await tester.pumpWidget(
       MultiBlocProvider(
         providers: [
@@ -103,7 +125,7 @@ void main() {
           BlocProvider<OperationsCubit>(create: (_) => FakeOperations()),
           BlocProvider<ReleasesCubit>(create: (_) => FakeReleases()),
         ],
-        child: MaterialApp(
+        child: MaterialApp.router(
           locale: locale,
           supportedLocales: const [Locale('en'), Locale('ar')],
           localizationsDelegates: const [
@@ -112,7 +134,7 @@ void main() {
             GlobalWidgetsLocalizations.delegate,
             GlobalCupertinoLocalizations.delegate,
           ],
-          home: const GroupsPage(),
+          routerConfig: router,
         ),
       ),
     );
@@ -168,6 +190,23 @@ void main() {
     await pump(tester);
     expect(find.text('Cinema club'), findsOneWidget);
     expect(find.widgetWithText(FilledButton, 'Join'), findsOneWidget);
+  });
+
+  testWidgets('joining a public group from the tab opens it and lists it as mine', (tester) async {
+    remote.mine = [_family];
+    remote.public = [_cinema];
+    await pump(tester);
+
+    await tester.tap(find.widgetWithText(FilledButton, 'Join'));
+    await tester.pumpAndSettle();
+    expect(find.text('GROUP 7'), findsOneWidget);
+
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+    // Once under my groups, once in the section, now with "Open".
+    expect(find.text('Cinema club'), findsNWidgets(2));
+    expect(find.widgetWithText(FilledButton, 'Join'), findsNothing);
+    expect(find.widgetWithText(OutlinedButton, 'Open'), findsOneWidget);
   });
 
   testWidgets('reloading my groups reloads the public list', (tester) async {
