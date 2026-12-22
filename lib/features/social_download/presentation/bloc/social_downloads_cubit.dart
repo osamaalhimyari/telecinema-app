@@ -8,15 +8,21 @@ import '/core/localization/translation_keys.dart';
 import '../../data/downloads_store.dart';
 import '../../data/social_dl_channel.dart';
 
+/// The downloader itself being fetched, the first time on this phone.
+typedef SocialPrepare = ({int percent, int megabytes});
+
 class SocialDownloadsState extends Equatable {
-  const SocialDownloadsState({this.items = const []});
+  const SocialDownloadsState({this.items = const [], this.prepare});
 
   /// Waiting and running downloads first, then the finished and failed ones
   /// (newest first).
   final List<SocialItem> items;
 
+  /// Not null while Android fetches the downloader (one time, some MB).
+  final SocialPrepare? prepare;
+
   @override
-  List<Object?> get props => [items];
+  List<Object?> get props => [items, prepare];
 }
 
 /// The Downloads page's list. Android runs the downloads (also from the share
@@ -39,6 +45,7 @@ class SocialDownloadsCubit extends Cubit<SocialDownloadsState> {
     final runningIds = {for (final r in running) r['id']?.toString()};
     emit(
       SocialDownloadsState(
+        prepare: state.prepare,
         items: [
           for (final r in running) SocialItem.running(r),
           for (final s in stored)
@@ -117,6 +124,7 @@ class SocialDownloadsCubit extends Cubit<SocialDownloadsState> {
     final ids = {for (final j in jobs) j['id']?.toString()};
     emit(
       SocialDownloadsState(
+        prepare: state.prepare,
         items: [
           for (final j in jobs)
             SocialItem(
@@ -144,12 +152,26 @@ class SocialDownloadsCubit extends Cubit<SocialDownloadsState> {
 
   void _onEvent(SocialDlEvent e) {
     if (isClosed) return;
+    if (e.prepare != null) {
+      final total = e.prepareTotal;
+      final SocialPrepare? prepare = e.prepare! && total > 0
+          ? (
+              percent: (e.prepareDone * 100 ~/ total).clamp(0, 100),
+              megabytes: ((total + 500000) ~/ 1000000).clamp(1, 1 << 20),
+            )
+          : null;
+      if (prepare != state.prepare) {
+        emit(SocialDownloadsState(items: state.items, prepare: prepare));
+      }
+      return;
+    }
     if (e.started && e.job != null) {
       // Downloading again keeps the row's place; a new one goes on top.
       final item = SocialItem.running(e.job!);
       final at = state.items.indexWhere((i) => i.id == e.id);
       emit(
         SocialDownloadsState(
+          prepare: state.prepare,
           items: at < 0
               ? [item, ...state.items]
               : [
@@ -175,6 +197,7 @@ class SocialDownloadsCubit extends Cubit<SocialDownloadsState> {
       final at = state.items.indexWhere((i) => i.id == e.id);
       emit(
         SocialDownloadsState(
+          prepare: state.prepare,
           items: at < 0
               ? [item, ...state.items]
               : [
@@ -207,13 +230,16 @@ class SocialDownloadsCubit extends Cubit<SocialDownloadsState> {
         else
           i,
     ];
-    if (changed && !isClosed) emit(SocialDownloadsState(items: items));
+    if (changed && !isClosed) {
+      emit(SocialDownloadsState(items: items, prepare: state.prepare));
+    }
   }
 
   void _remove(String id) {
     if (isClosed || !state.items.any((i) => i.id == id)) return;
     emit(
       SocialDownloadsState(
+        prepare: state.prepare,
         items: [
           for (final i in state.items)
             if (i.id != id) i,

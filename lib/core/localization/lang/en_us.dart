@@ -486,6 +486,7 @@ const Map<String, String> enUs = {
   TranslationKeys.socialDlStorageUsed: 'Used now',
   TranslationKeys.socialDlKeepAtMost: 'Keep at most',
   TranslationKeys.socialDlNoLimit: 'No limit',
+  TranslationKeys.socialDlPreparing: 'Preparing the downloader (one time, {mb} MB)…',
   TranslationKeys.socialDlStorageNote: 'Nothing is deleted automatically. When the limit is reached, new downloads don\'t start until you delete some or raise the limit.',
   TranslationKeys.remove: 'Remove',
   TranslationKeys.removeMember: 'Remove member',

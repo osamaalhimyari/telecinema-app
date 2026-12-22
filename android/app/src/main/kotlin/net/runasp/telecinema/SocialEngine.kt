@@ -26,7 +26,10 @@ import kotlin.math.roundToLong
  */
 object SocialEngine {
     private val setupLock = Any()
+    private val ffmpegLock = Any()
     @Volatile private var ready = false
+    @Volatile private var ffmpegReady = false
+    @Volatile private var warming = false
 
     /** yt-dlp runs share it; an update replaces yt-dlp only when none runs. */
     private val runLock = java.util.concurrent.locks.ReentrantReadWriteLock()
@@ -40,14 +43,44 @@ object SocialEngine {
         }
     }
 
-    /** Unpacks Python / yt-dlp / ffmpeg the first time (a few seconds). */
-    fun ensureReady(context: Context) {
-        if (ready) return
-        synchronized(setupLock) {
-            if (!ready) {
-                YoutubeDL.getInstance().init(context.applicationContext)
-                if (ffmpeg) FFmpeg.getInstance().init(context.applicationContext)
-                ready = true
+    /**
+     * Gets Python / yt-dlp ready — and ffmpeg [withFfmpeg], where it can run.
+     * The first time on a phone their archives are fetched ([EnginePack], with
+     * its progress for whoever shows it) and unpacked; later this returns at once.
+     */
+    fun ensureReady(context: Context, withFfmpeg: Boolean = false, isCanceled: () -> Boolean = { false }) {
+        val app = context.applicationContext
+        if (!ready) {
+            synchronized(setupLock) {
+                if (!ready) {
+                    EnginePack.ensure(app, EnginePack.Part.PYTHON, isCanceled)
+                    YoutubeDL.getInstance().init(app)
+                    ready = true
+                }
+            }
+        }
+        if (withFfmpeg && ffmpeg && !ffmpegReady) {
+            synchronized(ffmpegLock) {
+                if (!ffmpegReady) {
+                    EnginePack.ensure(app, EnginePack.Part.FFMPEG, isCanceled)
+                    FFmpeg.getInstance().init(app)
+                    ffmpegReady = true
+                }
+            }
+        }
+    }
+
+    /** A link was read, so a download is likely: fetch ffmpeg meanwhile instead of when it starts. */
+    private fun warmFfmpeg(context: Context) {
+        if (!ffmpeg || ffmpegReady || warming) return
+        warming = true
+        kotlin.concurrent.thread(name = "engine-ffmpeg") {
+            try {
+                ensureReady(context, withFfmpeg = true)
+            } catch (_: Throwable) {
+                // The download asks again and reports it.
+            } finally {
+                warming = false
             }
         }
     }
@@ -60,6 +93,8 @@ object SocialEngine {
     fun updateIfDue(context: Context) {
         val prefs = context.getSharedPreferences("social_dl", Context.MODE_PRIVATE)
         if (System.currentTimeMillis() - prefs.getLong("updated_at", 0L) < 24 * 60 * 60 * 1000L) return
+        // Never used yet on this phone: nothing to update (and nothing is fetched just for opening the app).
+        if (!EnginePack.ready(context, EnginePack.Part.PYTHON)) return
         try {
             ensureReady(context)
             // Never swap yt-dlp under a running download; try again next time.
@@ -95,6 +130,7 @@ object SocialEngine {
         request.addOption("--no-warnings")
         val response = locked { YoutubeDL.getInstance().execute(request, processId, null) }
         val raw = JSONObject(response.out.trim().lines().last { it.startsWith("{") })
+        warmFfmpeg(context)
         playlist(raw, url)?.let { return it }
         val out = JSONObject()
         for (key in listOf("title", "thumbnail", "duration", "extractor_key", "uploader", "webpage_url")) {
@@ -322,7 +358,7 @@ object SocialEngine {
         val mode = quality.optString("mode", "plain")
         val format = quality.optString("format", "b")
         try {
-            ensureReady(context)
+            ensureReady(context, withFfmpeg = true, isCanceled = isCanceled)
             if (isCanceled()) throw YoutubeDL.CanceledException()
             when (mode) {
                 "mux" -> {

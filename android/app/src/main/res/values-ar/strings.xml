@@ -29,4 +29,5 @@
     <string name="dl_started_many">جاري تنزيل %1$d ملفات… تابع الإشعار</string>
     <string name="dl_err_limit">تم الوصول إلى حد التخزين — احذف بعض التنزيلات أو ارفع الحد.</string>
     <string name="dl_converting">جاري التحويل إلى MP3… %1$d%%</string>
+    <string name="dl_preparing">جاري تجهيز أداة التنزيل (مرة واحدة، %1$d ميغابايت)…</string>
 </resources>

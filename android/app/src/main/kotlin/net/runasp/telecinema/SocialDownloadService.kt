@@ -194,6 +194,9 @@ class SocialDownloadService : Service() {
     private var lastStartId = 0
     private lateinit var nm: NotificationManager
 
+    /** The downloader's first-time fetch moves: show it in the notification. */
+    private val onEngine: (EnginePack.Progress?) -> Unit = { main.post { refresh(force = it == null) } }
+
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onCreate() {
@@ -203,6 +206,7 @@ class SocialDownloadService : Service() {
             nm.createNotificationChannel(NotificationChannel(CH_PROGRESS, getString(R.string.dl_channel), NotificationManager.IMPORTANCE_LOW))
             nm.createNotificationChannel(NotificationChannel(CH_DONE, getString(R.string.dl_channel_done), NotificationManager.IMPORTANCE_DEFAULT))
         }
+        EnginePack.listeners.add(onEngine)
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
@@ -362,7 +366,9 @@ class SocialDownloadService : Service() {
     private fun ongoing(): Notification {
         val jobs = active.values.toList()
         val first = jobs.firstOrNull { running.contains(it.optString("id")) } ?: jobs.firstOrNull()
-        val pct = first?.optDouble("progress", 0.0)?.toInt() ?: 0
+        // The one-time fetch of the downloader itself comes before any download moves.
+        val engine = if (first == null) null else EnginePack.progress
+        val pct = engine?.percent ?: first?.optDouble("progress", 0.0)?.toInt() ?: 0
         val b = builder(CH_PROGRESS)
             .setSmallIcon(android.R.drawable.stat_sys_download)
             .setOngoing(true)
@@ -374,6 +380,7 @@ class SocialDownloadService : Service() {
             .setContentText(
                 when {
                     first == null -> getString(R.string.dl_starting)
+                    engine != null -> getString(R.string.dl_preparing, engine.megabytes) + " $pct%"
                     first.optString("stage") == "mp3" -> getString(R.string.dl_converting, pct)
                     else -> "$pct%"
                 }
@@ -462,6 +469,7 @@ class SocialDownloadService : Service() {
     }
 
     override fun onDestroy() {
+        EnginePack.listeners.remove(onEngine)
         pool.shutdownNow()
         super.onDestroy()
     }

@@ -477,6 +477,7 @@ const Map<String, String> arAr = {
   TranslationKeys.socialDlStorageUsed: 'المستخدم الآن',
   TranslationKeys.socialDlKeepAtMost: 'الحد الأقصى للتخزين',
   TranslationKeys.socialDlNoLimit: 'بدون حد',
+  TranslationKeys.socialDlPreparing: 'جاري تجهيز أداة التنزيل (مرة واحدة، {mb} ميغابايت)…',
   TranslationKeys.socialDlStorageNote: 'لا يتم حذف أي شيء تلقائياً. عند الوصول إلى الحد لن تبدأ تنزيلات جديدة حتى تحذف بعض التنزيلات أو ترفع الحد.',
   TranslationKeys.remove: 'إزالة',
   TranslationKeys.removeMember: 'إزالة عضو',

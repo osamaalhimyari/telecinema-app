@@ -741,4 +741,5 @@ class TranslationKeys {
   static const socialDlKeepAtMost = 'social_dl_keep_at_most';
   static const socialDlNoLimit = 'social_dl_no_limit';
   static const socialDlStorageNote = 'social_dl_storage_note';
+  static const socialDlPreparing = 'social_dl_preparing';
 }

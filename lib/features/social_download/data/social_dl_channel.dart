@@ -142,6 +142,9 @@ class SocialDlEvent {
     this.started = false,
     this.running = false,
     this.canceled = false,
+    this.prepare,
+    this.prepareDone = 0,
+    this.prepareTotal = 0,
   });
 
   final String id;
@@ -162,6 +165,13 @@ class SocialDlEvent {
   final bool running;
   final bool canceled;
 
+  /// The downloader itself is being fetched (the first time on this phone):
+  /// true with [prepareDone] of [prepareTotal] bytes, false when it ended,
+  /// null for every other event.
+  final bool? prepare;
+  final int prepareDone;
+  final int prepareTotal;
+
   static Map<String, dynamic>? _json(Object? v) {
     if (v is! String || v.isEmpty) return null;
     try {
@@ -180,6 +190,9 @@ class SocialDlEvent {
     done: m['done'] == true,
     started: m['started'] == true,
     running: m['running'] == true,
+    prepare: m['prepare'] is bool ? m['prepare'] as bool : null,
+    prepareDone: m['prepare'] == true ? (m['done'] as num?)?.toInt() ?? 0 : 0,
+    prepareTotal: m['prepare'] == true ? (m['total'] as num?)?.toInt() ?? 0 : 0,
     canceled: m['canceled'] == true,
   );
 }

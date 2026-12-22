@@ -153,6 +153,24 @@ void main() {
     await cubit.close();
   });
 
+  test('the one-time fetch of the downloader shows its size and progress, then goes away', () async {
+    final channel = FakeChannel();
+    final cubit = SocialDownloadsCubit(channel);
+    channel.controller.add(SocialDlEvent.fromMap({'id': '', 'prepare': true, 'done': 3513182.0, 'total': 14052725.0}));
+    await Future<void>.delayed(Duration.zero);
+    expect(cubit.state.prepare, (percent: 25, megabytes: 14));
+    // A download event in between keeps it.
+    channel.controller.add(SocialDlEvent.fromMap({'id': 'a', 'started': true, 'job': '{"id":"a","title":"T"}'}));
+    await Future<void>.delayed(Duration.zero);
+    expect(cubit.state.prepare?.percent, 25);
+    expect(cubit.state.items.single.id, 'a');
+    channel.controller.add(SocialDlEvent.fromMap({'id': '', 'prepare': false}));
+    await Future<void>.delayed(Duration.zero);
+    expect(cubit.state.prepare, isNull);
+    expect(cubit.state.items.single.id, 'a');
+    await cubit.close();
+  });
+
   test('at the storage limit nothing starts and nothing is deleted', () async {
     final channel = FakeChannel()
       ..used = 2000

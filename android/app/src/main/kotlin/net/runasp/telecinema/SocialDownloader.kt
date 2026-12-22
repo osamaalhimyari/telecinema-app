@@ -23,7 +23,9 @@ import java.util.concurrent.Executors
  *  - `storage()` → JSON text `{used, limit}` in bytes (limit 0 = none), `setLimit(bytes)`.
  *
  * `telecinema/social_dl/progress` events: `{id, started, job}`, `{id, running}`
- * (its turn came), `{id, progress}`, `{id, done, item}`, `{id, error}`, `{id, canceled}`.
+ * (its turn came), `{id, progress}`, `{id, done, item}`, `{id, error}`, `{id, canceled}`;
+ * and `{prepare: true, done, total}` / `{prepare: false}` while the downloader
+ * itself is fetched, the first time on a phone ([EnginePack]).
  */
 class SocialDownloader(private val context: Context, engine: FlutterEngine) {
     private val main = Handler(Looper.getMainLooper())

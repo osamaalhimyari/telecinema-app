@@ -252,18 +252,29 @@ class ShareReceiverActivity : Activity() {
 
     private fun read(link: String) {
         val run = ++reading
+        val status = label(getString(R.string.dl_reading), 14f, text2, lines = 3)
         setBody(LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
             setPadding(dp(20), dp(20), dp(20), dp(20))
             addView(ProgressBar(context).apply { indeterminateTintList = ColorStateList.valueOf(accent) },
                 LinearLayout.LayoutParams(dp(28), dp(28)))
-            addView(label(getString(R.string.dl_reading), 14f, text2),
-                LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply { marginStart = dp(14) })
+            addView(status, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply { marginStart = dp(14) })
         })
+        // The first time on this phone the downloader itself is fetched: say so, with how far it is.
+        val onEngine: (EnginePack.Progress?) -> Unit = { p ->
+            main.post {
+                if (run == reading) status.text = if (p == null) getString(R.string.dl_reading) else getString(R.string.dl_preparing, p.megabytes) + " ${p.percent}%"
+            }
+        }
+        EnginePack.listeners.add(onEngine)
         thread(name = "share-info") {
             try {
-                val info = SocialEngine.info(this, link)
+                val info = try {
+                    SocialEngine.info(this, link)
+                } finally {
+                    EnginePack.listeners.remove(onEngine)
+                }
                 val picture = info.optString("thumbnail").takeIf { it.startsWith("http") }?.let { thumb(it) }
                 main.post {
                     if (closed || run != reading) return@post

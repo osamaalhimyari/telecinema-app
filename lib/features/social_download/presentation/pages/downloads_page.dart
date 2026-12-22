@@ -177,16 +177,44 @@ class _DownloadsPageState extends State<DownloadsPage> {
               ],
             ),
           ),
-          if (_reading)
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 4, 16, 4),
-              child: Text(
-                context.tr(TranslationKeys.socialDlReading),
-                style: context.text.bodySmall?.copyWith(
-                  color: context.colors.onSurfaceVariant,
+          // The first time on this phone the downloader itself is fetched.
+          BlocSelector<
+            SocialDownloadsCubit,
+            SocialDownloadsState,
+            SocialPrepare?
+          >(
+            bloc: sl<SocialDownloadsCubit>(),
+            selector: (state) => state.prepare,
+            builder: (context, prepare) {
+              if (prepare == null && !_reading) return const SizedBox.shrink();
+              return Padding(
+                padding: const EdgeInsets.fromLTRB(16, 4, 16, 4),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Text(
+                      prepare == null
+                          ? context.tr(TranslationKeys.socialDlReading)
+                          : '${context.tr(TranslationKeys.socialDlPreparing).replaceAll('{mb}', '${prepare.megabytes}')} ${prepare.percent}%',
+                      style: context.text.bodySmall?.copyWith(
+                        color: context.colors.onSurfaceVariant,
+                      ),
+                    ),
+                    if (prepare != null) ...[
+                      const SizedBox(height: 6),
+                      ClipRRect(
+                        borderRadius: BorderRadius.circular(3),
+                        child: LinearProgressIndicator(
+                          value: prepare.percent / 100,
+                          minHeight: 4,
+                        ),
+                      ),
+                    ],
+                  ],
                 ),
-              ),
-            ),
+              );
+            },
+          ),
           if (_error != null)
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 4, 16, 4),
