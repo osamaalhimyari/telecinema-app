@@ -2,7 +2,7 @@ import 'dart:async';
 
 import 'package:firebase_ai/firebase_ai.dart';
 import 'package:firebase_core/firebase_core.dart';
-import 'package:flutter/foundation.dart' show debugPrint;
+import 'package:flutter/foundation.dart' show debugPrint, kDebugMode;
 
 import '../domain/moby.dart';
 
@@ -54,19 +54,19 @@ class FirebaseAiTextClient implements AiTextClient {
     } on MobyFailure {
       rethrow;
     } on QuotaExceeded catch (e) {
-      debugPrint('Moby: the AI call failed (QuotaExceeded): ${e.message}');
+      if (kDebugMode) debugPrint('Moby: the AI call failed (QuotaExceeded): ${e.message}');
       throw MobyFailure(MobyFailureKind.busy, e.message);
     } on ServiceApiNotEnabled catch (e) {
-      debugPrint('Moby: the AI call failed (ServiceApiNotEnabled): ${e.message}');
+      if (kDebugMode) debugPrint('Moby: the AI call failed (ServiceApiNotEnabled): ${e.message}');
       throw MobyFailure(MobyFailureKind.notSetUp, e.message);
     } on InvalidApiKey catch (e) {
-      debugPrint('Moby: the AI call failed (InvalidApiKey): ${e.message}');
+      if (kDebugMode) debugPrint('Moby: the AI call failed (InvalidApiKey): ${e.message}');
       throw MobyFailure(MobyFailureKind.notSetUp, e.message);
     } on TimeoutException {
       throw const MobyFailure(MobyFailureKind.failed, 'timed out');
     } catch (e) {
       final text = '$e';
-      debugPrint('Moby: the AI call failed (${e.runtimeType}): $text');
+      if (kDebugMode) debugPrint('Moby: the AI call failed (${e.runtimeType}): $text');
       throw MobyFailure(classify(text), text);
     }
   }
