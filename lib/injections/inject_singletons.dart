@@ -1,7 +1,11 @@
 import 'package:get_it/get_it.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'package:flutter/foundation.dart';
+
 import '/core/config/app_config.dart';
+import '/features/auth/data/datasources/auth_token_store.dart';
+import '/features/auth/domain/entities/app_user.dart';
 import '/core/device/device_approval.dart';
 import '/core/device/device_identity.dart';
 import '/core/network/api_client.dart';
@@ -50,6 +54,9 @@ import '/logic/theme/theme_cubit.dart';
 /// Long-lived singletons. Order matters: storage and the socket come up before
 /// [IdentityCubit] (which needs both), and feature singletons register their
 /// data layers on top of the shared [ApiClient] / [SocketCubit].
+const _testServer = String.fromEnvironment('TC_TEST_SERVER');
+const _testToken = String.fromEnvironment('TC_TEST_TOKEN');
+
 Future<void> injectSingletons(GetIt sl) async {
   // ===== Locale + theme (HydratedCubits; storage is set up in main) =====
   final localeCubit = LocaleCubit();
@@ -86,6 +93,14 @@ Future<void> injectSingletons(GetIt sl) async {
   // Device approval: the phone's own id and name, sent with every request.
   await DeviceApproval.load();
   sl.registerSingleton<DeviceIdentity>(deviceIdentity);
+
+  // Test builds only: `--dart-define=TC_TEST_SERVER=… --dart-define=TC_TEST_TOKEN=…`
+  // signs the app in to a local test server (bin/e2e_server.ts on the server)
+  // without Google. Compiled out of release builds.
+  if (kDebugMode && _testToken.isNotEmpty && AppConfig.isValidUrl(_testServer)) {
+    await prefs.setString(StorageKeys.serverBaseUrl, _testServer);
+    await AuthTokenStore().save(_testToken, const AppUser(id: 1, name: 'Test User', email: 'tester@test.local'));
+  }
 
   // Apply a user-overridden server URL (set in Settings) before the network
   // layer is built, so REST, Socket.IO and media URLs all target it from launch.
