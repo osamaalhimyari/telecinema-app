@@ -33,6 +33,7 @@ class RoomModel {
         category: _nullableString(json['category']),
         magnet: _nullableString(json['magnetUri']),
         imdbId: _nullableString(json['imdbId']),
+        episodeTitle: _nullableString(json['episodeTitle']),
         groupId: _nullableInt(json['groupId']),
         createdBy: _nullableInt(json['createdBy']),
         hostOnly: json['hostOnly'] == true || json['hostOnly'] == 1,

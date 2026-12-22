@@ -1,3 +1,4 @@
+import '../../../domain/entities/topcinema_candidate.dart';
 import 'package:equatable/equatable.dart';
 
 import '../../../domain/entities/topcinema_series.dart';
@@ -17,6 +18,7 @@ class TopcinemaSeasonsState extends Equatable {
     this.sources = const [],
     this.selectedSeason,
     this.selectedEpisode,
+    this.candidates = const [],
   });
 
   final TopcinemaStep step;
@@ -30,6 +32,9 @@ class TopcinemaSeasonsState extends Equatable {
   final TopcinemaSeason? selectedSeason;
   final TopcinemaEpisode? selectedEpisode;
 
+  /// Several shows match the name and none for sure: the user picks one.
+  final List<TopcinemaCandidate> candidates;
+
   TopcinemaSeasonsState copyWith({
     TopcinemaStep? step,
     bool? loading,
@@ -42,6 +47,7 @@ class TopcinemaSeasonsState extends Equatable {
     bool clearSelectedSeason = false,
     TopcinemaEpisode? selectedEpisode,
     bool clearSelectedEpisode = false,
+    List<TopcinemaCandidate>? candidates,
   }) {
     return TopcinemaSeasonsState(
       step: step ?? this.step,
@@ -52,6 +58,7 @@ class TopcinemaSeasonsState extends Equatable {
       sources: sources ?? this.sources,
       selectedSeason: clearSelectedSeason ? null : (selectedSeason ?? this.selectedSeason),
       selectedEpisode: clearSelectedEpisode ? null : (selectedEpisode ?? this.selectedEpisode),
+      candidates: candidates ?? this.candidates,
     );
   }
 
@@ -65,5 +72,6 @@ class TopcinemaSeasonsState extends Equatable {
     sources,
     selectedSeason,
     selectedEpisode,
+    candidates,
   ];
 }

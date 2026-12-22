@@ -231,6 +231,9 @@ class WatchState extends Equatable {
         return title.isNotEmpty ? title : '${cur.position}';
       }
     }
+    // A room made from one episode: its title (`S1E1 (Pilot)`).
+    final first = r.episodeTitle?.trim() ?? '';
+    if (first.isNotEmpty) return first;
     return readableVideoName(r.videoFilename, slug: r.slug);
   }
 

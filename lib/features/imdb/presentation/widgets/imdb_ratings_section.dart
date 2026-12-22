@@ -16,22 +16,27 @@ import '../bloc/imdb_ratings/imdb_ratings_state.dart';
 /// — give it an IMDb id and it fetches and renders everything, collapsing to
 /// nothing for movies, unknown ids or load failures.
 class ImdbRatingsSection extends StatelessWidget {
-  const ImdbRatingsSection({super.key, required this.imdbId});
+  const ImdbRatingsSection({super.key, required this.imdbId, this.onEpisodeTap});
 
   final String imdbId;
+
+  /// An episode card was tapped (opens that episode's page).
+  final void Function(ImdbEpisode episode)? onEpisodeTap;
 
   @override
   Widget build(BuildContext context) {
     return BlocProvider(
       create: (_) =>
           ImdbRatingsCubit(imdbId: imdbId, datasource: sl<ImdbRatingsDataSource>()),
-      child: const _RatingsView(),
+      child: _RatingsView(onEpisodeTap: onEpisodeTap),
     );
   }
 }
 
 class _RatingsView extends StatelessWidget {
-  const _RatingsView();
+  const _RatingsView({this.onEpisodeTap});
+
+  final void Function(ImdbEpisode episode)? onEpisodeTap;
 
   @override
   Widget build(BuildContext context) {
@@ -50,7 +55,7 @@ class _RatingsView extends StatelessWidget {
               const SizedBox(height: 12),
               _SeasonChips(state: state),
               const SizedBox(height: 12),
-              _EpisodeRow(state: state),
+              _EpisodeRow(state: state, onEpisodeTap: onEpisodeTap),
             ],
           ),
         );
@@ -127,9 +132,10 @@ class _SeasonChips extends StatelessWidget {
 }
 
 class _EpisodeRow extends StatelessWidget {
-  const _EpisodeRow({required this.state});
+  const _EpisodeRow({required this.state, this.onEpisodeTap});
 
   final ImdbRatingsState state;
+  final void Function(ImdbEpisode episode)? onEpisodeTap;
 
   @override
   Widget build(BuildContext context) {
@@ -158,16 +164,17 @@ class _EpisodeRow extends StatelessWidget {
         padding: const EdgeInsets.symmetric(horizontal: 16),
         itemCount: eps.length,
         separatorBuilder: (_, _) => const SizedBox(width: 12),
-        itemBuilder: (context, i) => _EpisodeCard(episode: eps[i]),
+        itemBuilder: (context, i) => _EpisodeCard(episode: eps[i], onTap: onEpisodeTap == null ? null : () => onEpisodeTap!(eps[i])),
       ),
     );
   }
 }
 
 class _EpisodeCard extends StatelessWidget {
-  const _EpisodeCard({required this.episode});
+  const _EpisodeCard({required this.episode, this.onTap});
 
   final ImdbEpisode episode;
+  final VoidCallback? onTap;
 
   static const double _width = 200;
   static const double height = 200;
@@ -180,20 +187,24 @@ class _EpisodeCard extends StatelessWidget {
         : 'E${episode.episode}';
     return SizedBox(
       width: _width,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          _thumb(context),
-          const SizedBox(height: 8),
-          Text(
-            label,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: context.text.titleSmall?.copyWith(fontWeight: FontWeight.w600),
-          ),
-          const SizedBox(height: 4),
-          _ratingLine(context),
-        ],
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(12),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            _thumb(context),
+            const SizedBox(height: 8),
+            Text(
+              label,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: context.text.titleSmall?.copyWith(fontWeight: FontWeight.w600),
+            ),
+            const SizedBox(height: 4),
+            _ratingLine(context),
+          ],
+        ),
       ),
     );
   }

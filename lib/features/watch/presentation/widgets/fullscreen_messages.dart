@@ -4,7 +4,6 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import '/core/extensions/context_extensions.dart';
 import '/core/localization/translation_keys.dart';
 import '/logic/identity/identity_cubit.dart';
-import '../../domain/entities/chat_message.dart';
 import '../bloc/fullscreen_messages/fullscreen_messages_cubit.dart';
 import '../bloc/fullscreen_ui/fullscreen_ui_cubit.dart';
 import '../bloc/fullscreen_ui/fullscreen_ui_state.dart';

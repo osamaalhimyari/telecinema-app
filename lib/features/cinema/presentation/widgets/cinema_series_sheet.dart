@@ -1,3 +1,4 @@
+import '/core/utils/episode_naming.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
@@ -57,10 +58,8 @@ class _SeriesView extends StatelessWidget {
 
   void _pickEpisode(BuildContext context, CinemaSeason? season, CinemaEpisode ep) {
     final s = season?.number ?? 0;
-    final label = s > 0
-        ? 'S${_pad(s)}E${_pad(ep.number)}'
-        : 'E${_pad(ep.number)}';
-    Navigator.of(context).pop((episode: ep, roomName: '$title — $label'));
+    final label = episodeTitle(s > 0 ? s : null, ep.number);
+    Navigator.of(context).pop((episode: ep, roomName: roomNameForEpisode(title, label)));
   }
 
   bool _canGoBack(CinemaSeriesState state) =>
@@ -204,5 +203,4 @@ class _SeriesView extends StatelessWidget {
     child: Center(child: Text(context.tr(TranslationKeys.cinemaNoServers))),
   );
 
-  String _pad(int n) => n.toString().padLeft(2, '0');
 }

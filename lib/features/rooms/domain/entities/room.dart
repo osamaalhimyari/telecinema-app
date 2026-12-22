@@ -27,6 +27,7 @@ class Room extends Equatable {
     this.category,
     this.magnet,
     this.imdbId,
+    this.episodeTitle,
     this.groupId,
     this.createdBy,
     this.hostOnly = false,
@@ -70,6 +71,10 @@ class Room extends Equatable {
   /// was created from the Browse catalogue. Drives the in-room "Download
   /// subtitle" search; null for manually created rooms (title search fallback).
   final String? imdbId;
+
+  /// Title of this room's first video when it is an episode (`S1E1 (Pilot)`);
+  /// the room's [name] is then the show alone. Null for movies and older rooms.
+  final String? episodeTitle;
 
   /// The group this room belongs to (only its members can see it).
   final int? groupId;
@@ -214,6 +219,7 @@ class Room extends Equatable {
     category: category,
     magnet: magnet,
     imdbId: imdbId,
+    episodeTitle: episodeTitle,
     groupId: groupId ?? this.groupId,
     createdBy: createdBy,
     hostOnly: hostOnly ?? this.hostOnly,

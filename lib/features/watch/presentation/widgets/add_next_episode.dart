@@ -3,6 +3,8 @@ import 'package:flutter/material.dart';
 import '/core/errors/exceptions.dart';
 import '/core/extensions/context_extensions.dart';
 import '/core/localization/translation_keys.dart';
+import '/core/utils/episode_naming.dart';
+import '/features/imdb/data/imdb_episode_names.dart';
 import '/features/topcinema/data/topcinema_next_episode.dart';
 import '/features/topcinema/presentation/widgets/topcinema_picker_sheet.dart';
 import '/injections/injection.dart';
@@ -19,7 +21,10 @@ import '../bloc/watch_state.dart';
 EpisodeNumber? latestEpisodeFor(WatchState state) {
   final room = state.room;
   if (room == null || (room.imdbId ?? '').isEmpty || room.category == 'movies') return null;
-  final names = state.episodes.isEmpty ? [room.name] : state.episodes.map((e) => e.title);
+  // One video: its own title (`S1E1 (Pilot)`), or the room's name for a room
+  // made before rooms were named after the show alone (`Show — S01E01`).
+  final first = room.episodeTitle?.trim() ?? '';
+  final names = state.episodes.isEmpty ? [first.isNotEmpty ? first : room.name] : state.episodes.map((e) => e.title);
   return EpisodeNumber.latest(names);
 }
 
@@ -53,12 +58,19 @@ Future<String?> addNextEpisode(
   _running = true;
   try {
     onBusy?.call(true);
-    final search = sl<TopcinemaNextEpisode>().find(
-      imdbId: room.imdbId ?? '',
-      showNames: [after.showName, EpisodeNumber.parse(room.name)?.showName ?? room.name],
-      season: after.season,
-      episode: after.episode,
-    );
+    // IMDb's name for the found episode is looked up in the same wait.
+    String? nextName;
+    final search = sl<TopcinemaNextEpisode>()
+        .find(
+          imdbId: room.imdbId ?? '',
+          showNames: [after.showName, EpisodeNumber.parse(room.name)?.showName ?? room.name],
+          season: after.season,
+          episode: after.episode,
+        )
+        .then((f) async {
+          nextName = await sl<ImdbEpisodeNames>().nameOf(room.imdbId, f.season ?? after.season, f.episode);
+          return f;
+        });
     if (loadingDialog && context.mounted) _showLoading(context, search);
     NextEpisodeFound found;
     try {
@@ -68,11 +80,14 @@ Future<String?> addNextEpisode(
     } finally {
       onBusy?.call(false);
     }
+    // The new video's title: its number and IMDb's name (`S1E2 (Cat's in the
+    // Bag...)`), whatever the site calls the page.
+    final title = episodeTitle(found.season ?? after.season, found.episode, nextName);
     final dialogContext = navigator.context;
     if (!dialogContext.mounted) return null;
     final picked = await showNextEpisodeDialog(
       dialogContext,
-      title: after.withNumber(season: found.season, episode: found.episode),
+      title: title,
       sources: found.sources,
     );
     if (picked == null) return null;

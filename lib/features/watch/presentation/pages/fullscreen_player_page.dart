@@ -14,7 +14,6 @@ import '../widgets/controls_lock_button.dart';
 import '../widgets/draw_toggle_button.dart';
 import '../widgets/drawing_canvas.dart';
 import '../widgets/drawing_overlay.dart';
-import '../widgets/episode_nav_buttons.dart';
 import '../widgets/floating_chat_overlay.dart';
 import '../widgets/floating_reactions.dart';
 import '/features/memes/presentation/widgets/fullscreen_meme_button.dart';

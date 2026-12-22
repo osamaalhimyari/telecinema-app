@@ -4,6 +4,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '/core/extensions/context_extensions.dart';
 import '/core/localization/translation_keys.dart';
+import '/core/utils/episode_naming.dart';
 import '../../domain/entities/episode_info.dart';
 import '../../domain/entities/torrent_option.dart';
 import '../bloc/source_picker/source_picker_cubit.dart';
@@ -25,8 +26,8 @@ typedef EpisodeResolver = Future<List<TorrentOption>> Function(int season, int e
 ///  * **Movie** — grouped by resolution (`4K`, `1080p`, …), with multi-film
 ///    collections in their own group.
 ///
-/// Picking pops the sheet and calls [onSelected] with the magnet and a built
-/// room name (e.g. `The Boys — S05E06`).
+/// Picking pops the sheet and calls [onSelected] with the magnet and the room
+/// name: the title, or `The Boys — S5E6 (Name)` for an episode.
 Future<void> showSourcePicker(
   BuildContext context, {
   required String title,
@@ -35,6 +36,7 @@ Future<void> showSourcePicker(
   required void Function(String magnet, String roomName) onSelected,
   List<EpisodeInfo> episodes = const [],
   EpisodeResolver? onResolveEpisode,
+  EpisodeNameLookup? episodeNameOf,
 }) {
   return showModalBottomSheet<void>(
     context: context,
@@ -46,6 +48,7 @@ Future<void> showSourcePicker(
       torrents: torrents,
       episodes: episodes,
       onResolveEpisode: onResolveEpisode,
+      episodeNameOf: episodeNameOf,
       onSelected: onSelected,
     ),
   );
@@ -65,6 +68,7 @@ class _SourcePickerSheet extends StatelessWidget {
     required this.episodes,
     required this.onResolveEpisode,
     required this.onSelected,
+    this.episodeNameOf,
   });
 
   final String title;
@@ -72,6 +76,7 @@ class _SourcePickerSheet extends StatelessWidget {
   final List<TorrentOption> torrents;
   final List<EpisodeInfo> episodes;
   final EpisodeResolver? onResolveEpisode;
+  final EpisodeNameLookup? episodeNameOf;
   final void Function(String magnet, String roomName) onSelected;
 
   @override
@@ -84,6 +89,7 @@ class _SourcePickerSheet extends StatelessWidget {
         torrents: torrents,
         episodes: episodes,
         onResolveEpisode: onResolveEpisode,
+        episodeNameOf: episodeNameOf,
         onSelected: onSelected,
       ),
     );
@@ -98,6 +104,7 @@ class _SourcePickerView extends StatelessWidget {
     required this.episodes,
     required this.onResolveEpisode,
     required this.onSelected,
+    this.episodeNameOf,
   });
 
   final String title;
@@ -105,6 +112,7 @@ class _SourcePickerView extends StatelessWidget {
   final List<TorrentOption> torrents;
   final List<EpisodeInfo> episodes;
   final EpisodeResolver? onResolveEpisode;
+  final EpisodeNameLookup? episodeNameOf;
   final void Function(String magnet, String roomName) onSelected;
 
   void _pickMovie(BuildContext context, TorrentOption option, String roomName) {
@@ -113,6 +121,8 @@ class _SourcePickerView extends StatelessWidget {
   }
 
   Future<void> _onEpisodeTap(BuildContext context, int season, int episode) async {
+    // IMDb's name for the episode is looked up in the same wait.
+    final nameLookup = episodeNameOf?.call(season, episode);
     final options = await context.read<SourcePickerCubit>().resolveEpisode(season, episode);
     if (!context.mounted) return;
 
@@ -125,18 +135,21 @@ class _SourcePickerView extends StatelessWidget {
       return;
     }
 
-    final epLabel = 'S${_pad(season)}E${_pad(episode)}';
+    final listed = episodes.where((e) => e.season == season && e.episode == episode).firstOrNull?.name;
+    final epLabel = episodeTitle(season, episode, await nameLookup ?? listed);
+    if (!context.mounted) return;
+    final roomName = roomNameForEpisode(title, epLabel);
     // Let the viewer choose a quality, exactly like a movie. (A single result
     // still opens the dialog so the release/size/seeders are visible first.)
     final chosen = await showEpisodeQualityDialog(
       context,
-      episodeLabel: '$title — $epLabel',
+      episodeLabel: roomName,
       options: options,
     );
     if (chosen == null || !context.mounted) return;
 
     Navigator.of(context).pop();
-    onSelected(chosen.magnet, '$title — $epLabel');
+    onSelected(chosen.magnet, roomName);
   }
 
   @override
@@ -255,7 +268,7 @@ class _SourcePickerView extends StatelessWidget {
           title: t.name.replaceAll('.', ' '),
           subtitle: sizeText(t.sizeBytes),
           seeders: t.seeders,
-          onTap: () => _pickMovie(context, t, '$title — $q'),
+          onTap: () => _pickMovie(context, t, title),
         ));
       }
     }
@@ -269,7 +282,7 @@ class _SourcePickerView extends StatelessWidget {
           title: t.name.replaceAll('.', ' '),
           subtitle: sizeText(t.sizeBytes),
           seeders: t.seeders,
-          onTap: () => _pickMovie(context, t, '$title — ${t.quality}'),
+          onTap: () => _pickMovie(context, t, title),
         ));
       }
     }

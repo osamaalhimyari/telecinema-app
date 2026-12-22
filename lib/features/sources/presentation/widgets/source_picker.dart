@@ -6,17 +6,23 @@ import 'package:flutter/material.dart';
 import '/core/errors/exceptions.dart';
 import '/core/extensions/context_extensions.dart';
 import '/core/localization/translation_keys.dart';
+import '/core/utils/episode_naming.dart';
+import '/features/watch/domain/entities/episode_number.dart';
 import '../../data/datasources/sources_remote_datasource.dart';
 import '../../domain/entities/link_source.dart';
 import '../../domain/entities/source_result.dart';
 
 /// What the user picked from a source: a playable result and the room name
-/// (the title, plus `S01E02` / quality when an episode was chosen).
+/// (the title; `Title — S1E2 (Name)` when an episode was chosen).
 class SourcePick {
-  const SourcePick(this.result, this.roomName);
+  const SourcePick(this.result, this.roomName, {this.episodeTitle});
   final SourceResult result;
   final String roomName;
+
+  /// `S1E2 (Name)` when an episode was chosen: the video's own title.
+  final String? episodeTitle;
 }
+
 
 /// The generic flow for any server-side link source (Admin → Sources):
 /// editable name (or pasted page link) → mirror → seasons / episodes for
@@ -30,6 +36,12 @@ Future<SourcePick?> pickFromSource(
   required bool isSeries,
   String? year,
   String? imdbId,
+
+  /// Go straight to this episode (the season and episode choices are skipped
+  /// when the source has that number; otherwise they are asked as usual).
+  int? season,
+  int? episode,
+  EpisodeNameLookup? episodeNameOf,
 }) async {
   String name = title;
   String? link;
@@ -55,10 +67,14 @@ Future<SourcePick?> pickFromSource(
     'type': isSeries ? 'series' : 'movie',
     'link': link,
     'site': site,
+    'season': season,
+    'episode': episode,
+    // This app can show a "which one?" choice when the source is not sure.
+    'choose': true,
   };
 
   if (source.hasEpisodes && (isSeries || link != null)) {
-    return _episodesFlow(context, source, datasource, title, query);
+    return _episodesFlow(context, source, datasource, title, query, season, episode, episodeNameOf);
   }
   final list = await _withLoading(context, () => datasource.find(source.key, query));
   if (list == null || !context.mounted) return null;
@@ -283,9 +299,12 @@ Future<SourceResult?> _chooseResult(
 ) async {
   var current = list;
   while (context.mounted) {
+    // Only pages to open (no link, no quality): the source found several
+    // titles and is not sure which one was meant.
+    final titles = current.every((r) => !r.isPlayable && (r.quality ?? '').isEmpty);
     final picked = await _choose<SourceResult>(
       context,
-      context.tr(TranslationKeys.chooseQuality),
+      context.tr(titles ? TranslationKeys.sourceWhichTitle : TranslationKeys.chooseQuality),
       [
         for (final r in current)
           (value: r, title: r.title, subtitle: r.meta, badge: r.isMagnet ? r.quality : null, rate: r.seeders),
@@ -312,18 +331,41 @@ Future<SourcePick?> _episodesFlow(
   SourcesRemoteDataSource datasource,
   String title,
   Map<String, dynamic> query,
+  int? wantSeason,
+  int? wantEpisode,
+  EpisodeNameLookup? episodeNameOf,
 ) async {
-  final first = await _withLoading(context, () => datasource.episodes(source.key, query));
+  var first = await _withLoading(context, () => datasource.episodes(source.key, query));
   if (first == null || !context.mounted) return null;
+  // Several shows match the name and none for sure: ask, never guess.
+  if (first.candidates.isNotEmpty) {
+    final picked = await _choose<SourceCandidate>(
+      context,
+      context.tr(TranslationKeys.sourceWhichTitle),
+      [for (final c in first.candidates) (value: c, title: c.title, subtitle: null, badge: null, rate: null)],
+      subheading: title,
+    );
+    if (picked == null || !context.mounted) return null;
+    query = {...query, 'seasonRef': picked.ref};
+    first = await _withLoading(context, () => datasource.episodes(source.key, query));
+    if (first == null || !context.mounted) return null;
+  }
   final direct = first.results;
   if (direct != null) {
-    final name = first.name ?? title;
     if (direct.isEmpty) {
       context.showSnack(context.tr(TranslationKeys.sourceNotFound));
       return null;
     }
+    // A pasted link to one episode: the source names it `x — S01E02`; only
+    // the number is taken from that.
+    final number = EpisodeNumber.parse(first.name ?? '');
+    final epTitle = number == null
+        ? null
+        : episodeTitle(number.season, number.episode, await episodeNameOf?.call(number.season, number.episode));
+    if (!context.mounted) return null;
+    final name = epTitle == null ? title : roomNameForEpisode(title, epTitle);
     final r = await _chooseResult(context, source, datasource, name, direct);
-    return r == null ? null : SourcePick(r, name);
+    return r == null ? null : SourcePick(r, name, episodeTitle: epTitle);
   }
   if (first.seasons.isEmpty && first.episodes.isEmpty) {
     context.showSnack(context.tr(TranslationKeys.sourceNotFound));
@@ -331,16 +373,20 @@ Future<SourcePick?> _episodesFlow(
   }
 
   while (context.mounted) {
+    if (!context.mounted) return null;
     // Season (only asked when there are several).
     SourceSeason? season;
     if (first.seasons.length > 1) {
-      season = await _choose<SourceSeason>(
-        context,
-        context.tr(TranslationKeys.season),
-        [for (final s in first.seasons) (value: s, title: s.title.isNotEmpty ? s.title : '${context.tr(TranslationKeys.season)} ${s.number}', subtitle: null, badge: 'S${_pad(s.number)}', rate: null)],
-        subheading: title,
-      );
-      if (season == null || !context.mounted) return null;
+      season = wantSeason == null ? null : first.seasons.where((s) => s.number == wantSeason).firstOrNull;
+      if (season == null) {
+        season = await _choose<SourceSeason>(
+          context,
+          context.tr(TranslationKeys.season),
+          [for (final s in first.seasons) (value: s, title: s.title.isNotEmpty ? s.title : '${context.tr(TranslationKeys.season)} ${s.number}', subtitle: null, badge: 'S${_pad(s.number)}', rate: null)],
+          subheading: title,
+        );
+        if (season == null || !context.mounted) return null;
+      }
     } else {
       season = first.seasons.isNotEmpty ? first.seasons.first : null;
     }
@@ -355,32 +401,51 @@ Future<SourcePick?> _episodesFlow(
     } else {
       episodes = first.episodes;
     }
+    if (!context.mounted) return null;
     if (episodes.isEmpty) {
       context.showSnack(context.tr(TranslationKeys.sourceNotFound));
       if (first.seasons.length > 1) continue;
       return null;
     }
 
-    final episode = await _choose<SourceEpisode>(
+    // Straight to the wanted episode, when this is its season and it is listed.
+    final listed = season?.number ?? first.season ?? 0;
+    final rightSeason = wantSeason == null || listed == wantSeason || (listed == 0 && wantSeason == 1);
+    final wanted = wantEpisode == null || !rightSeason ? null : episodes.where((e) => e.number == wantEpisode).firstOrNull;
+    // Asked only once: after a miss the choices are shown as usual.
+    wantSeason = null;
+    wantEpisode = null;
+    var picked = wanted;
+    picked ??= await _choose<SourceEpisode>(
       context,
       context.tr(TranslationKeys.chooseEpisode),
       [for (final e in episodes) (value: e, title: e.title.isNotEmpty ? e.title : 'E${_pad(e.number)}', subtitle: null, badge: 'E${_pad(e.number)}', rate: null)],
       subheading: season == null ? title : '$title  ›  ${season.title.isNotEmpty ? season.title : 'S${_pad(season.number)}'}',
     );
-    if (episode == null || !context.mounted) {
+    if (picked == null || !context.mounted) {
       if (first.seasons.length > 1 && context.mounted) continue;
       return null;
     }
-    final label = (season?.number ?? 0) > 0 ? 'S${_pad(season!.number)}E${_pad(episode.number)}' : 'E${_pad(episode.number)}';
-    final roomName = '$title — $label';
-    final results = await _withLoading(context, () => datasource.resolve(source.key, episode.ref));
+    final episode = picked;
+    final seasonNumber = (season?.number ?? 0) > 0 ? season!.number : null;
+    // IMDb's name for the episode is looked up in the same wait.
+    String? epName;
+    final results = await _withLoading(context, () async {
+      final name = episodeNameOf?.call(seasonNumber, episode.number);
+      final found = await datasource.resolve(source.key, episode.ref);
+      epName = await name;
+      return found;
+    });
+    // The video's title: its number and IMDb's name, e.g. `S1E2 (Name)`.
+    final epTitle = episodeTitle(seasonNumber, episode.number, epName);
+    final roomName = roomNameForEpisode(title, epTitle);
     if (results == null || !context.mounted) return null;
     if (results.isEmpty) {
       context.showSnack(context.tr(TranslationKeys.sourceNotFound));
       continue;
     }
     final r = await _chooseResult(context, source, datasource, roomName, results);
-    if (r != null) return SourcePick(r, roomName);
+    if (r != null) return SourcePick(r, roomName, episodeTitle: epTitle);
     return null;
   }
   return null;

@@ -55,7 +55,6 @@ import '../widgets/controls_lock_button.dart';
 import '../widgets/draw_toggle_button.dart';
 import '../widgets/drawing_canvas.dart';
 import '../widgets/drawing_overlay.dart';
-import '../widgets/episode_nav_buttons.dart';
 import '../widgets/episodes_sheet.dart';
 import '../widgets/floating_chat_overlay.dart';
 import '../widgets/floating_reactions.dart';

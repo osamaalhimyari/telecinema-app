@@ -6,7 +6,10 @@ import 'package:go_router/go_router.dart';
 import '/core/extensions/context_extensions.dart';
 import '/core/localization/translation_keys.dart';
 import '/core/shared/status_view.dart';
+import '/features/imdb/data/imdb_episode_names.dart';
+import '/features/imdb/domain/entities/imdb_episode.dart';
 import '/features/imdb/presentation/widgets/imdb_ratings_section.dart';
+import '/features/imdb/presentation/widgets/imdb_similar_section.dart';
 import '/features/releases/presentation/bloc/releases_cubit.dart';
 import '/features/sources/data/datasources/sources_remote_datasource.dart';
 import '/features/sources/domain/entities/link_source.dart';
@@ -20,6 +23,8 @@ import '../../domain/entities/catalog_item.dart';
 import '../../domain/entities/meta_detail.dart';
 import '../bloc/detail/detail_cubit.dart';
 import '../bloc/detail/detail_state.dart';
+import '../widgets/source_pick_actions.dart';
+import 'episode_detail_page.dart';
 import '../widgets/source_picker_sheet.dart';
 
 /// Full title page: background, poster, metadata and description, with a sticky
@@ -156,7 +161,28 @@ class _DetailView extends StatelessWidget {
         // have a real IMDB id to scrape. Self-collapsing (renders nothing while
         // it loads or if IMDb has no episode data), so it's safe to always add.
         if (state.isSeries && _looksLikeImdbId(id))
-          SliverToBoxAdapter(child: ImdbRatingsSection(imdbId: id)),
+          SliverToBoxAdapter(
+            child: ImdbRatingsSection(imdbId: id, onEpisodeTap: (e) => _openEpisode(context, state, e)),
+          ),
+        // Cast (tap to filter by actor) and similar titles, from IMDb. Renders
+        // nothing while it loads or when IMDb has neither.
+        if (_looksLikeImdbId(id))
+          SliverToBoxAdapter(
+            child: ImdbSimilarSection(
+              imdbId: id,
+              isSeries: state.isSeries,
+              onOpen: (t) async {
+                // Opened from a room: the similar title's page hands its
+                // picked link back through this one.
+                final picked = await context.pushNamed<Object?>(
+                  RoutesNames.browseDetail,
+                  pathParameters: {'type': t.isSeries ? 'series' : 'movie', 'id': t.id},
+                  queryParameters: {if (pickMode) 'pick': '1'},
+                );
+                if (pickMode && picked != null && context.mounted) context.pop(picked);
+              },
+            ),
+          ),
         const SliverToBoxAdapter(child: SizedBox(height: 24)),
       ],
     );
@@ -327,43 +353,57 @@ class _DetailView extends StatelessWidget {
     final name = state.detail?.name ?? initial?.name ?? '';
     if (name.isEmpty) return;
     if (src.key == 'topcinema') return _openTopcinema(context, state);
-    final year = RegExp(r'\d{4}').firstMatch(state.detail?.releaseInfo ?? initial?.releaseInfo ?? '')?.group(0);
     final pick = await pickFromSource(
       context,
       source: src,
       datasource: sl<SourcesRemoteDataSource>(),
       title: name,
       isSeries: state.isSeries,
-      year: year,
+      year: _year(state),
       imdbId: _looksLikeImdbId(id) ? id : null,
+      episodeNameOf: _episodeName,
     );
     if (pick == null || !context.mounted) return;
-    final r = pick.result;
-    if (pickMode) {
-      // A video added to a room is downloaded from a plain file link.
-      if (r.isMagnet || r.kind == 'hls' || !r.isPlayable) {
-        context.showSnack(context.tr(TranslationKeys.roomEpisodeNeedsSource));
-        return;
-      }
-      context.pop(<String, String>{'url': r.url!, 'title': pick.roomName});
-      return;
-    }
-    final how = await askStreamOrDownload(context, r);
-    if (how == null || !context.mounted) return;
-    final stream = how == 'stream' ? r.streamRef : null;
-    context.pushNamed(
-      RoutesNames.createRoom,
-      extra: {
-        'name': pick.roomName,
-        if (r.isMagnet) 'magnet': r.url else 'videoUrl': r.url,
-        if (!r.isMagnet && how == 'stream') 'type': 'stream',
-        if (stream != null) 'streamSource': stream.source,
-        if (stream != null) 'streamRef': stream.ref,
-        'category': state.isSeries ? 'series' : 'movies',
-        'imdbId': _looksLikeImdbId(id) ? id : null,
-        'thumbnail': state.detail?.poster ?? initial?.poster,
-      },
+    final added = await useSourcePick(
+      context,
+      pick,
+      pickMode: pickMode,
+      isSeries: state.isSeries,
+      imdbId: _looksLikeImdbId(id) ? id : null,
+      poster: state.detail?.poster ?? initial?.poster,
     );
+    if (added != null && context.mounted) context.pop(added);
+  }
+
+  /// IMDb's name of an episode of this title, for the video's title.
+  Future<String?> _episodeName(int? season, int episode) =>
+      sl<ImdbEpisodeNames>().nameOf(_looksLikeImdbId(id) ? id : null, season, episode);
+
+  String? _year(DetailState state) =>
+      RegExp(r'\d{4}').firstMatch(state.detail?.releaseInfo ?? initial?.releaseInfo ?? '')?.group(0);
+
+  /// An episode card was tapped: its own page, where that episode alone can
+  /// be fetched. Opened from a room, the picked link is handed back to it.
+  Future<void> _openEpisode(BuildContext context, DetailState state, ImdbEpisode episode) async {
+    final name = state.detail?.name ?? initial?.name ?? '';
+    if (name.isEmpty) return;
+    final cubit = context.read<DetailCubit>();
+    final picked = await Navigator.of(context).push<Map<String, String>>(
+      MaterialPageRoute(
+        builder: (_) => BlocProvider.value(
+          value: cubit,
+          child: EpisodeDetailPage(
+            seriesId: id,
+            seriesName: name,
+            episode: episode,
+            poster: state.detail?.poster ?? initial?.poster,
+            year: _year(state),
+            pickMode: pickMode,
+          ),
+        ),
+      ),
+    );
+    if (picked != null && context.mounted) context.pop(picked);
   }
 
   /// "Create room" without a video: the Create Room screen in its empty mode.
@@ -393,8 +433,10 @@ class _DetailView extends StatelessWidget {
       category: state.isSeries ? 'series' : 'movies',
       imdbId: id,
       poster: state.detail?.poster ?? initial?.poster,
+      year: _year(state),
+      episodeNameOf: _episodeName,
       onPicked: pickMode
-          ? (url, roomName) => context.pop(<String, String>{'url': url, 'title': roomName})
+          ? (url, roomName, epTitle) => context.pop(<String, String>{'url': url, 'title': epTitle ?? roomName})
           : null,
     );
   }
@@ -415,6 +457,7 @@ class _DetailView extends StatelessWidget {
       episodes: state.detail?.episodes ?? const [],
       onResolveEpisode: (season, episode) =>
           cubit.resolveEpisode(seriesName: name, season: season, episode: episode),
+      episodeNameOf: _episodeName,
       onSelected: (magnet, roomName) {
         context.pushNamed(
           RoutesNames.createRoom,

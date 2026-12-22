@@ -1,6 +1,8 @@
+import '../../../domain/entities/topcinema_candidate.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '/core/errors/exceptions.dart';
+import '/core/utils/episode_naming.dart';
 import '../../../data/datasources/topcinema_remote_datasource.dart';
 import '../../../domain/entities/topcinema_series.dart';
 import 'topcinema_seasons_state.dart';
@@ -15,9 +17,30 @@ class TopcinemaSeasonsCubit extends Cubit<TopcinemaSeasonsState> {
     required this.datasource,
     this.host,
     this.startUrl,
-  }) : super(const TopcinemaSeasonsState()) {
+    this.year,
+    int? wantSeason,
+    int? wantEpisode,
+    this.episodeNameOf,
+  }) : _wantSeason = wantSeason,
+       _wantEpisode = wantEpisode,
+       super(const TopcinemaSeasonsState()) {
     _loadByName();
   }
+
+  /// The title's release year: tells apart shows with the same name.
+  final String? year;
+
+  /// The show the user picked when the site had several: its page.
+  String? pickedUrl;
+
+  /// The episode to open straight away (asked for from an episode's page).
+  /// Used once: when the site does not list it, the choices are shown.
+  int? _wantSeason;
+  int? _wantEpisode;
+
+  /// IMDb's name of an episode; asked for as soon as one is opened so the
+  /// video's title is ready when a quality is picked.
+  final EpisodeNameLookup? episodeNameOf;
 
   final String title;
   final String name;
@@ -43,10 +66,33 @@ class TopcinemaSeasonsCubit extends Cubit<TopcinemaSeasonsState> {
 
   /// Step 1: load the title → its seasons (and the entry season's episodes). A
   /// single-season title skips straight to the episodes step.
-  Future<void> _loadByName() async {
+  Future<void> _loadByName() => _load(
+    () => datasource.series(name: name, url: startUrl, host: host, year: year, choose: true),
+  );
+
+  /// One of the offered shows was picked: go on with it.
+  Future<void> pickCandidate(TopcinemaCandidate c) {
+    pickedUrl = c.url;
+    emit(state.copyWith(loading: true, clearErrorKey: true, candidates: const []));
+    return _load(() => datasource.seriesOf(c));
+  }
+
+  Future<void> _load(Future<TopcinemaSeries> Function() fetch) async {
     try {
-      final s = await datasource.series(name: name, url: startUrl, host: host);
+      final s = await fetch();
       if (isClosed) return;
+      // Straight to the wanted season, when the site lists it.
+      final want = _wantSeason;
+      if (want != null && s.seasons.length > 1) {
+        final season = s.seasons.where((x) => x.number == want).firstOrNull;
+        if (season != null) {
+          emit(state.copyWith(seasons: s.seasons, clearErrorKey: true));
+          await openSeason(season);
+          return;
+        }
+        _wantSeason = null;
+        _wantEpisode = null;
+      }
       if (s.seasons.length <= 1) {
         emit(
           state.copyWith(
@@ -59,6 +105,13 @@ class TopcinemaSeasonsCubit extends Cubit<TopcinemaSeasonsState> {
             loading: false,
           ),
         );
+        // One season listed: it must be the wanted one (or have no number).
+        final listed = s.seasons.isNotEmpty ? s.seasons.first.number : 0;
+        if (want == null || listed == want || (listed == 0 && want == 1)) {
+          await _openWantedEpisode(s.episodes);
+        } else {
+          _wantEpisode = null;
+        }
       } else {
         emit(
           state.copyWith(
@@ -69,6 +122,10 @@ class TopcinemaSeasonsCubit extends Cubit<TopcinemaSeasonsState> {
           ),
         );
       }
+    } on TopcinemaChoiceNeeded catch (e) {
+      // Not sure which show was meant: never guess, ask.
+      if (isClosed) return;
+      emit(state.copyWith(loading: false, clearErrorKey: true, candidates: e.candidates));
     } catch (e) {
       _setError(e);
     }
@@ -94,9 +151,22 @@ class TopcinemaSeasonsCubit extends Cubit<TopcinemaSeasonsState> {
           loading: false,
         ),
       );
+      if (season.number == _wantSeason) await _openWantedEpisode(s.episodes);
+      _wantSeason = null;
+      _wantEpisode = null;
     } catch (e) {
       _setError(e);
     }
+  }
+
+  /// Opens the wanted episode when [episodes] lists it; asked only once.
+  Future<void> _openWantedEpisode(List<TopcinemaEpisode> episodes) async {
+    final want = _wantEpisode;
+    _wantSeason = null;
+    _wantEpisode = null;
+    if (want == null) return;
+    final ep = episodes.where((e) => e.number == want).firstOrNull;
+    if (ep != null) await openEpisode(ep);
   }
 
   /// Step 3: an episode was tapped → resolve and show its qualities.
@@ -109,6 +179,8 @@ class TopcinemaSeasonsCubit extends Cubit<TopcinemaSeasonsState> {
         step: TopcinemaStep.qualities,
       ),
     );
+    final seasonNumber = state.selectedSeason?.number ?? 0;
+    episodeNameOf?.call(seasonNumber > 0 ? seasonNumber : null, ep.number).ignore();
     try {
       final sources = await datasource.resolveEpisode(ep.url);
       if (isClosed) return;

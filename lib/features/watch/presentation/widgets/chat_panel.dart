@@ -4,7 +4,6 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import '/core/extensions/context_extensions.dart';
 import '/core/localization/translation_keys.dart';
 import '/logic/identity/identity_cubit.dart';
-import '../../domain/entities/chat_message.dart';
 import '../bloc/chat_panel/chat_panel_cubit.dart';
 import '../bloc/watch_cubit.dart';
 import '../bloc/watch_state.dart';

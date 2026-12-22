@@ -7,8 +7,10 @@ import 'package:go_router/go_router.dart';
 import '/core/errors/exceptions.dart';
 import '/core/extensions/context_extensions.dart';
 import '/core/localization/translation_keys.dart';
+import '/core/utils/episode_naming.dart';
 import '/injections/injection.dart';
 import '/routes/routes_names.dart';
+import '../../domain/entities/topcinema_candidate.dart';
 import '../../data/datasources/topcinema_remote_datasource.dart';
 import '../../data/topcinema_next_episode.dart';
 import '../../domain/entities/topcinema_host.dart';
@@ -34,9 +36,22 @@ Future<void> showTopcinemaPicker(
   String? imdbId,
   String? poster,
 
+  /// The title's release year: tells apart titles with the same name
+  /// (Dune 1984 / 2021). Without a sure match the user is asked which one.
+  String? year,
+
+  /// Go straight to this episode: the season and episode choices are skipped
+  /// when the site lists that number; otherwise they are shown as usual.
+  int? season,
+  int? episode,
+
+  /// IMDb's name of an episode, for the video's title (`S1E2 (Name)`).
+  EpisodeNameLookup? episodeNameOf,
+
   /// When set, the picked link is handed to this instead of opening the
-  /// Create Room screen.
-  void Function(String url, String roomName)? onPicked,
+  /// Create Room screen. [episodeTitle] is the video's own title when an
+  /// episode was picked.
+  void Function(String url, String roomName, String? episodeTitle)? onPicked,
 }) async {
   void done(_TopcinemaChoice choice) {
     // Remembered for "Add the next episode" in this show's rooms.
@@ -44,7 +59,7 @@ Future<void> showTopcinemaPicker(
       sl<TopcinemaNextEpisode>().remember(imdbId, name: choice.searchName ?? '', host: choice.host ?? '');
     }
     onPicked != null
-        ? onPicked(choice.source.url, choice.roomName)
+        ? onPicked(choice.source.url, choice.roomName, choice.episodeTitle)
         : _openCreateRoom(context, choice, category, imdbId, poster);
   }
 
@@ -55,7 +70,7 @@ Future<void> showTopcinemaPicker(
 
   final link = _asLink(input);
   if (link != null) {
-    final choice = await _fromLink(context, datasource, link, title);
+    final choice = await _fromLink(context, datasource, link, title, episodeNameOf);
     if (choice != null && context.mounted) {
       done(choice);
     }
@@ -83,10 +98,19 @@ Future<void> showTopcinemaPicker(
       context: context,
       isScrollControlled: true,
       showDragHandle: true,
-      builder: (_) => _SeasonsSheet(name: name, title: title, datasource: datasource, host: host),
+      builder: (_) => _SeasonsSheet(
+        name: name,
+        title: title,
+        datasource: datasource,
+        host: host,
+        year: year,
+        wantSeason: season,
+        wantEpisode: episode,
+        episodeNameOf: episodeNameOf,
+      ),
     );
   } else {
-    choice = await _pickMovie(context, datasource, name, title, host);
+    choice = await _pickMovie(context, datasource, name, title, host, year);
   }
   if (choice == null || !context.mounted) return;
   done(choice);
@@ -140,6 +164,7 @@ Future<_TopcinemaChoice?> _fromLink(
   TopcinemaRemoteDataSource datasource,
   String link,
   String fallbackTitle,
+  EpisodeNameLookup? episodeNameOf,
 ) async {
   String dec;
   try {
@@ -148,7 +173,9 @@ Future<_TopcinemaChoice?> _fromLink(
     dec = link;
   }
   final slug = RegExp(r'(?:مسلسل|فيلم|انمي)-(.+?)-(?:الموسم|الحلقة|مترجم)').firstMatch(dec)?.group(1);
-  final linkTitle = slug == null ? fallbackTitle : slug.replaceAll('-', ' ');
+  // The room is named after the title page it was opened from, not after the
+  // site's page; the link's own name is only used when there is none.
+  final linkTitle = fallbackTitle.trim().isNotEmpty || slug == null ? fallbackTitle : slug.replaceAll('-', ' ');
 
   final isEpisode = dec.contains('الحلقة');
   if (!isEpisode && dec.contains('/series/')) {
@@ -161,32 +188,35 @@ Future<_TopcinemaChoice?> _fromLink(
         title: linkTitle,
         datasource: datasource,
         startUrl: link,
+        episodeNameOf: episodeNameOf,
       ),
     );
   }
 
   // Episode or movie page — the server resolves either the same way.
-  final sources = await _withLoading(context, () => datasource.resolveEpisode(link));
+  // The episode's number comes from the link, its name from IMDb.
+  final ep = isEpisode ? int.tryParse(RegExp(r'الحلقة-(\d+)').firstMatch(dec)?.group(1) ?? '') : null;
+  final ord = RegExp(r'الموسم-(.+?)-').firstMatch(dec)?.group(1);
+  final seasonIndex = ord == null ? -1 : _seasonOrdinals.indexOf(ord);
+  final season = seasonIndex > 0 ? seasonIndex : null;
+  String? epName;
+  final sources = await _withLoading(context, () async {
+    final name = ep == null ? null : episodeNameOf?.call(season, ep);
+    final found = await datasource.resolveEpisode(link);
+    epName = await name;
+    return found;
+  });
   if (sources == null || !context.mounted) return null;
   if (sources.isEmpty) {
     context.showSnack(context.tr(TranslationKeys.topcinemaNotFound));
     return null;
   }
-  var roomName = linkTitle;
-  if (isEpisode) {
-    final ep = int.tryParse(RegExp(r'الحلقة-(\d+)').firstMatch(dec)?.group(1) ?? '');
-    final ord = RegExp(r'الموسم-(.+?)-').firstMatch(dec)?.group(1);
-    final season = ord == null ? -1 : _seasonOrdinals.indexOf(ord);
-    if (ep != null) {
-      roomName = season > 0
-          ? '$linkTitle — S${_pad(season)}E${_pad(ep)}'
-          : '$linkTitle — E${_pad(ep)}';
-    }
-  }
+  final epTitle = ep == null ? null : episodeTitle(season, ep, epName);
+  final roomName = epTitle == null ? linkTitle : roomNameForEpisode(linkTitle, epTitle);
   final source = await _showQualityDialog(context, roomName, sources);
   return source == null
       ? null
-      : _TopcinemaChoice(source, roomName, searchName: slug, host: Uri.tryParse(link)?.origin);
+      : _TopcinemaChoice(source, roomName, episodeTitle: epTitle, searchName: slug, host: Uri.tryParse(link)?.origin);
 }
 
 /// Arabic season ordinals as they appear in topcinema urls.
@@ -197,9 +227,12 @@ const _seasonOrdinals = [
 
 /// The chosen source plus the room name to create (carries the episode label).
 class _TopcinemaChoice {
-  const _TopcinemaChoice(this.source, this.roomName, {this.searchName, this.host});
+  const _TopcinemaChoice(this.source, this.roomName, {this.episodeTitle, this.searchName, this.host});
   final TopcinemaSource source;
   final String roomName;
+
+  /// `S1E2 (Name)` when an episode was picked: the video's own title.
+  final String? episodeTitle;
 
   /// The name and mirror that found a series (remembered for the next episode).
   final String? searchName;
@@ -298,9 +331,45 @@ Future<_TopcinemaChoice?> _pickMovie(
   String name,
   String title,
   String host,
+  String? year,
 ) async {
-  final sources = await _withLoading(context, () => datasource.resolveMovie(name, host: host));
+  // Several films match and none for sure (Dune / Dune Part Two): ask.
+  List<TopcinemaCandidate>? candidates;
+  var sources = await _withLoading(context, () async {
+    try {
+      return await datasource.resolveMovie(name, host: host, year: year, choose: true);
+    } on TopcinemaChoiceNeeded catch (e) {
+      candidates = e.candidates;
+      return const <TopcinemaSource>[];
+    }
+  });
   if (sources == null || !context.mounted) return null;
+  final offered = candidates;
+  if (offered != null && offered.isNotEmpty) {
+    final picked = await showDialog<TopcinemaCandidate>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text(context.tr(TranslationKeys.sourceWhichTitle)),
+        contentPadding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+        content: SizedBox(
+          width: double.maxFinite,
+          child: ListView(
+            shrinkWrap: true,
+            children: [for (final c in offered) _candidateTile(c, () => Navigator.of(dialogContext).pop(c))],
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(),
+            child: Text(context.tr(TranslationKeys.cancel)),
+          ),
+        ],
+      ),
+    );
+    if (picked == null || !context.mounted) return null;
+    sources = await _withLoading(context, () => datasource.resolveCandidate(picked));
+    if (sources == null || !context.mounted) return null;
+  }
   if (sources.isEmpty) {
     context.showSnack(context.tr(TranslationKeys.topcinemaNotFound));
     return null;
@@ -308,6 +377,29 @@ Future<_TopcinemaChoice?> _pickMovie(
   final source = await _showQualityDialog(context, title, sources);
   return source == null ? null : _TopcinemaChoice(source, title);
 }
+
+/// The show's own name in a page link (`breaking-bad`), for a later search.
+String? _slugOf(String? url) {
+  if (url == null) return null;
+  String dec;
+  try {
+    dec = Uri.decodeFull(url);
+  } catch (_) {
+    dec = url;
+  }
+  return RegExp(r'(?:مسلسل|فيلم|انمي)-(.+?)-(?:الموسم|الحلقة|مترجم)').firstMatch(dec)?.group(1)?.replaceAll('-', ' ');
+}
+
+/// One of the titles the site offers when it is not sure which was meant.
+Widget _candidateTile(TopcinemaCandidate c, VoidCallback onTap) => Card(
+  margin: const EdgeInsets.only(bottom: 8),
+  clipBehavior: Clip.antiAlias,
+  child: ListTile(
+    leading: Icon(c.isSeries ? Icons.tv_rounded : Icons.movie_outlined),
+    title: Text(c.title, maxLines: 2, overflow: TextOverflow.ellipsis),
+    onTap: onTap,
+  ),
+);
 
 /// Runs [task] behind a modal spinner; surfaces a snack and returns null on
 /// error.
@@ -350,12 +442,23 @@ class _SeasonsSheet extends StatelessWidget {
     required this.datasource,
     this.host,
     this.startUrl,
+    this.year,
+    this.wantSeason,
+    this.wantEpisode,
+    this.episodeNameOf,
   });
+
+  final String? year;
 
   final String name;
   final String title;
   final TopcinemaRemoteDataSource datasource;
   final String? host;
+
+  /// The episode to open straight away, when the site lists it.
+  final int? wantSeason;
+  final int? wantEpisode;
+  final EpisodeNameLookup? episodeNameOf;
 
   /// A pasted series/season page to open instead of searching by [name].
   final String? startUrl;
@@ -370,35 +473,44 @@ class _SeasonsSheet extends StatelessWidget {
             datasource: datasource,
             host: host,
             startUrl: startUrl,
+            year: year,
+            wantSeason: wantSeason,
+            wantEpisode: wantEpisode,
+            episodeNameOf: episodeNameOf,
           ),
-      child: _SeasonsView(title: title),
+      child: _SeasonsView(title: title, episodeNameOf: episodeNameOf),
     );
   }
 }
 
 class _SeasonsView extends StatelessWidget {
-  const _SeasonsView({required this.title});
+  const _SeasonsView({required this.title, this.episodeNameOf});
 
   final String title;
+  final EpisodeNameLookup? episodeNameOf;
 
   /// Final: a quality was chosen → return it so a download room is created.
-  void _pickQuality(BuildContext context, TopcinemaSource source) {
+  Future<void> _pickQuality(BuildContext context, TopcinemaSource source) async {
     final cubit = context.read<TopcinemaSeasonsCubit>();
     final state = cubit.state;
     final season = state.selectedSeason;
     final episode = state.selectedEpisode;
-    final label = episode != null
-        ? (season != null
-              ? 'S${_pad(season.number)}E${_pad(episode.number)}'
-              : 'E${_pad(episode.number)}')
-        : '';
-    final roomName = label.isEmpty ? title : '$title — $label';
+    final navigator = Navigator.of(context);
+    // The video's title: its number and IMDb's name (asked for when the
+    // episode was opened, so it is normally already here).
+    final seasonNumber = (season?.number ?? 0) > 0 ? season!.number : null;
+    final epTitle = episode == null
+        ? null
+        : episodeTitle(seasonNumber, episode.number, await episodeNameOf?.call(seasonNumber, episode.number));
+    final roomName = epTitle == null ? title : roomNameForEpisode(title, epTitle);
     final startUrl = cubit.startUrl;
-    Navigator.of(context).pop(
+    if (!navigator.mounted) return;
+    navigator.pop(
       _TopcinemaChoice(
         source,
         roomName,
-        searchName: cubit.name,
+        episodeTitle: epTitle,
+        searchName: _slugOf(cubit.pickedUrl) ?? cubit.name,
         host: cubit.host ?? (startUrl == null ? null : Uri.tryParse(startUrl)?.origin),
       ),
     );
@@ -450,7 +562,10 @@ class _SeasonsView extends StatelessWidget {
     );
   }
 
-  String _heading(BuildContext context, TopcinemaSeasonsState state) => switch (state.step) {
+  String _heading(BuildContext context, TopcinemaSeasonsState state) =>
+      state.candidates.isNotEmpty ? context.tr(TranslationKeys.sourceWhichTitle) : _stepHeading(context, state);
+
+  String _stepHeading(BuildContext context, TopcinemaSeasonsState state) => switch (state.step) {
     TopcinemaStep.seasons => context.tr(TranslationKeys.chooseSeason),
     TopcinemaStep.episodes => context.tr(TranslationKeys.chooseEpisode),
     TopcinemaStep.qualities => context.tr(TranslationKeys.chooseQuality),
@@ -484,6 +599,10 @@ class _SeasonsView extends StatelessWidget {
           child: Center(child: Text(context.tr(state.errorKey!))),
         ),
       ];
+    }
+    if (state.candidates.isNotEmpty) {
+      final cubit = context.read<TopcinemaSeasonsCubit>();
+      return [for (final c in state.candidates) _candidateTile(c, () => cubit.pickCandidate(c))];
     }
     return switch (state.step) {
       TopcinemaStep.seasons => _seasonsView(context, state),
