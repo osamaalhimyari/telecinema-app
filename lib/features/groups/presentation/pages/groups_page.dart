@@ -17,13 +17,15 @@ import '/routes/routes_names.dart';
 import '../../domain/entities/group.dart';
 import '../bloc/groups_cubit.dart';
 import '../bloc/groups_state.dart';
+import '../bloc/public_groups_cubit.dart';
 import '../widgets/group_dialogs.dart';
 import '../widgets/person_avatar.dart';
 import '../widgets/public_badge.dart';
+import '../widgets/public_group_tile.dart';
 
-/// First tab: the signed-in user's groups. Nobody sees a private group they
-/// were not invited to; public groups are listed under "Public groups". A
-/// group with one member is a "watch alone" group.
+/// First tab: the signed-in user's groups, then every public group in a
+/// "Public groups" section under them. Nobody sees a private group they were
+/// not invited to. A group with one member is a "watch alone" group.
 class GroupsPage extends StatelessWidget {
   const GroupsPage({super.key});
 
@@ -58,13 +60,20 @@ class GroupsPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
+    return BlocProvider<PublicGroupsCubit>(
+      create: (_) => sl<PublicGroupsCubit>()..load(),
+      child: Scaffold(
       appBar: AppBar(
         title: Text(context.tr(TranslationKeys.groupsTitle)),
         actions: [
           const UpdateButton(),
           const OperationsButton(),
           const _ReleasesBell(),
+          IconButton(
+            tooltip: context.tr(TranslationKeys.socialDownloads),
+            onPressed: () => context.pushNamed(RoutesNames.downloads),
+            icon: const Icon(Icons.download_rounded),
+          ),
           // The rest live in one menu (icon + text). Built when opened, so
           // "Cached videos" still shows only once something is cached.
           PopupMenuButton<_MenuAction>(
@@ -75,8 +84,6 @@ class GroupsPage extends StatelessWidget {
                 MaterialPageRoute(builder: (_) => const TvGroupsPage()),
               ),
               _MenuAction.cached => context.pushNamed(RoutesNames.cached),
-              _MenuAction.downloads => context.pushNamed(RoutesNames.downloads),
-              _MenuAction.publicGroups => context.pushNamed(RoutesNames.publicGroups),
               _MenuAction.join => _join(context),
               _MenuAction.settings => SettingsSheet.show(context),
             },
@@ -84,8 +91,6 @@ class GroupsPage extends StatelessWidget {
               _menuItem(context, _MenuAction.tv, Icons.live_tv_rounded, TranslationKeys.tvTitle),
               if (sl<CacheManager>().list().isNotEmpty)
                 _menuItem(context, _MenuAction.cached, Icons.download_for_offline_outlined, TranslationKeys.cachedVideos),
-              _menuItem(context, _MenuAction.downloads, Icons.download_rounded, TranslationKeys.socialDownloads),
-              _menuItem(context, _MenuAction.publicGroups, Icons.public_rounded, TranslationKeys.publicGroups),
               _menuItem(context, _MenuAction.join, Icons.group_add_outlined, TranslationKeys.joinGroup),
               _menuItem(context, _MenuAction.settings, Icons.settings_outlined, TranslationKeys.settings),
             ],
@@ -97,10 +102,30 @@ class GroupsPage extends StatelessWidget {
         icon: const Icon(Icons.add_rounded),
         label: Text(context.tr(TranslationKeys.newGroup)),
       ),
-      body: BlocBuilder<GroupsCubit, GroupsState>(
+      body: const _GroupsBody(),
+      ),
+    );
+  }
+}
+
+/// My groups, then the "Public groups" section (only when there are any).
+class _GroupsBody extends StatelessWidget {
+  const _GroupsBody();
+
+  @override
+  Widget build(BuildContext context) {
+    // Each load of my groups (opening, pull to refresh, joining, leaving,
+    // making a group public…) also refreshes the public list under them.
+    return BlocListener<GroupsCubit, GroupsState>(
+      listenWhen: (a, b) => a.status != b.status && b.status == GroupsStatus.success,
+      listener: (context, _) => context.read<PublicGroupsCubit>().load(),
+      child: BlocBuilder<GroupsCubit, GroupsState>(
         builder: (context, state) {
           final cubit = context.read<GroupsCubit>();
-          if (state.groups.isEmpty) {
+          final public = context.watch<PublicGroupsCubit>().state;
+          final mine = state.groups;
+          final others = public.groups;
+          if (mine.isEmpty && others.isEmpty) {
             return switch (state.status) {
               GroupsStatus.initial || GroupsStatus.loading =>
                 const Center(child: CircularProgressIndicator()),
@@ -126,16 +151,76 @@ class GroupsPage extends StatelessWidget {
               ),
             };
           }
+          // One list: my groups (or their loading / error / empty state, so a
+          // user with no group still sees the public ones), the section title,
+          // then the public groups.
+          final mineCount = mine.isEmpty ? 1 : mine.length;
           return RefreshIndicator(
             onRefresh: cubit.load,
             child: ListView.separated(
               padding: const EdgeInsets.fromLTRB(16, 12, 16, 96),
-              itemCount: state.groups.length,
+              itemCount: mineCount + (others.isEmpty ? 0 : others.length + 1),
               separatorBuilder: (_, _) => const SizedBox(height: 10),
-              itemBuilder: (context, i) => _GroupTile(group: state.groups[i]),
+              itemBuilder: (context, i) {
+                if (i < mineCount) {
+                  return mine.isEmpty ? _noGroups(context, state) : _GroupTile(group: mine[i]);
+                }
+                if (i == mineCount) return const _SectionTitle(TranslationKeys.publicGroups);
+                final group = others[i - mineCount - 1];
+                return PublicGroupTile(
+                  group: group,
+                  joining: public.joiningId == group.id,
+                  busy: public.joiningId != null,
+                );
+              },
             ),
           );
         },
+      ),
+    );
+  }
+
+  /// Shown in place of my groups when I have none but public groups exist.
+  Widget _noGroups(BuildContext context, GroupsState state) {
+    return switch (state.status) {
+      GroupsStatus.initial || GroupsStatus.loading => const Padding(
+        padding: EdgeInsets.all(32),
+        child: Center(child: CircularProgressIndicator()),
+      ),
+      GroupsStatus.failure => StatusView(
+        icon: Icons.cloud_off_rounded,
+        title: context.tr(TranslationKeys.errorUnknown),
+        message: context.tr(state.errorKey ?? TranslationKeys.errorUnknown),
+        actionLabel: context.tr(TranslationKeys.retry),
+        onAction: context.read<GroupsCubit>().load,
+      ),
+      GroupsStatus.success => StatusView(
+        icon: Icons.groups_2_outlined,
+        title: context.tr(TranslationKeys.groupsEmpty),
+        message: context.tr(TranslationKeys.groupsEmptyHint),
+      ),
+    };
+  }
+}
+
+class _SectionTitle extends StatelessWidget {
+  const _SectionTitle(this.labelKey);
+
+  final String labelKey;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsetsDirectional.fromSTEB(4, 10, 4, 0),
+      child: Row(
+        children: [
+          Icon(Icons.public_rounded, size: 18, color: context.colors.onSurfaceVariant),
+          const SizedBox(width: 8),
+          Text(
+            context.tr(labelKey),
+            style: context.text.titleSmall?.copyWith(color: context.colors.onSurfaceVariant),
+          ),
+        ],
       ),
     );
   }
@@ -218,7 +303,7 @@ class _GroupTile extends StatelessWidget {
   }
 }
 
-enum _MenuAction { tv, cached, downloads, publicGroups, join, settings }
+enum _MenuAction { tv, cached, join, settings }
 
 PopupMenuItem<_MenuAction> _menuItem(BuildContext context, _MenuAction value, IconData icon, String labelKey) {
   return PopupMenuItem<_MenuAction>(
