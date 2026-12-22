@@ -12,6 +12,7 @@ import 'src/rust/frb_generated.dart';
 import 'core/app_info.dart';
 import 'core/constants/app_constants.dart';
 import 'core/localization/app_localizations.dart';
+import 'core/services/crash_reporting.dart';
 import 'core/services/locale_service.dart';
 import 'core/services/theme_service.dart';
 import 'features/social_download/data/share_in_service.dart';
@@ -48,9 +49,18 @@ Future<void> main() async {
 
 // ...
 
-await Firebase.initializeApp(
-    options: DefaultFirebaseOptions.currentPlatform,
-);
+  // Firebase: push notifications and crash reports. Guarded like the steps
+  // below: without it the app still opens, with those two switched off.
+  var firebaseReady = false;
+  try {
+    await Firebase.initializeApp(
+      options: DefaultFirebaseOptions.currentPlatform,
+    );
+    firebaseReady = true;
+    await initCrashReporting();
+  } catch (e) {
+    debugPrint('Firebase init failed — push and crash reports disabled: $e');
+  }
   // Embedded librqbit torrent engine (native only — no wasm build for web).
   //
   // Guarded: if the Rust library is missing from the build (a toolchain
@@ -92,8 +102,8 @@ await Firebase.initializeApp(
       router.push('/title/${Uri.encodeComponent(type)}/${Uri.encodeComponent(id)}');
       sl<ReleasesCubit>().load();
     })
-    ..onRelease = (() => sl<ReleasesCubit>().load())
-    ..start();
+    ..onRelease = (() => sl<ReleasesCubit>().load());
+  if (firebaseReady) sl<PushService>().start();
 
   // Language + theme live on the account too (all devices, push language).
   PreferenceSync(sl<ApiClient>(), sl<AuthCubit>(), sl<LocaleCubit>(), sl<ThemeCubit>()).start();

@@ -5,6 +5,7 @@ plugins {
     id("com.android.application")
     // START: FlutterFire Configuration
     id("com.google.gms.google-services")
+    id("com.google.firebase.crashlytics")
     // END: FlutterFire Configuration
     id("kotlin-android")
     // The Flutter Gradle Plugin must be applied after the Android and Kotlin Gradle plugins.
@@ -23,7 +24,8 @@ if (keystorePropertiesFile.exists()) {
 
 android {
     namespace = "net.runasp.telecinema"
-    compileSdk = flutter.compileSdkVersion
+    // simple_pip_mode 2.x needs 37 (Flutter's own default is still 36).
+    compileSdk = 37
     ndkVersion = flutter.ndkVersion
 
     compileOptions {
