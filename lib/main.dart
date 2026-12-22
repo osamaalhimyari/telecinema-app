@@ -3,7 +3,8 @@ import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'core/theme/app_theme.dart';
-import 'package:flutter/foundation.dart' show kIsWeb;
+import 'package:firebase_app_check/firebase_app_check.dart';
+import 'package:flutter/foundation.dart' show kDebugMode, kIsWeb;
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_localizations/flutter_localizations.dart' show GlobalWidgetsLocalizations;
 import 'package:hydrated_bloc/hydrated_bloc.dart';
@@ -46,6 +47,24 @@ import 'firebase_options.dart';
 import '/core/network/api_client.dart';
 import '/logic/preferences/preference_sync.dart';
 
+/// App Check proves to Google that a request comes from this app. Google
+/// refuses the AI service (Moby) without it. Release builds use Play
+/// Integrity; debug builds print a debug token in the log, to be added in the
+/// Firebase console (App Check > Apps > Manage debug tokens).
+/// A failure here only leaves Moby switched off: the app still opens.
+Future<void> _activateAppCheck() async {
+  if (kIsWeb) return;
+  try {
+    await FirebaseAppCheck.instance.activate(
+      providerAndroid: kDebugMode
+          ? const AndroidDebugProvider()
+          : const AndroidPlayIntegrityProvider(),
+    );
+  } catch (e) {
+    debugPrint('App Check could not start — Moby stays off: $e');
+  }
+}
+
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   MediaKit.ensureInitialized(); // libmpv backend for the video player
@@ -61,6 +80,7 @@ Future<void> main() async {
     );
     firebaseReady = true;
     await initCrashReporting();
+    await _activateAppCheck();
   } catch (e) {
     debugPrint('Firebase init failed — push and crash reports disabled: $e');
   }
