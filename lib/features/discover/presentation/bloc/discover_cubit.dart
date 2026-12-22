@@ -3,7 +3,10 @@ import 'dart:async';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
+import '/core/localization/translation_keys.dart';
 import '/core/services/locale_service.dart';
+import '/features/ai/domain/moby.dart';
+import '/features/ai/domain/moby_catalog.dart';
 import '/features/browse/domain/entities/browse_category.dart';
 import '/features/browse/domain/entities/browse_sort.dart';
 import '/features/browse/domain/entities/catalog_item.dart';
@@ -30,8 +33,16 @@ class DiscoverCubit extends Cubit<DiscoverState> {
     this._search,
     this._getMetaDetail,
     this._cinema,
-    this._locale,
-  ) : super(const DiscoverState());
+    this._locale, {
+    Moby? moby,
+  }) : _moby = moby,
+       super(const DiscoverState());
+
+  /// The assistant behind long requests; null turns that off (plain search).
+  final Moby? _moby;
+
+  /// True when [text] is a request for Moby rather than a title to look up.
+  bool isForMoby(String text) => _moby != null && Moby.isLongQuery(text);
 
   final GetCatalogUseCase _getCatalog;
   final SearchCatalogUseCase _search;
@@ -73,11 +84,24 @@ class DiscoverCubit extends Cubit<DiscoverState> {
   void setQuery(String raw) {
     final query = raw.trim();
     _debounce?.cancel();
+    // A long request goes to Moby, once, when the user submits it — not on
+    // every keystroke (the free AI quota is small).
+    if (isForMoby(query)) return;
     _debounce = Timer(const Duration(milliseconds: 400), () {
       if (query == state.query) return;
       emit(state.copyWith(query: query));
       load();
     });
+  }
+
+  /// The search key / the Moby button: searches now. A long request is
+  /// answered by Moby.
+  void submit(String raw) {
+    final query = raw.trim();
+    _debounce?.cancel();
+    if (query == state.query && state.status == DiscoverStatus.success) return;
+    emit(state.copyWith(query: query));
+    load();
   }
 
   void setGenre(String? genre) =>
@@ -117,9 +141,33 @@ class DiscoverCubit extends Cubit<DiscoverState> {
     final page = reset ? 1 : state.cinemaPage;
     final isSearch = state.query.isNotEmpty;
 
+    // A long request: Moby names the titles, the catalogue supplies them (so
+    // every result is a real title that opens like any other). When Moby
+    // cannot help (not switched on, over the free limit, offline) or names
+    // nothing, the ordinary search still runs — the text may be a long title.
+    List<AiTitle>? named;
+    String? mobyErrorKey;
+    if (isSearch && reset && isForMoby(state.query)) {
+      final text = state.query;
+      try {
+        final types = state.category.types;
+        final titles = (await _moby!.findTitles(text)).where((t) => types.contains(t.isSeries ? 'series' : 'movie'));
+        if (titles.isNotEmpty) named = titles.toList();
+      } on MobyFailure catch (f) {
+        mobyErrorKey = switch (f.kind) {
+          MobyFailureKind.notSetUp => TranslationKeys.aiNotSetUp,
+          MobyFailureKind.busy => TranslationKeys.aiBusy,
+          MobyFailureKind.failed => TranslationKeys.aiFailed,
+        };
+      }
+      if (isClosed || state.query != text) return;
+    }
+
     // Fan out to both catalogues concurrently.
-    final cmFuture = _fetchCinemeta(isSearch, skip);
-    final cineFuture = _fetchCinema(isSearch, page);
+    final cmFuture = named != null ? _fetchNamed(named) : _fetchCinemeta(isSearch, skip);
+    final cineFuture = named != null
+        ? Future.value((items: const <CatalogItem>[], hasMore: false, ok: true))
+        : _fetchCinema(isSearch, page);
     final cm = await cmFuture;
     final cine = await cineFuture;
 
@@ -134,7 +182,8 @@ class DiscoverCubit extends Cubit<DiscoverState> {
     }
 
     // Mix the two sources so the grid shows random cards from both.
-    final fetched = [...cm.items, ...cine.items]..shuffle();
+    // Moby's titles keep their order (best match first).
+    final fetched = named != null ? cm.items : ([...cm.items, ...cine.items]..shuffle());
 
     final base = reset ? <CatalogItem>[] : state.items;
     final seen = base.map(_key).toSet();
@@ -143,6 +192,12 @@ class DiscoverCubit extends Cubit<DiscoverState> {
         if (item.id.isNotEmpty && seen.add(_key(item))) _normalizeGenres(item),
     ];
     final merged = [...base, ...added];
+
+    // Moby could not help and the plain search found nothing either: say why.
+    if (mobyErrorKey != null && merged.isEmpty) {
+      emit(state.copyWith(status: DiscoverStatus.failure, errorKey: mobyErrorKey));
+      return;
+    }
 
     emit(
       state.copyWith(
@@ -208,6 +263,28 @@ class DiscoverCubit extends Cubit<DiscoverState> {
       );
     }
     return (items: items, step: step, ok: ok, errorKey: errorKey);
+  }
+
+  /// One catalogue lookup per title Moby named, keeping the best match of each.
+  Future<({List<CatalogItem> items, int step, bool ok, String? errorKey})> _fetchNamed(List<AiTitle> titles) async {
+    var ok = false;
+    String? errorKey;
+    final found = await Future.wait(
+      titles.map((t) async {
+        final r = await _search(SearchParams(type: t.isSeries ? 'series' : 'movie', query: t.name));
+        return r.fold<CatalogItem?>(
+          (f) {
+            errorKey ??= f.message;
+            return null;
+          },
+          (list) {
+            ok = true;
+            return pickCatalogMatch(list, t);
+          },
+        );
+      }),
+    );
+    return (items: found.whereType<CatalogItem>().toList(), step: 0, ok: ok, errorKey: errorKey);
   }
 
   Future<({List<CatalogItem> items, bool hasMore, bool ok})> _fetchCinema(

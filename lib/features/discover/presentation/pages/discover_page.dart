@@ -93,18 +93,40 @@ class _DiscoverView extends StatelessWidget {
               valueListenable: controller,
               builder: (context, value, _) {
                 final hasText = value.text.isNotEmpty;
+                // A long request (for Moby) wraps onto more lines instead of
+                // scrolling sideways; the search key still submits it.
+                final forMoby = cubit.isForMoby(value.text);
                 return TextField(
                   controller: controller,
+                  keyboardType: TextInputType.text,
                   textInputAction: TextInputAction.search,
+                  minLines: 1,
+                  maxLines: 5,
                   onChanged: cubit.setQuery,
+                  onSubmitted: cubit.submit,
                   decoration: InputDecoration(
                     isDense: true,
                     hintText: context.tr(TranslationKeys.browseSearchHint),
+                    helperText: forMoby ? context.tr(TranslationKeys.browseMobyHint) : null,
                     prefixIcon: const Icon(Icons.search_rounded),
                     suffixIcon: hasText
-                        ? IconButton(
-                            icon: const Icon(Icons.close_rounded),
-                            onPressed: cubit.clearSearch,
+                        ? Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              IconButton(
+                                icon: const Icon(Icons.close_rounded),
+                                onPressed: cubit.clearSearch,
+                              ),
+                              if (forMoby)
+                                IconButton(
+                                  icon: const Icon(Icons.auto_awesome_rounded),
+                                  tooltip: context.tr(TranslationKeys.browseAskMoby),
+                                  onPressed: () {
+                                    FocusScope.of(context).unfocus();
+                                    cubit.submit(controller.text);
+                                  },
+                                ),
+                            ],
                           )
                         : null,
                   ),

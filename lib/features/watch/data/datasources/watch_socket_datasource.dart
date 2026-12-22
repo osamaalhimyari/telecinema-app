@@ -235,13 +235,15 @@ class WatchSocketDataSource {
     });
   }
 
-  void sendChat(String text, {String? clientId, String? audioUrl, int? durationMs}) =>
+  void sendChat(String text, {String? clientId, String? audioUrl, int? durationMs, bool asMoby = false}) =>
       _socket.emitEvent('chat', {
         'text': text,
         'clientId': ?clientId,
         // Voice message: the uploaded clip filename + its length.
         'audioUrl': ?audioUrl,
         'durationMs': ?durationMs,
+        // The assistant's answer: the server shows it as Moby's message.
+        if (asMoby) 'bot': 'moby',
       });
 
   void sendReaction(String emoji) => _socket.emitEvent('reaction', {'emoji': emoji});

@@ -19,6 +19,7 @@ import '/features/cinema/injections/cinema_injection.dart';
 import '/features/emojis/injections/emoji_injection.dart';
 import '/features/favorites/injections/favorites_injection.dart';
 import '/features/memes/injections/meme_injection.dart';
+import '/features/ai/injections/ai_injection.dart';
 import '/features/imdb/injections/imdb_injection.dart';
 import '/features/app_update/injections/app_update_injection.dart';
 import '/features/social_download/injections/social_download_injection.dart';
@@ -145,6 +146,7 @@ Future<void> injectSingletons(GetIt sl) async {
   await injectTopcinemaSingletons(sl);
   // Isolated IMDb ratings dashboard source — on-device GraphQL, series only.
   await injectImdbSingletons(sl);
+  await injectAiSingletons(sl);
   await injectSourcesSingletons(sl);
   await injectReleasesSingletons(sl);
   // Isolated live-TV catalogue (YacineTV tree) → on-device native player.

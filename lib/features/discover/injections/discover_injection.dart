@@ -1,3 +1,4 @@
+import '/features/ai/domain/moby.dart';
 import 'package:get_it/get_it.dart';
 
 import '/core/services/locale_service.dart';
@@ -19,6 +20,7 @@ Future<void> injectDiscoverFactories(GetIt sl) async {
       sl<GetMetaDetailUseCase>(),
       sl<CinemaRemoteDataSource>(),
       sl<LocaleService>(),
+      moby: sl<Moby>(),
     ),
   );
   sl.registerFactory<RecentReleasesCubit>(

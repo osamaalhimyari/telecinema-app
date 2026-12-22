@@ -144,6 +144,11 @@ class TranslationKeys {
   static const browserLinksFilter = 'browser_links_filter';
   static const browserLinksEmpty = 'browser_links_empty';
   static const browseSearchHint = 'browse_search_hint';
+  static const browseAskMoby = 'browse_ask_moby';
+  static const browseMobyHint = 'browse_moby_hint';
+  static const aiNotSetUp = 'ai_not_set_up';
+  static const aiBusy = 'ai_busy';
+  static const aiFailed = 'ai_failed';
   static const allGenres = 'all_genres';
   static const browseNoResults = 'browse_no_results';
   static const browseNoResultsHint = 'browse_no_results_hint';
@@ -513,6 +518,7 @@ class TranslationKeys {
   static const edit = 'edit';
   static const add = 'add';
   static const notifications = 'notifications';
+  static const emojiVibration = 'emoji_vibration';
   static const notificationsUnavailable = 'notifications_unavailable';
   static const inviteToWatch = 'invite_to_watch';
   static const inviteAll = 'invite_all';

@@ -83,6 +83,7 @@ dependencies:
   firebase_crashlytics: ^6.2.0 # crash reports (off in debug builds)
   flutter_local_notifications: 22.1.0 # invite notification with answer buttons (Android)
   camera: ^0.12.2 # room cameras (H.264 sent over the socket)
+  firebase_ai: ^5.3.0
 dev_dependencies:
   flutter_test:
     sdk: flutter

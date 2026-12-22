@@ -5,6 +5,8 @@
 list(APPEND FLUTTER_PLUGIN_LIST
   file_selector_windows
   firebase_core
+  firebase_app_check
+  firebase_auth
   flutter_secure_storage_windows
   media_kit_libs_windows_video
   permission_handler_windows

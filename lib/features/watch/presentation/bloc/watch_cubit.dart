@@ -19,6 +19,7 @@ import '/core/errors/failures.dart';
 import '/core/livetv/live_stream.dart';
 import '/core/livetv/live_stream_resolver.dart';
 import '/core/localization/translation_keys.dart';
+import '/features/ai/domain/moby.dart';
 import '/features/cache/data/cache_manager.dart';
 import '/features/emojis/domain/services/reaction_haptics.dart';
 import '/features/operations/presentation/bloc/operations_cubit.dart';
@@ -77,8 +78,13 @@ class WatchCubit extends Cubit<WatchState> {
     this._identity,
     this._cache,
     this._liveResolver,
-    this._haptics,
-  ) : super(const WatchState());
+    this._haptics, {
+    Moby? moby,
+  }) : _moby = moby,
+       super(const WatchState());
+
+  /// The assistant that answers `@moby` in the chat; null turns that off.
+  final Moby? _moby;
 
   final WatchRepository _repo;
   final GetRoomUseCase _getRoom;
@@ -1571,6 +1577,37 @@ class WatchCubit extends Cubit<WatchState> {
     // returns before re-floating, so it never double-shows).
     if (!_incomingChat.isClosed) _incomingChat.add(msg);
     _dispatchChat(clientId, trimmed);
+    final question = Moby.questionIn(trimmed);
+    if (question != null) unawaited(_askMoby(question));
+  }
+
+  /// `@moby …` in the chat: this phone asks the assistant and posts its answer
+  /// to the room as Moby's message (so it is asked once, not once per viewer).
+  /// When it cannot answer, only the asker sees why.
+  Future<void> _askMoby(String question) async {
+    final moby = _moby;
+    if (moby == null) return;
+    final recent = [
+      for (final m in state.messages.reversed.where((m) => !m.isVoice && m.text.isNotEmpty).take(6)) '${m.name}: ${m.text}',
+    ].reversed.toList();
+    try {
+      final answer = await moby.answer(
+        question,
+        show: state.room?.name,
+        episode: state.videoNameLabel,
+        recentChat: recent,
+      );
+      if (isClosed) return;
+      _repo.sendChat(answer, asMoby: true);
+    } on MobyFailure catch (f) {
+      if (isClosed) return;
+      final key = switch (f.kind) {
+        MobyFailureKind.notSetUp => TranslationKeys.aiNotSetUp,
+        MobyFailureKind.busy => TranslationKeys.aiBusy,
+        MobyFailureKind.failed => TranslationKeys.aiFailed,
+      };
+      _notice(key);
+    }
   }
 
   /// Re-sends a failed message (tap-to-retry from the chat UI). A voice message

@@ -65,7 +65,7 @@ abstract class WatchRepository {
   String? get socketId;
 
   void sendControl({required String action, double? currentTime, double? rate});
-  void sendChat(String text, {String? clientId, String? audioUrl, int? durationMs});
+  void sendChat(String text, {String? clientId, String? audioUrl, int? durationMs, bool asMoby = false});
   void sendReaction(String emoji);
   void sendDraw({
     required String strokeId,

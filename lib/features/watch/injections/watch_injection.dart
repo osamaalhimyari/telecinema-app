@@ -1,3 +1,4 @@
+import '/features/ai/domain/moby.dart';
 import 'package:get_it/get_it.dart';
 
 import '/core/livetv/live_stream_resolver.dart';
@@ -58,6 +59,7 @@ Future<void> injectWatchFactories(GetIt sl) async {
       sl<CacheManager>(),
       sl<LiveStreamResolver>(),
       sl<ReactionHaptics>(),
+      moby: sl<Moby>(),
     ),
   );
   sl.registerFactory<VoiceCubit>(() => VoiceCubit(sl<WatchRepository>(), sl<IdentityCubit>()));
