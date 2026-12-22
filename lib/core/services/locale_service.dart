@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Read-only view of localization state. The concrete implementation is
 /// [LocaleCubit] in `logic/localization`.

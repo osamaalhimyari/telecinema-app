@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// A small badge pinned to a poster showing which catalogue a card came from —
 /// the IMDB logo for Cinemeta titles, a video logo for Cinema/EgyBest titles.

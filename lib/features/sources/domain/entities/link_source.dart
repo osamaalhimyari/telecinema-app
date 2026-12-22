@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// One link source from Admin → Sources (`GET /api/sources`). The app draws a
 /// button per source and picks the flow from these flags, so nothing here

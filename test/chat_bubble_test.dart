@@ -1,6 +1,6 @@
 // Messenger-style chat rows: my side vs others', grouping, day chip.
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:watch_aprty_app/core/localization/app_localizations.dart';
 import 'package:watch_aprty_app/features/watch/domain/entities/chat_message.dart';

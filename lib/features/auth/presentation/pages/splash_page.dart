@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Shown while the stored session is being checked at startup.
 class SplashPage extends StatelessWidget {

@@ -1,5 +1,5 @@
 import 'package:equatable/equatable.dart';
-import 'package:flutter/material.dart' show FontWeight;
+import 'package:material_ui/material_ui.dart' show FontWeight;
 
 /// The room's **shared** subtitle display settings — synchronized across every
 /// client exactly like the subtitle file itself. Any viewer can change them

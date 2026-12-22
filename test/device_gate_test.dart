@@ -1,8 +1,8 @@
 // The "waiting for approval" / "blocked" screen (device approval).
 
-import 'package:dio/dio.dart';
-import 'package:flutter/material.dart';
-import 'package:flutter_localizations/flutter_localizations.dart';
+import 'package:cupertino_ui/cupertino_ui.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:flutter_localizations/flutter_localizations.dart' show GlobalWidgetsLocalizations;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:watch_aprty_app/core/device/device_approval.dart';
 import 'package:watch_aprty_app/core/localization/app_localizations.dart';

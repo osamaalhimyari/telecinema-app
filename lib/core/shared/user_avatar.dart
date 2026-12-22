@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Per-user display color + a small initial avatar, shared by chat (sender
 /// names) and the floating reaction overlay (avatar under the emoji).

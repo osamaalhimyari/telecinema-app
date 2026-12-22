@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import 'lang/ar_ar.dart';
 import 'lang/en_us.dart';

@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Semantic color tokens. Two concrete palettes (light/dark) implement this,
 /// and [AppTheme] maps them onto a Material [ThemeData]. The watch-party brand
