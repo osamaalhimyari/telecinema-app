@@ -2,7 +2,8 @@ part of '../socket_cubit.dart';
 
 extension SocketConnect on SocketCubit {
   /// Open (or re-open) the connection. Safe to call repeatedly — if a socket
-  /// already exists it is reconnected instead of replaced.
+  /// already exists it is reconnected instead of replaced, unless [url]
+  /// changed (the server moved): then a new socket is opened on it.
   void connect({
     required String url,
     Map<String, dynamic>? auth,
@@ -10,6 +11,12 @@ extension SocketConnect on SocketCubit {
     List<String> transports = const ['websocket'],
   }) {
     final fullUrl = namespace == null ? url : '$url/$namespace';
+
+    if (_socket != null && _url != fullUrl) {
+      _socket!.dispose();
+      _socket = null;
+    }
+    _url = fullUrl;
 
     if (_socket != null) {
       if (auth != null) _socket!.auth = auth;
@@ -44,6 +51,8 @@ extension SocketConnect on SocketCubit {
         if (DeviceApproval.report(message, null)) {
           DeviceApproval.onAllowed = () => _socket?.connect();
           _socket?.disconnect();
+        } else {
+          onConnectFailed?.call();
         }
       })
       ..onError((err) => _set(state.copyWith(status: SocketStatus.error, error: err?.toString())));

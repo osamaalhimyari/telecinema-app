@@ -3,7 +3,11 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:flutter/foundation.dart';
 
+import '/core/auth/auth_session.dart';
 import '/core/config/app_config.dart';
+import '/core/config/firebase_remote_config_source.dart';
+import '/core/config/server_address.dart';
+import '/core/config/server_config_service.dart';
 import '/features/auth/data/datasources/auth_token_store.dart';
 import '/features/auth/domain/entities/app_user.dart';
 import '/core/device/device_approval.dart';
@@ -99,19 +103,34 @@ Future<void> injectSingletons(GetIt sl) async {
   // signs the app in to a local test server (bin/e2e_server.ts on the server)
   // without Google. Compiled out of release builds.
   if (kDebugMode && _testToken.isNotEmpty && AppConfig.isValidUrl(_testServer)) {
-    await prefs.setString(StorageKeys.serverBaseUrl, _testServer);
     await AuthTokenStore().save(_testToken, const AppUser(id: 1, name: 'Test User', email: 'tester@test.local'));
   }
 
-  // Apply a user-overridden server URL (set in Settings) before the network
-  // layer is built, so REST, Socket.IO and media URLs all target it from launch.
-  final savedUrl = prefs.getString(StorageKeys.serverBaseUrl);
-  if (savedUrl != null && AppConfig.isValidUrl(savedUrl)) {
-    AppConfig.baseUrl = AppConfig.normalizeUrl(savedUrl);
-  }
+  // The server address, set before the network layer is built so REST,
+  // Socket.IO and media URLs all target it from launch. Only saved values are
+  // read here (no network): debug TC_TEST_SERVER, else a custom address from
+  // Settings, else the one from Firebase Remote Config, else the built-in one.
+  final serverConfig = ServerConfigService(
+    storage: sl<KeyValueStorage>(),
+    source: FirebaseRemoteConfigSource(),
+    debugServer: ServerAddress.debugServer(debugMode: kDebugMode),
+  );
+  await serverConfig.applySaved();
+  sl.registerSingleton<ServerConfigService>(serverConfig);
 
   // ===== Network =====
   sl.registerLazySingleton<ApiClient>(() => DioApiClient());
+
+  // The server cannot be reached: ask Remote Config for a new address. After
+  // a change the socket is opened again on the new address.
+  DioApiClient.recoverServer = serverConfig.recover;
+  sl<SocketCubit>().onConnectFailed = serverConfig.recover;
+  serverConfig.onSwitched.add((_) {
+    final socket = sl<SocketCubit>();
+    if (socket.rawSocket != null) {
+      socket.connect(url: AppConfig.socketBaseUrl, auth: AuthSession.socketAuth);
+    }
+  });
 
   // ===== Account session (Google sign-in → API token) =====
   // Right after the network layer: AuthCubit installs the 401/blocked hooks the
