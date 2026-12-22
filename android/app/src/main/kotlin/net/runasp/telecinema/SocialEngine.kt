@@ -21,12 +21,15 @@ import kotlin.math.roundToLong
  * Joining a video with its sound, or turning sound into MP3, needs ffmpeg. The
  * bundled ffmpeg is built for 4 KB memory pages and phones with 16 KB pages
  * refuse to load it, so there video + sound are joined with Android's own
- * MediaMuxer ([Mux]) and the sound of a video is taken out the same way;
- * only MP3 is missing.
+ * MediaMuxer ([Mux]), the sound of a video is taken out the same way, and
+ * MP3 is made by Android's decoder + LAME ([Mp3]) — all on the phone.
  */
 object SocialEngine {
     private val setupLock = Any()
+    private val ffmpegLock = Any()
     @Volatile private var ready = false
+    @Volatile private var ffmpegReady = false
+    @Volatile private var warming = false
 
     /** yt-dlp runs share it; an update replaces yt-dlp only when none runs. */
     private val runLock = java.util.concurrent.locks.ReentrantReadWriteLock()
@@ -40,14 +43,44 @@ object SocialEngine {
         }
     }
 
-    /** Unpacks Python / yt-dlp / ffmpeg the first time (a few seconds). */
-    fun ensureReady(context: Context) {
-        if (ready) return
-        synchronized(setupLock) {
-            if (!ready) {
-                YoutubeDL.getInstance().init(context.applicationContext)
-                if (ffmpeg) FFmpeg.getInstance().init(context.applicationContext)
-                ready = true
+    /**
+     * Gets Python / yt-dlp ready — and ffmpeg [withFfmpeg], where it can run.
+     * The first time on a phone their archives are fetched ([EnginePack], with
+     * its progress for whoever shows it) and unpacked; later this returns at once.
+     */
+    fun ensureReady(context: Context, withFfmpeg: Boolean = false, isCanceled: () -> Boolean = { false }) {
+        val app = context.applicationContext
+        if (!ready) {
+            synchronized(setupLock) {
+                if (!ready) {
+                    EnginePack.ensure(app, EnginePack.Part.PYTHON, isCanceled)
+                    YoutubeDL.getInstance().init(app)
+                    ready = true
+                }
+            }
+        }
+        if (withFfmpeg && ffmpeg && !ffmpegReady) {
+            synchronized(ffmpegLock) {
+                if (!ffmpegReady) {
+                    EnginePack.ensure(app, EnginePack.Part.FFMPEG, isCanceled)
+                    FFmpeg.getInstance().init(app)
+                    ffmpegReady = true
+                }
+            }
+        }
+    }
+
+    /** A link was read, so a download is likely: fetch ffmpeg meanwhile instead of when it starts. */
+    private fun warmFfmpeg(context: Context) {
+        if (!ffmpeg || ffmpegReady || warming) return
+        warming = true
+        kotlin.concurrent.thread(name = "engine-ffmpeg") {
+            try {
+                ensureReady(context, withFfmpeg = true)
+            } catch (_: Throwable) {
+                // The download asks again and reports it.
+            } finally {
+                warming = false
             }
         }
     }
@@ -60,6 +93,8 @@ object SocialEngine {
     fun updateIfDue(context: Context) {
         val prefs = context.getSharedPreferences("social_dl", Context.MODE_PRIVATE)
         if (System.currentTimeMillis() - prefs.getLong("updated_at", 0L) < 24 * 60 * 60 * 1000L) return
+        // Never used yet on this phone: nothing to update (and nothing is fetched just for opening the app).
+        if (!EnginePack.ready(context, EnginePack.Part.PYTHON)) return
         try {
             ensureReady(context)
             // Never swap yt-dlp under a running download; try again next time.
@@ -78,15 +113,25 @@ object SocialEngine {
      * Reads [url]: title, picture, site and the qualities to offer — audio
      * first (best first), then video (largest first). Each quality carries
      * what [download] needs to fetch exactly that.
+     *
+     * A playlist link gives `playlist: true` and its `entries` (url, title,
+     * duration, thumbnail, site) instead; its qualities are the "for all" choices
+     * ([autoQualities]), each settled per video when it downloads ([resolve]).
+     * A video opened inside a playlist (`watch?v=…&list=…`) is that video only.
+     *
+     * [processId] lets [SocialDownloadService] stop the read (cancel).
      */
-    fun info(context: Context, url: String): JSONObject {
+    fun info(context: Context, url: String, processId: String? = null): JSONObject {
         ensureReady(context)
         val request = YoutubeDLRequest(url)
         request.addOption("--dump-single-json")
+        request.addOption("--flat-playlist")
         request.addOption("--no-playlist")
         request.addOption("--no-warnings")
-        val response = locked { YoutubeDL.getInstance().execute(request, null, null) }
+        val response = locked { YoutubeDL.getInstance().execute(request, processId, null) }
         val raw = JSONObject(response.out.trim().lines().last { it.startsWith("{") })
+        warmFfmpeg(context)
+        playlist(raw, url)?.let { return it }
         val out = JSONObject()
         for (key in listOf("title", "thumbnail", "duration", "extractor_key", "uploader", "webpage_url")) {
             if (raw.has(key) && !raw.isNull(key)) out.put(key, raw.get(key))
@@ -94,6 +139,70 @@ object SocialEngine {
         if (!out.has("webpage_url")) out.put("webpage_url", url)
         out.put("qualities", qualities(raw))
         return out
+    }
+
+    /**
+     * The videos of a playlist, or null when [raw] is one video — or one post
+     * whose parts came already read (they download as one link, as before).
+     */
+    private fun playlist(raw: JSONObject, url: String): JSONObject? {
+        if (raw.optString("_type") != "playlist") return null
+        val list = raw.optJSONArray("entries") ?: return null
+        val entries = JSONArray()
+        for (i in 0 until list.length()) {
+            val e = list.optJSONObject(i) ?: continue
+            if (e.has("formats")) return null
+            val link = listOf(e.optString("url"), e.optString("webpage_url")).firstOrNull { it.startsWith("http") } ?: continue
+            val entry = JSONObject().put("url", link).put("title", if (e.isNull("title")) "" else e.optString("title"))
+            if (!e.isNull("ie_key")) entry.put("site", e.optString("ie_key"))
+            val duration = e.optDouble("duration", 0.0)
+            if (!duration.isNaN() && duration > 0) entry.put("duration", duration.roundToLong())
+            val thumbs = e.optJSONArray("thumbnails")
+            val thumb = if (!e.isNull("thumbnail") && e.optString("thumbnail").startsWith("http")) e.optString("thumbnail")
+            else thumbs?.optJSONObject(thumbs.length() - 1)?.optString("url") ?: ""
+            if (thumb.startsWith("http")) entry.put("thumbnail", thumb)
+            entries.put(entry)
+        }
+        if (entries.length() == 0) return null
+        val out = JSONObject().put("playlist", true).put("entries", entries)
+        for (key in listOf("title", "extractor_key", "uploader", "webpage_url")) {
+            if (raw.has(key) && !raw.isNull(key)) out.put(key, raw.get(key))
+        }
+        if (!out.has("webpage_url")) out.put("webpage_url", url)
+        // "YoutubeTab" (a playlist or channel page), "YoutubeSearchURL" → "Youtube".
+        out.put("extractor_key", out.optString("extractor_key").removeSuffix("Tab").removeSuffix("SearchURL"))
+        out.put("qualities", autoQualities())
+        return out
+    }
+
+    /** One choice for every video of a playlist: the best audio, or the best video up to a height. */
+    private fun autoQualities(): JSONArray {
+        val out = JSONArray()
+        out.put(q("audio", "auto", "", 0).put("mp3", true))
+        out.put(q("audio", "auto", "", 0))
+        for (h in listOf(0, 1080, 720, 480, 360)) out.put(q("video", "auto", "", 0).put("height", h))
+        return out
+    }
+
+    /**
+     * Settles a "for all" choice ([auto]) for one video: reads [url] and takes
+     * its MP3 / best audio row, or its largest video row at or below the
+     * height (the smallest one when all are larger). Returns the video's info
+     * and the row to give [download].
+     */
+    fun resolve(context: Context, id: String, url: String, auto: JSONObject): Pair<JSONObject, JSONObject> {
+        val info = info(context, url, id)
+        if (info.optBoolean("playlist")) throw IllegalStateException("Unsupported URL: a list inside a list")
+        val list = info.optJSONArray("qualities")
+        val rows = (0 until (list?.length() ?: 0)).mapNotNull { list!!.optJSONObject(it) }
+        val mine = rows.filter { it.optString("kind") == auto.optString("kind") }
+        val picked = if (auto.optString("kind") == "audio") {
+            mine.firstOrNull { it.optBoolean("mp3") == auto.optBoolean("mp3") } ?: mine.firstOrNull()
+        } else {
+            val max = auto.optInt("height", 0)
+            if (max <= 0) mine.firstOrNull() else mine.firstOrNull { it.optInt("height", 0) in 1..max } ?: mine.lastOrNull()
+        }
+        return info to (picked ?: rows.firstOrNull() ?: throw IllegalStateException("no formats"))
     }
 
     private fun <T> locked(block: () -> T): T {
@@ -116,6 +225,7 @@ object SocialEngine {
         val acodec: String? = if (o.isNull("acodec")) null else o.optString("acodec").ifEmpty { null }
         val abr: Double = o.optDouble("abr", 0.0).let { if (it.isNaN()) 0.0 else it }
         val tbr: Double = o.optDouble("tbr", 0.0).let { if (it.isNaN()) 0.0 else it }
+        val channels: Int = o.optInt("audio_channels", 0)
         val size: Long = when {
             o.has("filesize") && !o.isNull("filesize") -> o.optLong("filesize")
             o.has("filesize_approx") && !o.isNull("filesize_approx") -> o.optLong("filesize_approx")
@@ -152,6 +262,19 @@ object SocialEngine {
         val bestAudio = audio.firstOrNull()
         if (ffmpeg && formats.any { it.hasAudio }) {
             out.put(q("audio", "mp3", "ba/b", bestAudio?.let { guess(it, duration) } ?: 0).put("mp3", true))
+        } else if (!ffmpeg) {
+            // No ffmpeg: the sound is downloaded as it is (stereo M4A first — every
+            // phone decodes it, and MP3 is stereo anyway — else the best, else the
+            // smallest file with picture and sound) and turned into MP3 on the
+            // phone ([Mp3]).
+            val stereo = audio.filter { it.channels <= 2 }
+            val source = stereo.firstOrNull { it.ext == "m4a" } ?: stereo.firstOrNull()
+                ?: audio.firstOrNull { it.ext == "m4a" } ?: bestAudio
+                ?: formats.filter { it.hasVideo && it.hasAudio && it.acodec != null }.minByOrNull { it.height }
+            if (source != null) {
+                val bytes = if (duration > 0) (duration * Mp3.KBPS * 125).roundToLong() else 0L
+                out.put(q("audio", "mp3x", source.id, bytes).put("mp3", true))
+            }
         }
         val levels = LinkedHashMap<Int, F>()
         for (f in audio) {
@@ -217,6 +340,8 @@ object SocialEngine {
     /**
      * Downloads [quality] of [url] into [dir] as `dl-<id>.<ext>` and returns
      * the file. Removes every partial file when it fails or is canceled.
+     * [title] goes into an MP3's tag; [onStage] is told "mp3" when the
+     * download is over and the conversion to MP3 starts.
      */
     fun download(
         context: Context,
@@ -224,14 +349,16 @@ object SocialEngine {
         url: String,
         quality: JSONObject,
         dir: File,
+        title: String,
         isCanceled: () -> Boolean,
+        onStage: (String) -> Unit,
         onProgress: (Float) -> Unit,
     ): File {
         val prefix = "dl-" + id.replace(Regex("[^A-Za-z0-9_-]"), "")
         val mode = quality.optString("mode", "plain")
         val format = quality.optString("format", "b")
         try {
-            ensureReady(context)
+            ensureReady(context, withFfmpeg = true, isCanceled = isCanceled)
             if (isCanceled()) throw YoutubeDL.CanceledException()
             when (mode) {
                 "mux" -> {
@@ -250,6 +377,15 @@ object SocialEngine {
                     src.delete()
                     return out
                 }
+                "mp3x" -> {
+                    val src = fetch(id, url, format, File(dir, "$prefix.s.%(ext)s"), emptyList()) { onProgress(it * 0.6f) }
+                    if (isCanceled()) throw YoutubeDL.CanceledException()
+                    onStage("mp3")
+                    val out = File(dir, "$prefix.mp3")
+                    Mp3.encode(src, out, title, isCanceled) { onProgress(60f + it * 0.4f) }
+                    src.delete()
+                    return out
+                }
                 "mp3" -> return fetch(
                     id, url, format, File(dir, "$prefix.%(ext)s"),
                     listOf("-x", "--audio-format", "mp3", "--audio-quality", "0"), onProgress
@@ -260,7 +396,8 @@ object SocialEngine {
                 }
             }
         } catch (e: Throwable) {
-            dir.listFiles()?.filter { it.name.startsWith("$prefix.") }?.forEach { it.delete() }
+            // Everything of this download but its record (the Downloads page offers "download again").
+            dir.listFiles()?.filter { it.name.startsWith("$prefix.") && !it.name.endsWith(".json") }?.forEach { it.delete() }
             throw e
         }
     }

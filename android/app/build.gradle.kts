@@ -71,6 +71,13 @@ android {
     packaging {
         jniLibs {
             useLegacyPackaging = true
+            // The two big archives of youtubedl-android (Python ~14 MB, ffmpeg's
+            // libraries ~35 MB, per processor type) stay out of the APK: the app
+            // fetches them from the library's own files on Maven Central the first
+            // time the downloader is used (EnginePack.kt). Remove these two lines
+            // to ship them inside again; nothing else changes.
+            excludes += "**/libpython.zip.so"
+            excludes += "**/libffmpeg.zip.so"
         }
     }
 
@@ -94,13 +101,26 @@ kotlin {
     }
 }
 
+// EnginePack.kt pins the archives (place, size, SHA-256) of exactly this
+// youtubedl-android release; a new release needs new pins there.
+val youtubedlAndroid = "0.18.1"
+check(
+    file("src/main/kotlin/net/runasp/telecinema/EnginePack.kt").readText()
+        .contains("const val VERSION = \"$youtubedlAndroid\"")
+) { "EnginePack.kt is pinned to another youtubedl-android version than $youtubedlAndroid: update its VERSION and pins." }
+
 dependencies {
     coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.4")
     // Downloads from YouTube, Instagram, TikTok… (Downloads page / Share to
     // TeleCinema): yt-dlp run on the phone, with ffmpeg to merge video + audio
     // and make MP3. The fork the open-source Seal app uses.
-    implementation("io.github.junkfood02.youtubedl-android:library:0.18.1")
-    implementation("io.github.junkfood02.youtubedl-android:ffmpeg:0.18.1")
+    implementation("io.github.junkfood02.youtubedl-android:library:$youtubedlAndroid")
+    implementation("io.github.junkfood02.youtubedl-android:ffmpeg:$youtubedlAndroid")
+    // Its unzip and its preferences, used by EnginePack.kt (the library brings it anyway).
+    implementation("io.github.junkfood02.youtubedl-android:common:$youtubedlAndroid")
+    // MP3 on phones where that ffmpeg can't run (16 KB memory pages): LAME's
+    // Java port, LGPL 2.1+, used unchanged (Mp3.kt).
+    implementation("de.sciss:jump3r:1.0.5")
 }
 
 flutter {

@@ -21,13 +21,51 @@ String formatBytes(int? bytes) {
 String qualityLabel(BuildContext context, SocialQuality q) {
   if (q.kind == SocialKind.audio) {
     if (q.mp3) return 'MP3';
+    // A playlist's "best audio for all", before a video settled it.
+    if (q.auto && !q.exact) return context.tr(TranslationKeys.socialDlBest);
     final ext = q.ext.isEmpty ? 'M4A' : q.ext.toUpperCase();
     return q.abr > 0 ? '$ext · ${q.abr} kbps' : ext;
   }
-  return q.height > 0
-      ? '${q.height}p'
-      : context.tr(TranslationKeys.socialDlBest);
+  if (q.height <= 0) return context.tr(TranslationKeys.socialDlBest);
+  return q.auto && !q.exact
+      ? '${context.tr(TranslationKeys.socialDlUpTo)} ${q.height}p'
+      : '${q.height}p';
 }
+
+/// One row per quality with its size, audio first, each kind under its
+/// header. [onTap] gets the tapped one.
+List<Widget> qualityRows(
+  BuildContext ctx,
+  List<SocialQuality> qualities,
+  void Function(SocialQuality) onTap,
+) => [
+  for (final (kind, header) in [
+    (SocialKind.audio, TranslationKeys.socialDlAudio),
+    (SocialKind.video, TranslationKeys.socialDlVideo),
+  ])
+    if (qualities.any((q) => q.kind == kind)) ...[
+      Padding(
+        padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
+        child: Text(
+          ctx.tr(header),
+          style: ctx.text.labelLarge?.copyWith(
+            color: ctx.colors.onSurfaceVariant,
+          ),
+        ),
+      ),
+      for (final q in qualities.where((q) => q.kind == kind))
+        ListTile(
+          leading: Icon(
+            kind == SocialKind.audio
+                ? Icons.music_note_rounded
+                : Icons.movie_rounded,
+          ),
+          title: Text(qualityLabel(ctx, q)),
+          trailing: Text(formatBytes(q.bytes), style: ctx.text.bodySmall),
+          onTap: () => onTap(q),
+        ),
+    ],
+];
 
 /// The link's picture and title, then one row per quality with its size.
 /// Returns the picked quality, or null when closed.
@@ -104,39 +142,11 @@ Future<SocialQuality?> showQualitySheet(BuildContext context, SocialInfo info) {
             Flexible(
               child: ListView(
                 shrinkWrap: true,
-                children: [
-                  for (final (kind, header) in [
-                    (SocialKind.audio, TranslationKeys.socialDlAudio),
-                    (SocialKind.video, TranslationKeys.socialDlVideo),
-                  ])
-                    if (info.qualities.any((q) => q.kind == kind)) ...[
-                      Padding(
-                        padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
-                        child: Text(
-                          ctx.tr(header),
-                          style: ctx.text.labelLarge?.copyWith(
-                            color: ctx.colors.onSurfaceVariant,
-                          ),
-                        ),
-                      ),
-                      for (final q in info.qualities.where(
-                        (q) => q.kind == kind,
-                      ))
-                        ListTile(
-                          leading: Icon(
-                            kind == SocialKind.audio
-                                ? Icons.music_note_rounded
-                                : Icons.movie_rounded,
-                          ),
-                          title: Text(qualityLabel(ctx, q)),
-                          trailing: Text(
-                            formatBytes(q.bytes),
-                            style: ctx.text.bodySmall,
-                          ),
-                          onTap: () => Navigator.of(ctx).pop(q),
-                        ),
-                    ],
-                ],
+                children: qualityRows(
+                  ctx,
+                  info.qualities,
+                  (q) => Navigator.of(ctx).pop(q),
+                ),
               ),
             ),
             const SizedBox(height: 8),
