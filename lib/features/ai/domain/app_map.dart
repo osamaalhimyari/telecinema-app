@@ -9,10 +9,10 @@ GROUPS TAB (title "My groups"): the list of your groups. Tap a group to open it.
 Top bar of the Groups tab: a button that shows only when an app update is available; Transfers (server downloads and uploads; shows only when there are some); a bell = New releases (new episodes and movies of your groups' favorites); and the More menu (three dots).
 More menu and top bar of the Groups tab hold: Live TV (البث المباشر), Cached videos (الفيديوهات المحفوظة — shows only when something is saved offline), Downloads (التنزيلات), Public groups (المجموعات العامة), Join a group (انضم إلى مجموعة — type an invite code or link), Ask Moby, Settings (الإعدادات).
 
-A GROUP PAGE: top bar has a bell to mute or unmute this group's notifications and a Members button. Members sheet: the member list, Invite people (create an invite link or code, copy or share it), and for the owner: Rename group, Public group switch, remove a member, Delete group; other members: Leave group. Two tabs: Rooms and Favorites (titles saved to this group).
+A GROUP PAGE: top bar has a bell to mute or unmute this group's notifications and a Members button. Members sheet: the member list; for the group owner: Invite people (create an invite link, copy or share it), Public group switch, remove a member, Rename group, Delete group; for other members: Leave group. Two tabs: Rooms and Favorites (titles saved to this group).
 Rooms tab of a group: search rooms, chips Favorites / Recent / categories, and the "Create room" button.
 
-CREATE A ROOM: give a room name, choose the group, and choose the source type: Embed link, Download from link, Upload a file, Magnet / Torrent, YouTube, Telegram, Stream link, or Play locally. The video is optional: the room can be created empty and the video added inside it. A password is optional.
+CREATE A ROOM: give a room name, choose the group, and choose the source type: Magnet / Torrent, Download from link, Stream link, YouTube, Telegram, Upload a file, or Play locally. The video is optional: the room can be created empty and the video added inside it. A password is optional.
 
 INSIDE A ROOM: the video on top, with Chat and Viewers tabs. Write @moby in the chat to ask Moby about the movie or series. The room's three-dots menu has: Add subtitle (a file), Download subtitle (search online), Subtitle settings and Show/Hide subtitles (when a subtitle is loaded), Episodes (series rooms), and other room options.
 

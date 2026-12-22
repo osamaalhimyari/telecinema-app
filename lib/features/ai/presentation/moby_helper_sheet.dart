@@ -87,6 +87,8 @@ class _MobyHelperSheetState extends State<MobyHelperSheet> {
                 TextField(
                   controller: _question,
                   autofocus: true,
+                  // Text keyboard, so the action key sends instead of adding a line.
+                  keyboardType: TextInputType.text,
                   minLines: 1,
                   maxLines: 4,
                   maxLength: Moby.maxPromptChars,
