@@ -24,7 +24,8 @@ if (keystorePropertiesFile.exists()) {
 
 android {
     namespace = "net.runasp.telecinema"
-    compileSdk = flutter.compileSdkVersion
+    // simple_pip_mode 2.x needs 37 (Flutter's own default is still 36).
+    compileSdk = 37
     ndkVersion = flutter.ndkVersion
 
     compileOptions {
