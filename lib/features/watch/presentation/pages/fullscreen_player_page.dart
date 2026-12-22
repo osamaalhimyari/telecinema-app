@@ -136,9 +136,10 @@ class _FullscreenView extends StatelessWidget {
                       _FloatingToggle(
                         storageKey: 'fs_emoji_button_pos',
                         area: area.biggest,
-                        // Below the controls button: the emoji column opens
-                        // downward, the controls row sideways, so they never meet.
-                        startTop: 56,
+                        // In the top corner, at the edge: its column opens
+                        // downward. The controls button sits beside it and its
+                        // row opens sideways, so the two never meet.
+                        startSlot: 0,
                         expanded: state.reactionsExpanded,
                         collapsedIcon: Icons.add_reaction_outlined,
                         onTap: ui.toggleReactions,
@@ -153,7 +154,7 @@ class _FullscreenView extends StatelessWidget {
                       _FloatingToggle(
                         storageKey: 'fs_controls_button_pos',
                         area: area.biggest,
-                        startTop: 8,
+                        startSlot: 1,
                         expanded: state.controlsExpanded,
                         collapsedIcon: Icons.tune_rounded,
                         onTap: ui.toggleControls,
@@ -335,6 +336,22 @@ class _FloatingTyping extends StatelessWidget {
   }
 }
 
+/// Side of the round floating buttons, and the gap they keep from the edges of
+/// the screen and from each other.
+const fullscreenToggleSize = 38.0;
+const fullscreenToggleMargin = 8.0;
+
+/// Top-left of a floating button before the user drags it. Both start in the
+/// top corner of the start side (left in English, right in Arabic): [slot] 0 is
+/// at the edge, [slot] 1 right beside it, away from the edge. Kept inside
+/// [area].
+Offset fullscreenToggleDefault(Size area, {required bool rtl, required int slot}) {
+  const step = fullscreenToggleSize + fullscreenToggleMargin;
+  final maxX = math.max(fullscreenToggleMargin, area.width - fullscreenToggleSize - fullscreenToggleMargin);
+  final inset = math.min(fullscreenToggleMargin + slot * step, maxX);
+  return Offset(rtl ? maxX + fullscreenToggleMargin - inset : inset, fullscreenToggleMargin);
+}
+
 /// A round toggle button with a panel that opens while [expanded]; the button
 /// can be dragged anywhere in [area] and stays there (kept on this phone).
 ///
@@ -345,7 +362,7 @@ class _FloatingToggle extends StatefulWidget {
   const _FloatingToggle({
     required this.storageKey,
     required this.area,
-    required this.startTop,
+    required this.startSlot,
     required this.expanded,
     required this.collapsedIcon,
     required this.onTap,
@@ -356,8 +373,9 @@ class _FloatingToggle extends StatefulWidget {
   final String storageKey;
   final Size area;
 
-  /// Distance from the top before the user moves it (at the start side).
-  final double startTop;
+  /// Place in the top corner before the user moves it; see
+  /// [fullscreenToggleDefault].
+  final int startSlot;
   final bool expanded;
   final IconData collapsedIcon;
   final VoidCallback onTap;
@@ -373,8 +391,8 @@ class _FloatingToggle extends StatefulWidget {
 }
 
 class _FloatingToggleState extends State<_FloatingToggle> {
-  static const _size = 38.0;
-  static const _margin = 8.0;
+  static const _size = fullscreenToggleSize;
+  static const _margin = fullscreenToggleMargin;
 
   /// Top-left of the button as a fraction of the area; null = not moved yet.
   Offset? _pos;
@@ -398,7 +416,7 @@ class _FloatingToggleState extends State<_FloatingToggle> {
     final pos = _pos;
     if (pos == null) {
       final rtl = Directionality.of(context) == TextDirection.rtl;
-      return Offset(rtl ? maxX : _margin, widget.startTop.clamp(_margin, maxY));
+      return fullscreenToggleDefault(widget.area, rtl: rtl, slot: widget.startSlot);
     }
     return Offset(
       (pos.dx * w).clamp(_margin, maxX),
