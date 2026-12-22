@@ -56,3 +56,34 @@ If scripts are blocked: `powershell -ExecutionPolicy Bypass -File tool\release.p
 ## gen_icon.dart
 
 Generates the launcher icon sources (see the note in `pubspec.yaml`).
+
+## Test setup — a signed-in app on a local server
+
+Lets you test the screens behind the Google login on an emulator, without
+touching the real server or its database.
+
+1. Start the local test server, from the `watch-party` folder (Git Bash or PowerShell):
+
+   ```
+   node --import=@poppinss/ts-exec bin/e2e_server.ts
+   ```
+
+   It always uses its own database file `tmp/e2e.sqlite3` and port 3344
+   (change with `E2E_PORT`), and refuses to start on anything else. It creates
+   the user `tester@test.local` and a group "Test group", then prints a line
+   `[e2e] TOKEN=...` (valid 30 days).
+
+2. Build a debug APK that signs in with that token, from the app folder:
+
+   ```
+   flutter build apk --debug --target-platform android-x64 --dart-define=TC_TEST_SERVER=http://10.0.2.2:3344 --dart-define=TC_TEST_TOKEN=<the token>
+   ```
+
+   `10.0.2.2` is how an emulator reaches this computer. Install
+   `build\app\outputs\flutter-apk\app-debug.apk` on a test emulator (a debug
+   build cannot be installed over the release app; use an emulator that does
+   not have it).
+
+The two `TC_TEST_*` values only work in debug builds; release builds ignore them.
+
+Server tests (117+, on their own `tmp/test.sqlite3`): `node ace test` in `watch-party`, see `tests/README.md` there.
