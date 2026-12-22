@@ -30,6 +30,11 @@ class SocketCubit extends Cubit<SocketState> {
   SocketCubit() : super(const SocketState());
 
   io.Socket? _socket;
+  String? _url;
+
+  /// Called when the server refused or could not be reached (not for device
+  /// approval). The app checks for a new server address here.
+  void Function()? onConnectFailed;
   final Map<String, StreamController<dynamic>> _controllers = {};
 
   bool get isConnected => _socket?.connected ?? false;

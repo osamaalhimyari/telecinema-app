@@ -2,7 +2,6 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '/core/app_info.dart';
-import '/core/config/app_config.dart';
 import '/core/extensions/context_extensions.dart';
 import '/core/localization/translation_keys.dart';
 import '/features/emojis/domain/services/reaction_haptics.dart';
@@ -228,7 +227,7 @@ class _SettingsSheetView extends StatelessWidget {
             selector: (state) => state.serverError,
             builder: (context, serverError) => Text(
               serverError ??
-                  '${context.tr(TranslationKeys.serverDefaultLabel)}: ${AppConfig.defaultBaseUrl}',
+                  '${context.tr(TranslationKeys.serverDefaultLabel)}: ${cubit.officialServer}',
               style: context.text.bodySmall?.copyWith(
                 color: serverError != null
                     ? context.colors.error

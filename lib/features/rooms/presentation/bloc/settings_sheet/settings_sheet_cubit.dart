@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '/core/config/app_config.dart';
+import '/core/config/server_address.dart';
 import '/logic/identity/identity_cubit.dart';
 import '/logic/storage/key_value_storage.dart';
 import '/logic/storage/shared_prefs_storage.dart';
@@ -26,10 +27,10 @@ enum SettingsSaveResult {
 class SettingsSheetCubit extends Cubit<SettingsSheetState> {
   SettingsSheetCubit(this._storage, this._identity)
     : name = TextEditingController(text: _identity.state),
-      // The server field shows the persisted override (what will be used after
-      // the next launch), falling back to whatever is active now.
+      // The server field shows the custom address when there is one, else the
+      // official server (from Firebase Remote Config, or the built-in one).
       server = TextEditingController(
-        text: _storage.getString(StorageKeys.serverBaseUrl) ?? AppConfig.baseUrl,
+        text: ServerAddress.manual(_storage) ?? ServerAddress.official(_storage),
       ),
       super(const SettingsSheetState()) {
     emit(state.copyWith(isServerDefault: _isServerDefault));
@@ -41,8 +42,10 @@ class SettingsSheetCubit extends Cubit<SettingsSheetState> {
   final TextEditingController name;
   final TextEditingController server;
 
-  bool get _isServerDefault =>
-      AppConfig.normalizeUrl(server.text) == AppConfig.defaultBaseUrl;
+  /// The official server, shown as "Default" and restored by the reset button.
+  String get officialServer => ServerAddress.official(_storage);
+
+  bool get _isServerDefault => AppConfig.normalizeUrl(server.text) == officialServer;
 
   /// Clears any pending validation error and recomputes the reset button state.
   void onServerChanged() {
@@ -50,7 +53,7 @@ class SettingsSheetCubit extends Cubit<SettingsSheetState> {
   }
 
   void resetServer() {
-    server.text = AppConfig.defaultBaseUrl;
+    server.text = officialServer;
     emit(state.copyWith(clearServerError: true, isServerDefault: _isServerDefault));
   }
 
@@ -68,12 +71,12 @@ class SettingsSheetCubit extends Cubit<SettingsSheetState> {
       return SettingsSaveResult.invalid;
     }
     final normalized = AppConfig.normalizeUrl(raw);
-    final current = _storage.getString(StorageKeys.serverBaseUrl) ?? AppConfig.defaultBaseUrl;
+    final current = ServerAddress.manual(_storage) ?? officialServer;
     final changed = AppConfig.normalizeUrl(current) != normalized;
 
-    // Store the override, or clear it when it matches the built-in default so
-    // we don't pin a stale URL across future default changes.
-    if (normalized == AppConfig.defaultBaseUrl) {
+    // Store the override, or clear it when it is an official address (now or
+    // before), so a later change of the official server is not blocked.
+    if (ServerAddress.isOfficial(normalized, _storage)) {
       await _storage.remove(StorageKeys.serverBaseUrl);
     } else {
       await _storage.setString(StorageKeys.serverBaseUrl, normalized);

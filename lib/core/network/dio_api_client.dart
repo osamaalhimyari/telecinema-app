@@ -15,12 +15,60 @@ import 'device_gate_interceptor.dart';
 class DioApiClient implements ApiClient {
   final Dio _dio;
 
+  /// Set at start-up: asks Firebase Remote Config for a new server address
+  /// after a request could not reach the server. Null in tests.
+  static Future<bool> Function()? recoverServer;
+
+  static const _retriedKey = 'tc_server_retried';
+
   DioApiClient({Dio? dio}) : _dio = dio ?? _buildDio() {
+    _dio.interceptors.add(_serverInterceptor());
     _dio.interceptors.add(_deviceIdInterceptor());
     // Device approval: ids on every request; stops them while blocked.
     _dio.interceptors.add(DeviceGateInterceptor());
     _dio.interceptors.add(_authInterceptor());
     if (kDebugMode) _dio.interceptors.add(_loggingInterceptor());
+  }
+
+  /// Sends every request to the current server address (it can change while
+  /// the app is open). A request that could not reach the server triggers a
+  /// check for a new address, and is sent once more when the address changed.
+  Interceptor _serverInterceptor() => InterceptorsWrapper(
+    onRequest: (o, h) {
+      o.baseUrl = AppConfig.baseApiUrl;
+      h.next(o);
+    },
+    onError: (e, h) async {
+      final o = e.requestOptions;
+      final recover = recoverServer;
+      if (recover == null || !isServerUnreachable(e) || o.extra[_retriedKey] == true) {
+        return h.next(e);
+      }
+      await recover();
+      // A sent form (upload) cannot be sent again.
+      if (o.baseUrl == AppConfig.baseApiUrl || o.data is FormData) return h.next(e);
+      try {
+        o.extra[_retriedKey] = true;
+        h.resolve(await _dio.fetch(o));
+      } on DioException catch (again) {
+        h.next(again);
+      }
+    },
+  );
+
+  /// No answer from the server, or an answer that is not from this backend
+  /// (the API always answers JSON; a dead domain answers a web page).
+  static bool isServerUnreachable(DioException e) {
+    switch (e.type) {
+      case DioExceptionType.connectionError:
+      case DioExceptionType.connectionTimeout:
+        return true;
+      case DioExceptionType.badResponse:
+        final code = e.response?.statusCode ?? 0;
+        return (code == 404 || code >= 500) && e.response?.data is! Map;
+      default:
+        return false;
+    }
   }
 
   /// Stamps every request with the stable per-install device id, so the server

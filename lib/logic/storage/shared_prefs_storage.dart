@@ -42,6 +42,12 @@ class StorageKeys {
   static const emojiVibration = 'emoji_vibration';
   static const deviceId = 'device_id';
   static const serverBaseUrl = 'server_base_url';
+
+  /// The server address from Firebase Remote Config (last accepted value).
+  static const remoteServerBaseUrl = 'remote_server_base_url';
+
+  /// Official addresses that were replaced; never a custom override.
+  static const retiredServerUrls = 'retired_server_urls';
   static const favorites = 'favorites';
   static const recentSlugs = 'recent_slugs';
 

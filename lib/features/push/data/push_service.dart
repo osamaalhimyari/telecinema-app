@@ -9,6 +9,7 @@ import 'package:material_ui/material_ui.dart';
 import '/core/auth/auth_session.dart';
 import '/core/network/api_client.dart';
 import '/logic/storage/key_value_storage.dart';
+import 'config_refresh.dart';
 import 'invite_notification.dart';
 
 /// Push notifications (Firebase Cloud Messaging): a room created in one of the
@@ -43,6 +44,9 @@ class PushService extends ChangeNotifier {
   /// A release alert arrived while the app is open (refresh the bell).
   void Function()? onRelease;
 
+  /// A "refresh your settings" push arrived while the app is open.
+  void Function()? onConfigRefresh;
+
   /// App language for the notification text; set at startup.
   String Function() language = () => 'en';
 
@@ -63,6 +67,7 @@ class PushService extends ChangeNotifier {
   void start() {
     if (!supported || _started) return;
     _started = true;
+    _subscribeAll();
     FirebaseMessaging.onMessage.listen(_showForeground);
     FirebaseMessaging.onMessageOpenedApp.listen(_open);
     if (Platform.isAndroid) {
@@ -165,6 +170,20 @@ class PushService extends ChangeNotifier {
       // did not get through.
       await FirebaseMessaging.instance.deleteToken();
     } catch (_) {}
+    // The topic went with the token.
+    _subscribeAll();
+  }
+
+  /// Every install listens on one topic, signed in or not, so the owner can
+  /// reach all of them from the Firebase console.
+  void _subscribeAll() {
+    try {
+      FirebaseMessaging.instance
+          .subscribeToTopic(ConfigRefreshPush.topic)
+          .catchError((Object e) => debugPrint('Topic subscribe failed: $e'));
+    } catch (e) {
+      debugPrint('Topic subscribe failed: $e');
+    }
   }
 
   String? _slug(RemoteMessage m) {
@@ -189,6 +208,7 @@ class PushService extends ChangeNotifier {
   }
 
   void _showForeground(RemoteMessage m) {
+    if (ConfigRefreshPush.matches(m.data)) onConfigRefresh?.call();
     if (InviteNotification.isInvite(m)) {
       InviteNotification.show(m.data);
       return;

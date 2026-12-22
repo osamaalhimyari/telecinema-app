@@ -14,6 +14,10 @@ import 'package:path_provider/path_provider.dart';
 import 'src/rust/frb_generated.dart';
 
 import 'core/app_info.dart';
+import 'core/config/server_config_service.dart';
+import 'core/localization/lang/ar_ar.dart';
+import 'core/localization/lang/en_us.dart';
+import 'core/localization/translation_keys.dart';
 import 'core/constants/app_constants.dart';
 import 'core/localization/app_localizations.dart';
 import 'core/services/crash_reporting.dart';
@@ -125,8 +129,16 @@ Future<void> main() async {
       router.push('/title/${Uri.encodeComponent(type)}/${Uri.encodeComponent(id)}');
       sl<ReleasesCubit>().load();
     })
-    ..onRelease = (() => sl<ReleasesCubit>().load());
+    ..onRelease = (() => sl<ReleasesCubit>().load())
+    // The push carries no settings; they are read from Firebase Remote Config.
+    ..onConfigRefresh = (() => sl<ServerConfigService>().refresh(force: true));
   if (firebaseReady) sl<PushService>().start();
+
+  // Server address from Firebase Remote Config: the saved one is already in
+  // use; this checks for a newer one in the background.
+  sl<ServerConfigService>()
+    ..onCustomServerDown = _tellCustomServerDown
+    ..start();
 
   // Language + theme live on the account too (all devices, push language).
   PreferenceSync(sl<ApiClient>(), sl<AuthCubit>(), sl<LocaleCubit>(), sl<ThemeCubit>()).start();
@@ -152,6 +164,25 @@ Future<void> main() async {
     channel.setSignedIn(signedIn(auth.state));
     auth.stream.map(signedIn).distinct().listen(channel.setSignedIn);
   });
+}
+
+/// The custom server typed in Settings stopped answering while the official
+/// one works: say so, and offer to go back to the official server.
+void _tellCustomServerDown() {
+  final messenger = sl<PushService>().messengerKey.currentState;
+  if (messenger == null) return;
+  final text = sl<LocaleCubit>().state.locale.languageCode == 'ar' ? arAr : enUs;
+  messenger.showSnackBar(
+    SnackBar(
+      behavior: SnackBarBehavior.floating,
+      duration: const Duration(seconds: 12),
+      content: Text(text[TranslationKeys.customServerDown] ?? ''),
+      action: SnackBarAction(
+        label: text[TranslationKeys.customServerUseOfficial] ?? '',
+        onPressed: () => sl<ServerConfigService>().useOfficial(),
+      ),
+    ),
+  );
 }
 
 /// Last-resort screen when startup itself fails. A readable error beats the

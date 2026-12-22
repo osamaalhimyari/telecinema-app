@@ -724,4 +724,6 @@ const Map<String, String> arAr = {
   TranslationKeys.mobyActDownload: 'تنزيل هذا الرابط',
   TranslationKeys.mobyConfirmCreateGroup: 'سيتم إنشاء مجموعة جديدة باسم "{value}".',
   TranslationKeys.mobyConfirmDownload: 'ستفتح التنزيلات وتقرأ هذا الرابط، ثم يبدأ التنزيل.\n{value}',
+  TranslationKeys.customServerDown: 'الخادم المخصص لا يستجيب.',
+  TranslationKeys.customServerUseOfficial: 'استخدام الخادم الرسمي',
 };

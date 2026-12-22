@@ -770,4 +770,6 @@ class TranslationKeys {
   static const mobyActDownload = 'moby_act_download';
   static const mobyConfirmCreateGroup = 'moby_confirm_create_group';
   static const mobyConfirmDownload = 'moby_confirm_download';
+  static const customServerDown = 'custom_server_down';
+  static const customServerUseOfficial = 'custom_server_use_official';
 }

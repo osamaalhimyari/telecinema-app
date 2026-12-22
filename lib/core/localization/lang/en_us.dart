@@ -742,4 +742,6 @@ const Map<String, String> enUs = {
   TranslationKeys.mobyActDownload: 'Download this link',
   TranslationKeys.mobyConfirmCreateGroup: 'A new group named "{value}" will be created.',
   TranslationKeys.mobyConfirmDownload: 'Downloads will open and read this link. The download starts after that.\n{value}',
+  TranslationKeys.customServerDown: 'Your custom server is not responding.',
+  TranslationKeys.customServerUseOfficial: 'Use the official server',
 };
