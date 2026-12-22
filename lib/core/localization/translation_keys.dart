@@ -100,7 +100,18 @@ class TranslationKeys {
   // IMDb ratings dashboard (season/episode ratings on the detail page)
   static const imdbEpisodesTitle = 'imdb_episodes_title';
   static const imdbNotRated = 'imdb_not_rated';
+  static const episodeWatch = 'episode_watch';
+  static const episodeAdd = 'episode_add';
+  static const episodeGetHow = 'episode_get_how';
+  static const episodeMinutes = 'episode_minutes';
+  static const episodeNotAired = 'episode_not_aired';
   static const imdbNoEpisodes = 'imdb_no_episodes';
+  static const imdbCastTitle = 'imdb_cast_title';
+  static const imdbSimilarTitle = 'imdb_similar_title';
+  static const imdbTitlesWith = 'imdb_titles_with';
+  static const imdbNamesAnd = 'imdb_names_and';
+  static const imdbClearFilter = 'imdb_clear_filter';
+  static const imdbNoTitlesFound = 'imdb_no_titles_found';
 
   // TopCinema (isolated direct-download "second way")
   static const topcinemaButton = 'topcinema_button';
@@ -661,6 +672,7 @@ class TranslationKeys {
   static const videoAdded = 'video_added';
   static const needLink = 'need_link';
   static const sourceNotFound = 'source_not_found';
+  static const sourceWhichTitle = 'source_which_title';
   static const sourceUnavailable = 'source_unavailable';
   static const sourceTimeout = 'source_timeout';
   static const sourceNotAvailable = 'source_not_available';

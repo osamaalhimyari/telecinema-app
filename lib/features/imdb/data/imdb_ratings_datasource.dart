@@ -65,6 +65,9 @@ query Eps($id: ID!, $season: [String!]) {
       seasons { number }
       episodes(first: 250, filter: {includeSeasons: $season}) {
         edges { node {
+          id
+          plot { plotText { plainText } }
+          runtime { seconds }
           series { episodeNumber { episodeNumber seasonNumber } }
           titleText { text }
           ratingsSummary { aggregateRating voteCount }
@@ -160,6 +163,9 @@ query Eps($id: ID!, $season: [String!]) {
       votes: _asInt(summary?['voteCount']),
       imageUrl: _sized(image?['url'] as String?),
       airDate: _date(node['releaseDate'] as Map<String, dynamic>?),
+      id: node['id'] as String?,
+      plot: (node['plot']?['plotText']?['plainText'] as String?)?.trim(),
+      runtimeSeconds: _asInt(node['runtime']?['seconds']),
     );
   }
 
@@ -167,7 +173,8 @@ query Eps($id: ID!, $season: [String!]) {
   /// the full-resolution original. Leaves unrecognised formats untouched.
   static String? _sized(String? url) {
     if (url == null) return null;
-    return url.replaceFirst(RegExp(r'@+\._V1_.*?\.jpg$'), '@._V1_QL75_UX500_.jpg');
+    // Only the part after the id is rewritten: an id may end in `@@`.
+    return url.replaceFirst(RegExp(r'\._V1_.*?\.jpg$'), '._V1_QL75_UX500_.jpg');
   }
 
   static DateTime? _date(Map<String, dynamic>? d) {

@@ -10,6 +10,9 @@ class ImdbEpisode extends Equatable {
     this.votes,
     this.imageUrl,
     this.airDate,
+    this.id,
+    this.plot,
+    this.runtimeSeconds,
   });
 
   final int season;
@@ -28,6 +31,15 @@ class ImdbEpisode extends Equatable {
   /// Air date, or null when unknown / unannounced.
   final DateTime? airDate;
 
+  /// The episode's own IMDb id (`tt…`), or null.
+  final String? id;
+
+  /// Short plot summary, or null.
+  final String? plot;
+
+  /// Running time in seconds, or null when IMDb has none.
+  final int? runtimeSeconds;
+
   @override
-  List<Object?> get props => [season, episode, title, rating, votes, imageUrl, airDate];
+  List<Object?> get props => [season, episode, title, rating, votes, imageUrl, airDate, id, plot, runtimeSeconds];
 }
