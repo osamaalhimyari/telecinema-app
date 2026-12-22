@@ -54,7 +54,7 @@ class _Site implements TopcinemaRemoteDataSource {
   ];
 
   @override
-  Future<TopcinemaSeries> series({String? name, String? url, String? host}) async {
+  Future<TopcinemaSeries> series({String? name, String? url, String? host, String? year, bool choose = false}) async {
     calls.add(url ?? '$name@$host');
     if (url != null) return _page(int.parse(url.substring(1)));
     if (host == downHost) throw const ServerException('topcinema_unavailable');
@@ -68,7 +68,7 @@ class _Site implements TopcinemaRemoteDataSource {
   ];
 
   @override
-  Future<List<TopcinemaSource>> resolveMovie(String title, {String? host}) async => const [];
+  Future<List<TopcinemaSource>> resolveMovie(String title, {String? host, String? year, bool choose = false}) async => const [];
 }
 
 void main() {

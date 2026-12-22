@@ -3,6 +3,7 @@ import 'dart:convert';
 import '/core/errors/exceptions.dart';
 import '/logic/storage/key_value_storage.dart';
 import '/logic/storage/shared_prefs_storage.dart';
+import '../domain/entities/topcinema_candidate.dart';
 import '../domain/entities/topcinema_series.dart';
 import '../domain/entities/topcinema_source.dart';
 import 'datasources/topcinema_remote_datasource.dart';
@@ -23,6 +24,10 @@ class NextEpisodeFound {
 /// The name and mirror that found a show are remembered on this phone per
 /// IMDB id (by the normal picker and by this class). Without them, the show's
 /// name taken from the video's name is tried on every mirror.
+///
+/// There is no screen here to choose a show on, so a name is used only when
+/// the site has one show that certainly is it; a name that could be several
+/// shows counts as not found, rather than adding another show's episode.
 class TopcinemaNextEpisode {
   TopcinemaNextEpisode(this._datasource, this._storage);
 
@@ -83,7 +88,10 @@ class TopcinemaNextEpisode {
         tried.add(host);
         final TopcinemaSeries series;
         try {
-          series = await _datasource.series(name: name, host: host);
+          series = await _datasource.series(name: name, host: host, choose: true);
+        } on TopcinemaChoiceNeeded {
+          // Several shows could be meant: not found under this name.
+          continue;
         } catch (e) {
           // Not on this mirror, or the mirror failed: try the next one.
           if (e is! ServerException || e.message != 'topcinema_not_found') unreachable = true;

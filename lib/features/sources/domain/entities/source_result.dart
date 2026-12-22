@@ -71,7 +71,8 @@ class SourceResult {
 }
 
 /// `episodes` answer: seasons / episodes, or [results] when the input already
-/// pointed at one episode.
+/// pointed at one episode, or [candidates] when the source is not sure which
+/// show is meant (only when the query had `choose: true`).
 class SourceEpisodes {
   const SourceEpisodes({
     required this.seasons,
@@ -79,6 +80,7 @@ class SourceEpisodes {
     this.season,
     this.name,
     this.results,
+    this.candidates = const [],
   });
 
   final List<SourceSeason> seasons;
@@ -86,6 +88,21 @@ class SourceEpisodes {
   final int? season;
   final String? name;
   final List<SourceResult>? results;
+
+  /// The shows to choose from, best first. Ask `episodes` again with
+  /// `seasonRef: candidate.ref` for the picked one.
+  final List<SourceCandidate> candidates;
+}
+
+/// One show a source offers when it is not sure which one is meant.
+class SourceCandidate {
+  const SourceCandidate({required this.title, required this.ref});
+
+  /// For the user, e.g. `Dune (2021)`.
+  final String title;
+
+  /// Opaque: sent back as `seasonRef`.
+  final Object ref;
 }
 
 class SourceSeason {

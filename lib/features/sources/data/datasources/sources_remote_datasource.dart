@@ -77,6 +77,12 @@ class SourcesRemoteDataSourceImpl implements SourcesRemoteDataSource {
       season: (d['season'] as num?)?.toInt(),
       name: d['name']?.toString(),
       results: d['results'] is List ? _results(d['results'], key, 'episodes', query) : null,
+      candidates: [
+        if (d['candidates'] is List)
+          for (final m in (d['candidates'] as List).whereType<Map>())
+            if (m['ref'] != null && (m['title'] ?? '').toString().isNotEmpty)
+              SourceCandidate(title: m['title'].toString(), ref: m['ref'] as Object),
+      ],
     );
   }
 

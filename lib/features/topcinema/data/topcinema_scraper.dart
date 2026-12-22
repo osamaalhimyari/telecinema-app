@@ -3,7 +3,9 @@ import 'dart:async';
 import 'package:http/http.dart' as http;
 
 import '/core/errors/exceptions.dart';
+import '../domain/entities/topcinema_candidate.dart';
 import '../domain/entities/topcinema_series.dart';
+import 'topcinema_match.dart';
 
 /// ISOLATED on-device topcinema scraper — the DISCOVERY half of the feature.
 ///
@@ -25,6 +27,11 @@ import '../domain/entities/topcinema_series.dart';
 ///
 /// Throws [ServerException] with a stable key (`topcinema_not_found` /
 /// `topcinema_unavailable`) so the UI can translate it.
+///
+/// A search by name that is not sure which title is meant (the same name with
+/// another year, or only titles that share its words) throws
+/// [TopcinemaChoiceNeeded] with the candidates, best first, instead of taking
+/// the first hit — see [rankTopcinemaPages] for the rule.
 class TopcinemaScraper {
   TopcinemaScraper([http.Client? client]) : _client = client ?? http.Client();
 
@@ -62,70 +69,71 @@ class TopcinemaScraper {
     return parts.length <= 2 ? parts.join('.') : parts.sublist(parts.length - 2).join('.');
   }
 
-  /// Arabic season ordinals as they appear in the url (الموسم الاول … العاشر).
-  static const _ordinals = [
-    '', 'الاول', 'الثاني', 'الثالث', 'الرابع', 'الخامس',
-    'السادس', 'السابع', 'الثامن', 'التاسع', 'العاشر',
-  ];
+  static const _ordinals = topcinemaOrdinals;
 
   // ---- public API --------------------------------------------------------
 
   /// Opens a series by editable [name] (its url slug) on the mirror the viewer
-  /// picked. Tries the canonical season-one page, then the base series page,
-  /// then search. Returns the seasons list + that page's episodes.
+  /// picked. Looks at the canonical season-one page, the base series page and
+  /// the site's search, and opens the one title that is certainly meant
+  /// ([year], when known, tells two shows with one name apart). Returns the
+  /// seasons list + that page's episodes.
+  ///
+  /// Not sure which show → throws [TopcinemaChoiceNeeded]; open the picked one
+  /// with [seasonPage] (`candidate.url`).
   ///
   /// The search is pinned to [host] with no failover to other mirrors: they
   /// carry overlapping but not identical catalogues, so a miss here is a real
   /// miss rather than a reason to quietly search a different one.
-  Future<TopcinemaSeries> seriesByName(String name, {required String host}) async {
+  Future<TopcinemaSeries> seriesByName(String name, {required String host, String? year}) async {
     final slug = _slugify(name);
-    final series = await _seriesByNameOn(host, slug);
-    if (series == null) throw const ServerException('topcinema_not_found');
-    return series;
-  }
+    // The search always runs: only it shows whether another show has the name.
+    final searchP = _search(host, slug);
 
-  /// One mirror's attempt at [seriesByName]. Returns null when this host has no
-  /// match.
-  Future<TopcinemaSeries?> _seriesByNameOn(String base, String slug) async {
-    final candidates = [
-      '$base/series/${Uri.encodeComponent('مسلسل-$slug-الموسم-الاول-مترجم')}/',
-      '$base/series/${Uri.encodeComponent('مسلسل-$slug-مترجم')}/',
-    ];
-    for (final url in candidates) {
+    final pages = <({String raw, String dec})>[];
+    TopcinemaSeries? guessed;
+    for (final url in [
+      '$host/series/${Uri.encodeComponent('مسلسل-$slug-الموسم-الاول-مترجم')}/',
+      '$host/series/${Uri.encodeComponent('مسلسل-$slug-مترجم')}/',
+    ]) {
       final html = await _get(url);
-      if (html != null && _looksLikeSeries(url, html, slug)) {
-        return _parseSeries(url, html);
+      if (html == null || !_looksLikeSeries(url, html, slug)) continue;
+      guessed = _tryParseSeries(url, html);
+      if (guessed != null) {
+        pages.add((raw: url, dec: Uri.decodeFull(url)));
+        break;
       }
     }
-    // Search fallback. A hit is only taken when its url actually mentions what
-    // was searched for: the site answers an unmatched query with generic
-    // homepage content rather than an empty page, so accepting the first
-    // series link on it would confidently return a completely unrelated show.
-    //
-    // `contains` rather than a slug equality check because titles are often
-    // slugged with an Arabic name in front of the English one
-    // (`مسلسل-فخ-الفئران-mousetrap-مترجم`), which no constructed url can guess.
-    final results = await _get('$base/?s=${Uri.encodeQueryComponent(slug.replaceAll('-', ' '))}');
-    if (results == null) return null;
+    final searched = await searchP;
+    pages.addAll(searched.links);
 
-    final series = _links(results, base).where((l) =>
-        l.dec.contains('/series/') && l.dec.contains('مسلسل-') && l.dec.contains(slug));
-    for (final l in series) {
-      final html = await _get(l.raw);
-      final parsed = html == null ? null : _tryParseSeries(l.raw, html);
+    final ranked = rankTopcinemaPages(pages, series: true, want: slug, year: year);
+    if (ranked.list.isEmpty) throw searched.error ?? const ServerException('topcinema_not_found');
+    final certain = ranked.certain;
+    if (certain == null) {
+      throw TopcinemaChoiceNeeded([
+        for (final g in ranked.list)
+          TopcinemaCandidate(title: g.title, url: topcinemaSeriesUrls(g, host).first, isSeries: true),
+      ]);
+    }
+    if (guessed != null && certain.slug == slug) return guessed;
+    for (final url in topcinemaSeriesUrls(certain, host)) {
+      final html = await _get(url);
+      final parsed = html == null ? null : _tryParseSeries(url, html);
       if (parsed != null) return parsed;
     }
+    throw const ServerException('topcinema_not_found');
+  }
 
-    // Last resort: an episode result for this title → its slug → season page.
-    final ep = _links(results, base).firstWhereOrNull((l) =>
-        l.dec.contains('الحلقة') && l.dec.contains('مسلسل-') && l.dec.contains(slug));
-    final epSlug = ep == null ? null : _slugOf(ep.dec);
-    if (epSlug != null) {
-      final url = '$base/series/${Uri.encodeComponent('مسلسل-$epSlug-الموسم-الاول-مترجم')}/';
-      final html = await _get(url);
-      if (html != null) return _tryParseSeries(url, html);
+  /// The site's search for a name. It never throws: a guess may still find the
+  /// title when the search is down ([error] is then what went wrong).
+  Future<({List<({String raw, String dec})> links, ServerException? error})> _search(String host, String slug) async {
+    try {
+      final html = await _get('$host/?s=${Uri.encodeQueryComponent(slug.replaceAll('-', ' '))}');
+      return (links: html == null ? const <({String raw, String dec})>[] : _links(html, host), error: null);
+    } on ServerException catch (e) {
+      return (links: const <({String raw, String dec})>[], error: e);
     }
-    return null;
   }
 
   /// [_parseSeries], returning null instead of throwing when a page yields
@@ -147,23 +155,64 @@ class TopcinemaScraper {
   }
 
   /// Locates a movie by editable [name] slug on the mirror the viewer picked,
-  /// returning the candidate page urls to hand to the server, best guess first.
+  /// returning the page urls to hand to the server, best first.
   ///
-  /// A list rather than a single url because the canonical `فيلم-<slug>-مترجم`
-  /// guess and the search hit are both plausible and neither can be confirmed
-  /// without doing the resolve — which only the server can do. The caller tries
-  /// them in order.
-  Future<List<String>> moviePages(String name, {required String host}) async {
+  /// The canonical guesses that exist (`فيلم-<slug>[-<year>]-مترجم[-اون-لاين]`)
+  /// and the search hits are ranked together; the pages returned are the one
+  /// title that is certainly meant ([year], when known, tells a film from its
+  /// remake). A list because the same film can have two page addresses, and
+  /// only the server can tell which one resolves; the caller tries them in order.
+  ///
+  /// Not sure which film → throws [TopcinemaChoiceNeeded]; resolve the picked
+  /// `candidate.url` like any page.
+  Future<List<String>> moviePages(String name, {required String host, String? year}) async {
     final slug = _slugify(name);
-    final candidates = ['$host/${Uri.encodeComponent('فيلم-$slug-مترجم')}/'];
+    final y = year != null && RegExp(r'^\d{4}$').hasMatch(year) && !slug.endsWith('-$year') ? year : null;
+    final searchP = _search(host, slug);
 
-    final results = await _get('$host/?s=${Uri.encodeQueryComponent(slug.replaceAll('-', ' '))}');
-    if (results != null) {
-      final film = _links(results, host)
-          .firstWhereOrNull((l) => l.dec.contains('فيلم-') && !l.dec.contains('الحلقة'));
-      if (film != null && !candidates.contains(film.raw)) candidates.add(film.raw);
+    final guesses = [
+      if (y != null) 'فيلم-$slug-$y-مترجم-اون-لاين',
+      'فيلم-$slug-مترجم-اون-لاين',
+      if (y != null) 'فيلم-$slug-$y-مترجم',
+      'فيلم-$slug-مترجم',
+    ].map((g) => '$host/${Uri.encodeComponent(g)}/').toList();
+    final exists = await Future.wait(guesses.map((u) async {
+      try {
+        return await _get(u) != null;
+      } on ServerException {
+        return false;
+      }
+    }));
+
+    // A guess that exists is a candidate like any search hit.
+    final searched = await searchP;
+    final ranked = rankTopcinemaPages(
+      [
+        for (final (i, u) in guesses.indexed)
+          if (exists[i]) (raw: u, dec: Uri.decodeFull(u)),
+        ...searched.links,
+      ],
+      series: false,
+      want: slug,
+      year: year,
+    );
+    if (ranked.list.isEmpty) {
+      if (searched.error != null) throw searched.error!;
+      return [guesses.last];
     }
-    return candidates;
+    final certain = ranked.certain;
+    if (certain == null) {
+      throw TopcinemaChoiceNeeded([
+        for (final g in ranked.list) TopcinemaCandidate(title: g.title, url: g.urls.first, isSeries: false),
+      ]);
+    }
+    // The certain page, then the other pages with exactly this title and no
+    // year to tell them apart.
+    return [
+      ...certain.urls,
+      for (final g in ranked.list)
+        if (!identical(g, certain) && g.fit == 2) ...g.urls,
+    ];
   }
 
   // ---- parsing -----------------------------------------------------------
@@ -278,13 +327,4 @@ class TopcinemaScraper {
       .toLowerCase()
       .replaceAll(RegExp("['’`]"), '')
       .replaceAll(RegExp(r'\s+'), '-');
-}
-
-extension _FirstWhereOrNull<E> on Iterable<E> {
-  E? firstWhereOrNull(bool Function(E) test) {
-    for (final e in this) {
-      if (test(e)) return e;
-    }
-    return null;
-  }
 }
