@@ -5,6 +5,7 @@ import '/core/app_info.dart';
 import '/core/config/app_config.dart';
 import '/core/extensions/context_extensions.dart';
 import '/core/localization/translation_keys.dart';
+import '/features/emojis/domain/services/reaction_haptics.dart';
 import '/features/memes/presentation/pages/meme_library_page.dart';
 import '/features/push/data/push_service.dart';
 import '/features/quick_messages/presentation/quick_messages_ui.dart';
@@ -151,6 +152,14 @@ class _SettingsSheetView extends StatelessWidget {
                 ),
               ),
             ),
+          _RowTile(
+            icon: Icons.vibration_rounded,
+            label: context.tr(TranslationKeys.emojiVibration),
+            trailing: ValueListenableBuilder<bool>(
+              valueListenable: sl<ReactionHaptics>().enabled,
+              builder: (context, on, _) => Switch(value: on, onChanged: sl<ReactionHaptics>().setEnabled),
+            ),
+          ),
           _RowTile(
             icon: Icons.bolt_rounded,
             label: context.tr(TranslationKeys.quickMessages),

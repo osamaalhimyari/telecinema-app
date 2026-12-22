@@ -1,6 +1,6 @@
 import 'dart:async';
 
-import 'package:flutter/foundation.dart' show defaultTargetPlatform, kIsWeb, TargetPlatform;
+import 'package:flutter/foundation.dart' show defaultTargetPlatform, kIsWeb, TargetPlatform, ValueNotifier;
 import 'package:flutter/services.dart' show HapticFeedback, MethodChannel;
 
 import '../entities/emoji_catalog.dart';
@@ -16,6 +16,26 @@ import '../entities/emoji_catalog.dart';
 /// phone, needs the VIBRATE permission). Elsewhere, or if that call fails, it
 /// falls back to the view's haptic feedback, a harmless no-op on web/desktop.
 class ReactionHaptics {
+  /// [enabled] is the user's choice from Settings ("Vibrate on emojis");
+  /// [onEnabledChanged] saves it.
+  ReactionHaptics({bool enabled = true, this.onEnabledChanged}) : enabled = ValueNotifier(enabled);
+
+  /// Off: no emoji vibrates, sent or received. Settings listens to it.
+  final ValueNotifier<bool> enabled;
+  final void Function(bool enabled)? onEnabledChanged;
+
+  void setEnabled(bool value) {
+    if (enabled.value == value) return;
+    enabled.value = value;
+    if (!value) {
+      for (final t in _pending) {
+        t.cancel();
+      }
+      _pending.clear();
+    }
+    onEnabledChanged?.call(value);
+  }
+
   EmojiCatalog? _catalog;
 
   /// Patterns currently mid-playback. Reactions overlap by design (a room full
@@ -34,6 +54,7 @@ class ReactionHaptics {
   /// Fires [emoji]'s vibration, if it has one. Silent for an unknown emoji, one
   /// with no pattern assigned, or one whose pattern is currently muted.
   void play(String emoji) {
+    if (!enabled.value) return;
     final pattern = _catalog?.patternFor(emoji);
     if (pattern == null) return;
     if (_pending.length >= _maxConcurrent) return;

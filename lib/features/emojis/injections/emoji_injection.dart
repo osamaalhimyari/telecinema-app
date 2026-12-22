@@ -1,3 +1,4 @@
+import '/logic/storage/shared_prefs_storage.dart';
 import 'package:get_it/get_it.dart';
 
 import '/core/network/api_client.dart';
@@ -26,7 +27,12 @@ Future<void> injectEmojiSingletons(GetIt sl) async {
     () => EmojiRepositoryImpl(sl<EmojiRemoteDataSource>(), sl<EmojiLocalDataSource>()),
   );
 
-  sl.registerLazySingleton<ReactionHaptics>(() => ReactionHaptics());
+  sl.registerLazySingleton<ReactionHaptics>(
+    () => ReactionHaptics(
+      enabled: sl<KeyValueStorage>().getBool(StorageKeys.emojiVibration) ?? true,
+      onEnabledChanged: (on) => sl<KeyValueStorage>().setBool(StorageKeys.emojiVibration, on),
+    ),
+  );
 
   sl.registerLazySingleton<EmojiCatalogCubit>(
     () => EmojiCatalogCubit(sl<EmojiRepository>(), sl<ReactionHaptics>(), sl<SocketCubit>()),

@@ -37,6 +37,9 @@ class SharedPrefsStorage implements KeyValueStorage {
 class StorageKeys {
   StorageKeys._();
   static const displayName = 'display_name';
+
+  /// Settings → "Vibrate on emojis" (missing = on).
+  static const emojiVibration = 'emoji_vibration';
   static const deviceId = 'device_id';
   static const serverBaseUrl = 'server_base_url';
   static const favorites = 'favorites';
