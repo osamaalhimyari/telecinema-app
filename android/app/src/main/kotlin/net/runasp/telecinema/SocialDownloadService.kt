@@ -63,6 +63,7 @@ object SocialStore {
         val item = JSONObject(job.toString())
         item.remove("progress")
         item.remove("waiting")
+        item.remove("stage")
         save(context, item.put("status", "failed").put("error", error))
     }
 
@@ -151,7 +152,7 @@ class SocialDownloadService : Service() {
 
         private const val LIMIT_ID = 7699
 
-        /** Waiting and running downloads: id → job (with "progress" and "waiting"). Two run at a time. */
+        /** Waiting and running downloads: id → job (with "progress", "waiting" and "stage"). Two run at a time. */
         val active = ConcurrentHashMap<String, JSONObject>()
 
         /**
@@ -164,7 +165,7 @@ class SocialDownloadService : Service() {
             for (job in jobs) {
                 val id = job.optString("id")
                 if (id.isEmpty() || active.containsKey(id)) continue
-                for (key in listOf("path", "size", "status", "error", "progress", "kind", "waiting")) job.remove(key)
+                for (key in listOf("path", "size", "status", "error", "progress", "kind", "waiting", "stage")) job.remove(key)
                 for (key in listOf("title", "site", "thumbnail")) if (!job.has(key)) job.put(key, "")
                 SocialStore.save(context, job.put("status", "queued"))
                 ids.add(id)
@@ -225,6 +226,7 @@ class SocialDownloadService : Service() {
                     job.remove("status")
                     job.put("progress", 0.0)
                     job.put("waiting", true)
+                    job.put("stage", "")
                     active[job.getString("id")] = job
                     SocialBus.send(mapOf("id" to job.getString("id"), "started" to true, "job" to job.toString()))
                     pool.execute { run(job) }
@@ -285,8 +287,12 @@ class SocialDownloadService : Service() {
             }
             if (SocialStore.overLimit(this, quality.optLong("bytes", 0))) throw IllegalStateException(SocialStore.LIMIT_ERROR)
             val file = SocialEngine.download(
-                this, id, job.getString("url"), quality, SocialStore.dir(this),
+                this, id, job.getString("url"), quality, SocialStore.dir(this), job.optString("title"),
                 { canceled.contains(id) },
+                { stage ->
+                    job.put("stage", stage)
+                    main.post { refresh(force = true) }
+                },
             ) { p ->
                 job.put("progress", p.toDouble())
                 SocialBus.send(mapOf("id" to id, "progress" to p.toDouble()))
@@ -299,6 +305,7 @@ class SocialDownloadService : Service() {
             val item = JSONObject(job.toString())
             item.remove("progress")
             item.remove("waiting")
+            item.remove("stage")
             item.put("status", "done")
             item.put("path", file.absolutePath)
             item.put("size", file.length())
@@ -364,7 +371,13 @@ class SocialDownloadService : Service() {
             .setContentTitle(
                 if (jobs.size > 1) getString(R.string.dl_many, jobs.size) else first?.optString("title") ?: getString(R.string.dl_channel)
             )
-            .setContentText(if (first == null) getString(R.string.dl_starting) else "$pct%")
+            .setContentText(
+                when {
+                    first == null -> getString(R.string.dl_starting)
+                    first.optString("stage") == "mp3" -> getString(R.string.dl_converting, pct)
+                    else -> "$pct%"
+                }
+            )
             .setProgress(100, pct, first == null || pct <= 0)
         if (first != null && jobs.size == 1) {
             val cancel = PendingIntent.getService(

@@ -29,4 +29,5 @@
     <string name="dl_up_to">Up to %1$s</string>
     <string name="dl_started_many">Downloading %1$d files… see the notification</string>
     <string name="dl_err_limit">Storage limit reached — delete some downloads or raise the limit.</string>
+    <string name="dl_converting">Converting to MP3… %1$d%%</string>
 </resources>

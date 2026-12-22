@@ -21,8 +21,8 @@ import kotlin.math.roundToLong
  * Joining a video with its sound, or turning sound into MP3, needs ffmpeg. The
  * bundled ffmpeg is built for 4 KB memory pages and phones with 16 KB pages
  * refuse to load it, so there video + sound are joined with Android's own
- * MediaMuxer ([Mux]) and the sound of a video is taken out the same way;
- * only MP3 is missing.
+ * MediaMuxer ([Mux]), the sound of a video is taken out the same way, and
+ * MP3 is made by Android's decoder + LAME ([Mp3]) — all on the phone.
  */
 object SocialEngine {
     private val setupLock = Any()
@@ -142,7 +142,7 @@ object SocialEngine {
     /** One choice for every video of a playlist: the best audio, or the best video up to a height. */
     private fun autoQualities(): JSONArray {
         val out = JSONArray()
-        if (ffmpeg) out.put(q("audio", "auto", "", 0).put("mp3", true))
+        out.put(q("audio", "auto", "", 0).put("mp3", true))
         out.put(q("audio", "auto", "", 0))
         for (h in listOf(0, 1080, 720, 480, 360)) out.put(q("video", "auto", "", 0).put("height", h))
         return out
@@ -189,6 +189,7 @@ object SocialEngine {
         val acodec: String? = if (o.isNull("acodec")) null else o.optString("acodec").ifEmpty { null }
         val abr: Double = o.optDouble("abr", 0.0).let { if (it.isNaN()) 0.0 else it }
         val tbr: Double = o.optDouble("tbr", 0.0).let { if (it.isNaN()) 0.0 else it }
+        val channels: Int = o.optInt("audio_channels", 0)
         val size: Long = when {
             o.has("filesize") && !o.isNull("filesize") -> o.optLong("filesize")
             o.has("filesize_approx") && !o.isNull("filesize_approx") -> o.optLong("filesize_approx")
@@ -225,6 +226,19 @@ object SocialEngine {
         val bestAudio = audio.firstOrNull()
         if (ffmpeg && formats.any { it.hasAudio }) {
             out.put(q("audio", "mp3", "ba/b", bestAudio?.let { guess(it, duration) } ?: 0).put("mp3", true))
+        } else if (!ffmpeg) {
+            // No ffmpeg: the sound is downloaded as it is (stereo M4A first — every
+            // phone decodes it, and MP3 is stereo anyway — else the best, else the
+            // smallest file with picture and sound) and turned into MP3 on the
+            // phone ([Mp3]).
+            val stereo = audio.filter { it.channels <= 2 }
+            val source = stereo.firstOrNull { it.ext == "m4a" } ?: stereo.firstOrNull()
+                ?: audio.firstOrNull { it.ext == "m4a" } ?: bestAudio
+                ?: formats.filter { it.hasVideo && it.hasAudio && it.acodec != null }.minByOrNull { it.height }
+            if (source != null) {
+                val bytes = if (duration > 0) (duration * Mp3.KBPS * 125).roundToLong() else 0L
+                out.put(q("audio", "mp3x", source.id, bytes).put("mp3", true))
+            }
         }
         val levels = LinkedHashMap<Int, F>()
         for (f in audio) {
@@ -290,6 +304,8 @@ object SocialEngine {
     /**
      * Downloads [quality] of [url] into [dir] as `dl-<id>.<ext>` and returns
      * the file. Removes every partial file when it fails or is canceled.
+     * [title] goes into an MP3's tag; [onStage] is told "mp3" when the
+     * download is over and the conversion to MP3 starts.
      */
     fun download(
         context: Context,
@@ -297,7 +313,9 @@ object SocialEngine {
         url: String,
         quality: JSONObject,
         dir: File,
+        title: String,
         isCanceled: () -> Boolean,
+        onStage: (String) -> Unit,
         onProgress: (Float) -> Unit,
     ): File {
         val prefix = "dl-" + id.replace(Regex("[^A-Za-z0-9_-]"), "")
@@ -320,6 +338,15 @@ object SocialEngine {
                     val src = fetch(id, url, format, File(dir, "$prefix.s.%(ext)s"), emptyList()) { onProgress(it * 0.95f) }
                     val out = File(dir, "$prefix.m4a")
                     Mux.copy(listOf(src to "audio/"), out)
+                    src.delete()
+                    return out
+                }
+                "mp3x" -> {
+                    val src = fetch(id, url, format, File(dir, "$prefix.s.%(ext)s"), emptyList()) { onProgress(it * 0.6f) }
+                    if (isCanceled()) throw YoutubeDL.CanceledException()
+                    onStage("mp3")
+                    val out = File(dir, "$prefix.mp3")
+                    Mp3.encode(src, out, title, isCanceled) { onProgress(60f + it * 0.4f) }
                     src.delete()
                     return out
                 }

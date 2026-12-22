@@ -99,6 +99,9 @@ dependencies {
     // and make MP3. The fork the open-source Seal app uses.
     implementation("io.github.junkfood02.youtubedl-android:library:0.18.1")
     implementation("io.github.junkfood02.youtubedl-android:ffmpeg:0.18.1")
+    // MP3 on phones where that ffmpeg can't run (16 KB memory pages): LAME's
+    // Java port, LGPL 2.1+, used unchanged (Mp3.kt).
+    implementation("de.sciss:jump3r:1.0.5")
 }
 
 flutter {
