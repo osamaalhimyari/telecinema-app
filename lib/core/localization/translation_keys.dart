@@ -760,4 +760,14 @@ class TranslationKeys {
   static const socialDlNoLimit = 'social_dl_no_limit';
   static const socialDlStorageNote = 'social_dl_storage_note';
   static const socialDlPreparing = 'social_dl_preparing';
+
+  // Moby helper
+  static const mobyHelper = 'moby_helper';
+  static const mobyHelperHint = 'moby_helper_hint';
+  static const mobyActOpen = 'moby_act_open';
+  static const mobyActSearch = 'moby_act_search';
+  static const mobyActCreateGroup = 'moby_act_create_group';
+  static const mobyActDownload = 'moby_act_download';
+  static const mobyConfirmCreateGroup = 'moby_confirm_create_group';
+  static const mobyConfirmDownload = 'moby_confirm_download';
 }

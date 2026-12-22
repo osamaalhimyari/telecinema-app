@@ -16,6 +16,7 @@ import '/features/browse/domain/usecases/search_catalog_usecase.dart';
 import '/features/cinema/data/datasources/cinema_remote_datasource.dart';
 import '/features/cinema/domain/entities/cinema_item.dart';
 import '../../data/genre_map.dart';
+import 'browse_search_request.dart';
 import 'discover_state.dart';
 
 /// Drives the unified Browse grid — one feed that fans out to BOTH the Cinemeta
@@ -35,8 +36,28 @@ class DiscoverCubit extends Cubit<DiscoverState> {
     this._cinema,
     this._locale, {
     Moby? moby,
+    BrowseSearchRequest? searchRequest,
   }) : _moby = moby,
-       super(const DiscoverState());
+       _searchRequest = searchRequest,
+       super(const DiscoverState()) {
+    // A title handed over before the tab was opened: the first load searches it.
+    final title = _searchRequest?.take();
+    if (title != null) {
+      searchController.text = title;
+      emit(state.copyWith(query: title));
+    }
+    _searchRequest?.addListener(_onSearchRequest);
+  }
+
+  /// Titles handed over from elsewhere in the app (Moby's "search Browse").
+  final BrowseSearchRequest? _searchRequest;
+
+  void _onSearchRequest() {
+    final title = _searchRequest?.take();
+    if (title == null || isClosed) return;
+    searchController.text = title;
+    submit(title);
+  }
 
   /// The assistant behind long requests; null turns that off (plain search).
   final Moby? _moby;
@@ -394,6 +415,7 @@ class DiscoverCubit extends Cubit<DiscoverState> {
 
   @override
   Future<void> close() {
+    _searchRequest?.removeListener(_onSearchRequest);
     _debounce?.cancel();
     scrollController.dispose();
     searchController.dispose();

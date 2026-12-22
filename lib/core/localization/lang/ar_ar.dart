@@ -714,4 +714,14 @@ const Map<String, String> arAr = {
   TranslationKeys.subtitleSaveFile: 'حفظ ملف الترجمة',
   TranslationKeys.subtitleSaved: 'تم حفظ الترجمة.',
   TranslationKeys.subtitleSaveFailed: 'تعذّر حفظ الترجمة.',
+
+  // Moby helper
+  TranslationKeys.mobyHelper: 'اسأل Moby',
+  TranslationKeys.mobyHelperHint: 'أين أجد شيئاً؟ ماذا تريد أن تفعل؟',
+  TranslationKeys.mobyActOpen: 'فتح {name}',
+  TranslationKeys.mobyActSearch: 'ابحث في استكشاف عن "{value}"',
+  TranslationKeys.mobyActCreateGroup: 'إنشاء مجموعة "{value}"',
+  TranslationKeys.mobyActDownload: 'تنزيل هذا الرابط',
+  TranslationKeys.mobyConfirmCreateGroup: 'سيتم إنشاء مجموعة جديدة باسم "{value}".',
+  TranslationKeys.mobyConfirmDownload: 'ستفتح التنزيلات وتقرأ هذا الرابط، ثم يبدأ التنزيل.\n{value}',
 };

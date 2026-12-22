@@ -7,6 +7,7 @@ import '/core/errors/exceptions.dart';
 import '/core/extensions/context_extensions.dart';
 import '/core/localization/translation_keys.dart';
 import '/core/shared/status_view.dart';
+import '/features/ai/presentation/moby_helper.dart';
 import '/features/app_update/presentation/widgets/update_button.dart';
 import '/features/cache/data/cache_manager.dart';
 import '/features/operations/presentation/widgets/operations_button.dart';
@@ -78,6 +79,7 @@ class GroupsPage extends StatelessWidget {
               _MenuAction.downloads => context.pushNamed(RoutesNames.downloads),
               _MenuAction.publicGroups => context.pushNamed(RoutesNames.publicGroups),
               _MenuAction.join => _join(context),
+              _MenuAction.moby => askMoby(context),
               _MenuAction.settings => SettingsSheet.show(context),
             },
             itemBuilder: (context) => [
@@ -87,6 +89,7 @@ class GroupsPage extends StatelessWidget {
               _menuItem(context, _MenuAction.downloads, Icons.download_rounded, TranslationKeys.socialDownloads),
               _menuItem(context, _MenuAction.publicGroups, Icons.public_rounded, TranslationKeys.publicGroups),
               _menuItem(context, _MenuAction.join, Icons.group_add_outlined, TranslationKeys.joinGroup),
+              _menuItem(context, _MenuAction.moby, Icons.auto_awesome_rounded, TranslationKeys.mobyHelper),
               _menuItem(context, _MenuAction.settings, Icons.settings_outlined, TranslationKeys.settings),
             ],
           ),
@@ -218,7 +221,7 @@ class _GroupTile extends StatelessWidget {
   }
 }
 
-enum _MenuAction { tv, cached, downloads, publicGroups, join, settings }
+enum _MenuAction { tv, cached, downloads, publicGroups, join, settings, moby }
 
 PopupMenuItem<_MenuAction> _menuItem(BuildContext context, _MenuAction value, IconData icon, String labelKey) {
   return PopupMenuItem<_MenuAction>(
