@@ -48,6 +48,12 @@ class _Source implements RemoteConfigSource {
     return values;
   }
 
+  /// What the phone already holds when a fetch fails.
+  Map<String, String> onPhone = {};
+
+  @override
+  Future<Map<String, String>> current() async => onPhone;
+
   @override
   Future<Map<String, String>> activate() async => values;
 
@@ -65,17 +71,24 @@ void main() {
   late List<String> probed;
   late DateTime clock;
 
-  ServerConfigService service({String? debugServer}) => ServerConfigService(
-    storage: storage,
-    source: source,
-    probe: (url) async {
-      probed.add(url);
-      return alive.contains(url);
-    },
-    builtIn: _builtIn,
-    debugServer: debugServer,
-    now: () => clock,
-  );
+  final made = <ServerConfigService>[];
+
+  ServerConfigService service({String? debugServer, Duration retry = const Duration(minutes: 1)}) {
+    final s = ServerConfigService(
+      storage: storage,
+      source: source,
+      probe: (url) async {
+        probed.add(url);
+        return alive.contains(url);
+      },
+      builtIn: _builtIn,
+      debugServer: debugServer,
+      now: () => clock,
+      pendingRetryDelay: retry,
+    );
+    made.add(s);
+    return s;
+  }
 
   setUp(() {
     storage = _Storage();
@@ -86,7 +99,13 @@ void main() {
     AppConfig.baseUrl = _builtIn;
   });
 
-  tearDown(() => AppConfig.baseUrl = AppConfig.defaultBaseUrl);
+  tearDown(() async {
+    for (final s in made) {
+      await s.dispose();
+    }
+    made.clear();
+    AppConfig.baseUrl = AppConfig.defaultBaseUrl;
+  });
 
   group('address check (Remote Config values)', () {
     test('accepts plain https hosts and gives the plain form', () {
@@ -360,15 +379,64 @@ void main() {
       expect(AppConfig.baseUrl, 'https://new.example.com');
     });
 
-    test('a new address that is not up yet is tried again soon', () async {
+    test('a new address that is not up yet is asked again, without a new fetch', () async {
       final s = service();
       await s.applySaved();
       alive.remove('https://new.example.com');
       source.values = {_key: 'https://new.example.com'};
       expect(await s.recover(), isFalse);
+      // Too soon: neither a fetch nor a second question.
+      expect(await s.recover(), isFalse);
+      expect(probed.length, 1);
+      clock = clock.add(const Duration(seconds: 31));
+      expect(await s.recover(), isFalse);
+      expect(probed.length, 2);
       alive.add('https://new.example.com');
       clock = clock.add(const Duration(seconds: 31));
       expect(await s.recover(), isTrue);
+      expect(AppConfig.baseUrl, 'https://new.example.com');
+      expect(source.forced, 1);
+    });
+
+    test('a new address that is not up yet is asked again by itself', () async {
+      final s = service(retry: const Duration(milliseconds: 20));
+      await s.applySaved();
+      alive.remove('https://new.example.com');
+      source.values = {_key: 'https://new.example.com'};
+      expect(await s.refresh(), isFalse);
+      alive.add('https://new.example.com');
+      await Future<void>.delayed(const Duration(milliseconds: 80));
+      expect(AppConfig.baseUrl, 'https://new.example.com');
+      expect(source.fetches, 1);
+    });
+
+    test('a fetch that fails still uses a newer value already on the phone', () async {
+      final s = service();
+      await s.applySaved();
+      source.fail = true;
+      source.onPhone = {_key: 'https://new.example.com'};
+      expect(await s.recover(), isTrue);
+      expect(AppConfig.baseUrl, 'https://new.example.com');
+    });
+
+    test('a fetch that fails never means "parameter removed"', () async {
+      storage.map[StorageKeys.remoteServerBaseUrl] = 'https://new.example.com';
+      final s = service();
+      await s.applySaved();
+      source.fail = true;
+      source.onPhone = {};
+      expect(await s.recover(), isFalse);
+      expect(AppConfig.baseUrl, 'https://new.example.com');
+    });
+
+    test('a forced refresh during an ordinary one fetches again', () async {
+      final s = service();
+      await s.applySaved();
+      final ordinary = s.refresh();
+      final forced = s.refresh(force: true);
+      await Future.wait([ordinary, forced]);
+      expect(source.fetches, 2);
+      expect(source.forced, 1);
     });
 
     test('calls at the same time share one fetch', () async {

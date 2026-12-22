@@ -32,6 +32,9 @@ abstract class RemoteConfigSource {
   /// cache. Throws when the fetch fails.
   Future<Map<String, String>> fetch({required bool force});
 
+  /// The values already on the phone, without a fetch.
+  Future<Map<String, String>> current();
+
   /// Activates an update announced by [updates] and returns the values.
   Future<Map<String, String>> activate();
 

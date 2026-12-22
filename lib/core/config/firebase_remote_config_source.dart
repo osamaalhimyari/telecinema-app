@@ -27,6 +27,13 @@ class FirebaseRemoteConfigSource implements RemoteConfigSource {
   }
 
   @override
+  Future<Map<String, String>> current() async {
+    final config = _config;
+    await config.ensureInitialized();
+    return _values(config);
+  }
+
+  @override
   Future<Map<String, String>> activate() async {
     final config = _config;
     await config.activate();
