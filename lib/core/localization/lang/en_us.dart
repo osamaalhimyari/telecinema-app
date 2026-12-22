@@ -732,4 +732,14 @@ const Map<String, String> enUs = {
   TranslationKeys.subtitleSaveFile: 'Save subtitle file',
   TranslationKeys.subtitleSaved: 'Subtitle saved.',
   TranslationKeys.subtitleSaveFailed: 'Couldn\'t save the subtitle.',
+
+  // Moby helper
+  TranslationKeys.mobyHelper: 'Ask Moby',
+  TranslationKeys.mobyHelperHint: 'Where is something? What do you want to do?',
+  TranslationKeys.mobyActOpen: 'Open {name}',
+  TranslationKeys.mobyActSearch: 'Search Browse for "{value}"',
+  TranslationKeys.mobyActCreateGroup: 'Create group "{value}"',
+  TranslationKeys.mobyActDownload: 'Download this link',
+  TranslationKeys.mobyConfirmCreateGroup: 'A new group named "{value}" will be created.',
+  TranslationKeys.mobyConfirmDownload: 'Downloads will open and read this link. The download starts after that.\n{value}',
 };
