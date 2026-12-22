@@ -7,10 +7,11 @@ import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 
-import '/core/config/app_config.dart';
+import '/core/config/server_address.dart';
 import '/core/device/device_approval.dart';
 import '/features/auth/data/datasources/auth_token_store.dart';
 import '/logic/storage/shared_prefs_storage.dart';
+import 'config_refresh.dart';
 
 /// "Invite to watch" on Android, drawn by the app so it can be answered from
 /// the notification: Coming, Can't come, or a note (`POST /rooms/:slug/rsvp`).
@@ -124,7 +125,9 @@ class InviteNotification {
       final token = await AuthTokenStore().readToken();
       if (token == null || token.isEmpty) return false;
       final prefs = await SharedPreferences.getInstance();
-      final server = prefs.getString(StorageKeys.serverBaseUrl) ?? AppConfig.defaultBaseUrl;
+      // The same address the open app uses (it may have changed since).
+      await prefs.reload();
+      final server = ServerAddress.fromStorage(SharedPrefsStorage(prefs), debugMode: kDebugMode);
       final res = await http
           .post(
             Uri.parse('$server/api/rooms/${Uri.encodeComponent(slug)}/rsvp'),
@@ -166,9 +169,11 @@ class InviteNotification {
   }
 }
 
-/// An invite arrived while the app is in the background or closed.
+/// An invite, or a "refresh your settings" push, arrived while the app is in
+/// the background or closed.
 @pragma('vm:entry-point')
 Future<void> _onBackgroundMessage(RemoteMessage m) async {
+  if (ConfigRefreshPush.matches(m.data)) return ConfigRefreshPush.refreshInBackground();
   if (!InviteNotification.isInvite(m)) return;
   await InviteNotification._init();
   await InviteNotification.show(m.data);

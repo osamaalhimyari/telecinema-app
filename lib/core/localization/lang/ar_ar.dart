@@ -714,4 +714,6 @@ const Map<String, String> arAr = {
   TranslationKeys.subtitleSaveFile: 'حفظ ملف الترجمة',
   TranslationKeys.subtitleSaved: 'تم حفظ الترجمة.',
   TranslationKeys.subtitleSaveFailed: 'تعذّر حفظ الترجمة.',
+  TranslationKeys.customServerDown: 'الخادم المخصص لا يستجيب.',
+  TranslationKeys.customServerUseOfficial: 'استخدام الخادم الرسمي',
 };

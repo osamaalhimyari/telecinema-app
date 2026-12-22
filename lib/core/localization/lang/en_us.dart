@@ -732,4 +732,6 @@ const Map<String, String> enUs = {
   TranslationKeys.subtitleSaveFile: 'Save subtitle file',
   TranslationKeys.subtitleSaved: 'Subtitle saved.',
   TranslationKeys.subtitleSaveFailed: 'Couldn\'t save the subtitle.',
+  TranslationKeys.customServerDown: 'Your custom server is not responding.',
+  TranslationKeys.customServerUseOfficial: 'Use the official server',
 };

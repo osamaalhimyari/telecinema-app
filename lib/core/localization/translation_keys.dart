@@ -760,4 +760,6 @@ class TranslationKeys {
   static const socialDlNoLimit = 'social_dl_no_limit';
   static const socialDlStorageNote = 'social_dl_storage_note';
   static const socialDlPreparing = 'social_dl_preparing';
+  static const customServerDown = 'custom_server_down';
+  static const customServerUseOfficial = 'custom_server_use_official';
 }
