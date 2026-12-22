@@ -1,10 +1,5 @@
 # 🎬 التغييرات
 
-> ⚠️ **مهم قبل النشر:**
-> - السيرفر: ارفع السيرفر الجديد وشغّل `node ace migration:run` (3 migrations جديدة). بدون ذلك: أسماء الغرف الجديدة، سجل المشاهدة، وظهور رد Moby باسمه في المحادثة لا تعمل.
-> - Firebase: Moby يحتاج **AI Logic** و **App Check**، وعنوان السيرفر يُقرأ من **Remote Config** (المفتاح `server_base_url`).
-> - ارفع ملفات APK الثلاثة معاً كإصدار واحد.
-
 ## 🤖 Moby (المساعد الذكي)
 - 🔎 **بحث بالوصف:** في Browse اكتب وصفاً طويلاً للفيلم أو المسلسل، حقل البحث يكبر، واضغط بحث ليجده Moby.
 - 💬 **في محادثة الغرفة:** اكتب `@moby` ثم سؤالك، ويرد Moby باسمه.
@@ -17,7 +12,7 @@
 ## ⬇️ التنزيل من مواقع التواصل
 - 📥 صفحة **Downloads**: الصق رابط YouTube أو Instagram أو TikTok وغيرها واختر الجودة (الصوت أولاً ثم الفيديو).
 - 📤 **مشاركة:** من أي تطبيق اضغط Share ثم TeleCinema، تظهر الجودات مباشرة والتنزيل يكمل في الخلفية مع إشعار التقدم.
-- 🎵 MP3 يعمل على كل الجوالات، ودعم قوائم التشغيل، إعادة التنزيل، وحد للتخزين.
+- 🎵 MP3، قوائم التشغيل، إعادة التنزيل، وحد للتخزين.
 - 🔽 زر Downloads صار أيقونة في الشريط العلوي لصفحة Groups.
 
 ## 🎞️ الأفلام والمسلسلات
@@ -64,7 +59,7 @@
 ## ⬇️ Downloads from social media
 - 📥 **Downloads** page: paste a YouTube, Instagram, TikTok or similar link and pick a quality (audio first, then video).
 - 📤 **Share:** from any app press Share, then TeleCinema; the qualities show at once and the download continues in the background with a progress notification.
-- 🎵 MP3 works on all phones, plus playlists, download again, and a storage limit.
+- 🎵 MP3, playlists, download again, and a storage limit.
 - 🔽 Downloads is now an icon in the top bar of the Groups page.
 
 ## 🎞️ Movies and series
