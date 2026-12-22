@@ -79,7 +79,9 @@ class _SettingsSheetView extends StatelessWidget {
         top: 8,
         bottom: MediaQuery.of(context).viewInsets.bottom + 24,
       ),
-      child: Column(
+      // Scrolls when the rows do not fit the screen (small phones, keyboard open).
+      child: SingleChildScrollView(
+        child: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -245,6 +247,7 @@ class _SettingsSheetView extends StatelessWidget {
           ),
           const SizedBox(height: 32),
         ],
+        ),
       ),
     );
   }
