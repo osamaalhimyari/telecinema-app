@@ -4,6 +4,7 @@
 
 import 'dart:io';
 
+import 'package:flutter/services.dart' show LogicalKeyboardKey;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:watch_aprty_app/core/localization/app_localizations.dart';
@@ -392,6 +393,21 @@ void main() {
       await tester.tap(find.text('OK'));
       await tester.pumpAndSettle();
       expect(done.map((a) => '${a.id.wire}:${a.value}'), ['create_group:Friends']);
+    });
+
+    testWidgets('the Enter key never runs the offered action, however often it is pressed', (tester) async {
+      final done = await open(tester, '{"answer":"It is in the top bar.","action":{"id":"open_downloads"}}', 'downloads?');
+      expect(find.text('Open Downloads'), findsOneWidget);
+      for (var i = 0; i < 3; i++) {
+        await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+        await tester.pumpAndSettle();
+        await tester.testTextInput.receiveAction(TextInputAction.send);
+        await tester.pumpAndSettle();
+        await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+        await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+        await tester.pumpAndSettle();
+      }
+      expect(done, isEmpty);
     });
 
     testWidgets('opening a page takes one tap and no question', (tester) async {
