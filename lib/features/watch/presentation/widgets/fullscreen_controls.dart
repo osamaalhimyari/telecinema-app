@@ -10,6 +10,7 @@ import '../bloc/voice/voice_cubit.dart';
 import '../bloc/voice/voice_state.dart';
 import '../bloc/watch_cubit.dart';
 import '../bloc/watch_state.dart';
+import 'episodes_sheet.dart';
 
 /// Tap-to-talk push-to-talk button for the fullscreen overlay (compact, dark).
 ///
@@ -52,10 +53,24 @@ class FullscreenVoiceButton extends StatelessWidget {
   }
 }
 
+/// The title in the fullscreen pill: the room, then the episode now playing
+/// with its number and its IMDb name apart: `Breaking Bad · S1E1 · (Pilot)`.
+/// Only the room's name when there is no episode.
+String fullscreenTitle(String room, String? episode) {
+  final r = room.trim();
+  final e = episode?.trim() ?? '';
+  if (e.isEmpty || e == r) return r;
+  // `S1E1 (Pilot)` → `S1E1 · (Pilot)`; any other title is shown as it is.
+  final m = RegExp(r'^((?:S\d+)?E\d+)\s+(\(.+\))$').firstMatch(e);
+  final ep = m == null ? e : '${m[1]} · ${m[2]}';
+  return r.isEmpty ? ep : '$r · $ep';
+}
+
 /// Live viewer count over the fullscreen video, with the room name beside it
 /// (the fullscreen view has no app bar to carry the title). It shares the
 /// player's controls-visibility flag, so it fades in and out together with the
-/// playback controls. Tapping the pill shows the full room name in a snackbar —
+/// playback controls. Tapping the pill opens the episodes list in a series
+/// room; elsewhere it shows the full room name in a snackbar —
 /// useful when a long name is ellipsized — and it only accepts taps while the
 /// controls are visible, so a tap on the hidden pill still reaches the video to
 /// toggle them.
@@ -77,12 +92,21 @@ class FullscreenViewerCount extends StatelessWidget {
         ),
       ),
       child: BlocBuilder<WatchCubit, WatchState>(
-        buildWhen: (a, b) => a.viewerCount != b.viewerCount || a.room != b.room,
+        buildWhen: (a, b) =>
+            a.viewerCount != b.viewerCount || a.room != b.room || a.episodes != b.episodes,
         builder: (context, state) {
-          final name = state.room?.name ?? '';
+          final name = fullscreenTitle(
+            state.room?.name ?? '',
+            state.videoNameLabel,
+          );
+          final series = state.room?.isSeries ?? false;
           return GestureDetector(
             behavior: HitTestBehavior.opaque,
-            onTap: name.isEmpty ? null : () => context.showSnack(name),
+            // A series room: the pill opens the episodes list. Otherwise it
+            // shows the full name (a long one is cut short in the pill).
+            onTap: series
+                ? () => showEpisodesSheet(context, context.read<WatchCubit>())
+                : (name.isEmpty ? null : () => context.showSnack(name)),
             child: Container(
               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
               decoration: BoxDecoration(
@@ -111,10 +135,10 @@ class FullscreenViewerCount extends StatelessWidget {
                     const SizedBox(width: 8),
                     // Flexible so a long name shrinks/ellipsizes before the Row
                     // can overflow on a narrow landscape (or large text scale);
-                    // capped at 180px when there is ample room.
+                    // capped at 360px when there is ample room.
                     Flexible(
                       child: ConstrainedBox(
-                        constraints: const BoxConstraints(maxWidth: 180),
+                        constraints: const BoxConstraints(maxWidth: 360),
                         child: Text(
                           name,
                           maxLines: 1,
