@@ -99,7 +99,15 @@ class WatchCubit extends Cubit<WatchState> {
     episodeName: (imdbId, season, episode) => sl<ImdbEpisodeNames>().nameOf(imdbId, season, episode),
     savedQuality: (imdbId) => sl<TopcinemaNextEpisode>().savedQuality(imdbId),
     addLink: (url, {required title}) => addEpisodeLink(url, title: title),
-    play: playEpisode,
+    // A switched room is paused at where the group stopped in that episode;
+    // an automatic switch goes on playing.
+    play: (episode) async {
+      final error = await playEpisode(episode);
+      if (error == null && !isClosed) {
+        _repo.sendControl(action: 'play', currentTime: episode.lastPosition ?? 0);
+      }
+      return error;
+    },
     showCountdown: (seconds) {
       if (!isClosed) emit(state.copyWith(autoNextIn: seconds, clearAutoNext: seconds == null));
     },

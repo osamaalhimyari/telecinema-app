@@ -95,8 +95,11 @@ class AutoNextEpisode {
     final s = read();
     final length = s.duration;
     if (length < minLength) return;
-    // Moved away from the end (someone seeked back): no switch.
-    if (_endedId != null && length - position > const Duration(seconds: 5)) _cancelSwitch();
+    // Moved away from the end (someone seeked back): no switch. A position of
+    // zero is not a seek: some players report it once the video has ended.
+    if (_endedId != null && position > const Duration(seconds: 1) && length - position > const Duration(seconds: 5)) {
+      _cancelSwitch();
+    }
     final left = length - position;
     final window = length < prepareWindow * 2 ? length ~/ 2 : prepareWindow;
     if (left > window || position < const Duration(minutes: 1)) return;

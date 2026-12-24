@@ -219,6 +219,16 @@ void main() {
       });
     });
 
+    test('a player that reports zero after the end does not cancel it', () {
+      fakeAsync((clock) {
+        final w = _World(_state(current: 1));
+        w.auto.onEnded();
+        w.auto.onPosition(Duration.zero);
+        clock.elapse(const Duration(seconds: 3));
+        expect(w.played, [2]);
+      });
+    });
+
     test('seeking back from the end cancels it', () {
       fakeAsync((clock) {
         final w = _World(_state(current: 1));
@@ -238,6 +248,8 @@ void main() {
       expect(Moby.qualityIn('الجودة 720')!.quality, 'h');
       expect(Moby.qualityIn('نزل الحلقات بجودة 1080')!.quality, 'x');
       expect(Moby.qualityIn('quality full hd')!.quality, 'x');
+      expect(Moby.qualityIn('download next ones in 720p')!.quality, 'h');
+      expect(Moby.qualityIn('next episode HD please')!.quality, 'h');
     });
     test('off', () {
       final off = Moby.qualityIn('quality off');
@@ -250,6 +262,11 @@ void main() {
       expect(Moby.qualityIn('is 1080 quality better than 720?'), isNull);
       expect(Moby.qualityIn('what happened in 1080 AD'), isNull);
       expect(Moby.qualityIn('stop spoiling'), isNull);
+      expect(Moby.qualityIn('when does episode 240 download'), isNull);
+      expect(Moby.qualityIn('download episode 1080'), isNull);
+      expect(Moby.qualityIn('is the next episode 720 minutes long'), isNull);
+      expect(Moby.qualityIn('quality of episode 17200'), isNull);
+      expect(Moby.qualityIn('do not download'), isNull);
     });
   });
 

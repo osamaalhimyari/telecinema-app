@@ -166,20 +166,20 @@ class Moby {
     return q.isEmpty ? null : q;
   }
 
-  static final _qualityTopic = RegExp(
-    r'quality|resolution|download|next episode|جود|دقة|دقه|نز[ّ]?ل|حم[ّ]?ل|الحلق',
-    caseSensitive: false,
-  );
+  static final _qualityWord = RegExp(r'quality|resolution|جود|دقة|دقه', caseSensitive: false);
+  static final _downloadWord = RegExp(r'download|next episode|نز[ّ]?ل|حم[ّ]?ل', caseSensitive: false);
   static final _qualityOff = RegExp(
     r'\boff\b|\bstop\b|\bnone\b|do not|don.t|إيقاف|ايقاف|أوقف|اوقف|توقف|لا ت',
     caseSensitive: false,
   );
-  static final _qualityValues = {
-    'x': RegExp(r'1080|\bfhd\b|full\s*hd', caseSensitive: false),
-    'h': RegExp(r'720|(?<!full\s)(?<!f)\bhd\b', caseSensitive: false),
-    'n': RegExp(r'480|\bsd\b', caseSensitive: false),
-    'l': RegExp(r'240'),
+  /// A quality written so it can be nothing else: `720p`, `FHD`, `HD`, `SD`.
+  static final _qualityNamed = {
+    'x': RegExp(r'(?<!\d)1080p\b|\bfhd\b|full\s*hd', caseSensitive: false),
+    'h': RegExp(r'(?<!\d)720p\b|(?<!full\s)\bhd\b', caseSensitive: false),
+    'n': RegExp(r'(?<!\d)480p\b|\bsd\b', caseSensitive: false),
+    'l': RegExp(r'(?<!\d)240p\b', caseSensitive: false),
   };
+  static const _qualityNumbers = {'x': '1080', 'h': '720', 'n': '480', 'l': '240'};
 
   /// A chat request to change the quality Moby downloads next episodes in:
   /// `@moby quality 720`, `@moby download the next episodes in 1080`,
@@ -187,16 +187,27 @@ class Moby {
   /// itself, without the model: the value comes from a fixed list and only
   /// from the asker's own message. Null when [question] is not such a request
   /// (two different qualities in it make it a question, not a request).
+  ///
+  /// A bare number counts only next to the word "quality" (`quality 720`) or
+  /// after "in" in a download request (`download the next ones in 720`), so
+  /// "when does episode 240 download" stays a question.
   static MobyQuality? qualityIn(String question) {
-    if (!_qualityTopic.hasMatch(question)) return null;
-    final named = [
-      for (final e in _qualityValues.entries)
-        if (e.value.hasMatch(question)) e.key,
-    ];
-    if (named.length == 1) return MobyQuality(named.single);
-    if (named.isEmpty && _qualityOff.hasMatch(question) && RegExp(r'quality|جود|دقة|دقه', caseSensitive: false).hasMatch(question)) {
-      return const MobyQuality(null);
+    final aboutQuality = _qualityWord.hasMatch(question);
+    final aboutDownload = _downloadWord.hasMatch(question);
+    if (!aboutQuality && !aboutDownload) return null;
+    final named = <String>[];
+    for (final key in _qualityNumbers.keys) {
+      final n = _qualityNumbers[key]!;
+      final bare = RegExp('(?<!\\d)$n(?!\\d)');
+      final afterIn = RegExp('(?:\\b(?:in|at|to)|بـ|ب)\\s*$n(?!\\d)', caseSensitive: false);
+      if (_qualityNamed[key]!.hasMatch(question) ||
+          (aboutQuality && bare.hasMatch(question)) ||
+          (aboutDownload && afterIn.hasMatch(question))) {
+        named.add(key);
+      }
     }
+    if (named.length == 1) return MobyQuality(named.single);
+    if (named.isEmpty && aboutQuality && _qualityOff.hasMatch(question)) return const MobyQuality(null);
     return null;
   }
 
