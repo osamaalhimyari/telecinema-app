@@ -1,86 +1,78 @@
+
 # 🎬 التغييرات
 
-## 🤖 Moby (المساعد الذكي)
-- 🔎 **بحث بالوصف:** في Browse اكتب وصفاً طويلاً للفيلم أو المسلسل، حقل البحث يكبر، واضغط بحث ليجده Moby.
-- 💬 **في محادثة الغرفة:** اكتب `@moby` ثم سؤالك، ويرد Moby باسمه.
-- 🧭 **Ask Moby:** زر عائم في صفحة Groups على شكل روبوت متحرك. يخبرك أين تجد أي شيء في التطبيق، ويعرض زراً لفتحه.
-- 🙂 وجه الروبوت يتغير: ينتظر، يستمع، يفكر، يبتسم عند الإجابة، ويحزن عند الفشل.
-- ✅ يستطيع فتح الصفحات، البحث في Browse، إنشاء مجموعة، وتنزيل رابط. أي شيء ينشئ أو يغيّر يطلب تأكيدك أولاً.
-- 🛡️ **حماية:** قواعد ثابتة، قائمة أفعال محددة فقط، تنظيف الإجابات من الروابط، وحد 4 طلبات في الدقيقة و40 في الساعة لكل جوال.
-- 🌐 يرد بلغة السؤال.
+> ⚠️ **مهم قبل الإصدار:**
+> - السيرفر: ارفع نسخة السيرفر الجديدة أولاً (لا توجد migration جديدة). بدونها لا يعمل نقل الجميع لغرفة أخرى، ولا منع تكرار الحلقات، ولا مفتاح "Moby on the phone".
+> - "Moby on the phone" متوقف افتراضياً. شغّله من Admin → Settings.
+> - حذف الفيديوهات القديمة يعمل افتراضياً (يبقى 5). غيّره من Admin → Settings → Uploads & downloads → "Videos kept in a room" (0 يبقي الكل).
 
-## ⬇️ التنزيل من مواقع التواصل
-- 📥 صفحة **Downloads**: الصق رابط YouTube أو Instagram أو TikTok وغيرها واختر الجودة (الصوت أولاً ثم الفيديو).
-- 📤 **مشاركة:** من أي تطبيق اضغط Share ثم TeleCinema، تظهر الجودات مباشرة والتنزيل يكمل في الخلفية مع إشعار التقدم.
-- 🎵 MP3، قوائم التشغيل، إعادة التنزيل، وحد للتخزين.
-- 🔽 زر Downloads صار أيقونة في الشريط العلوي لصفحة Groups.
+## 🤖 Moby في كل الصفحات
+- 🧭 **زر عائم:** زر Moby صغير فوق كل الصفحات، اسحبه لأي مكان ويبقى فيه.
+- 🙈 يختفي قبل تسجيل الدخول، داخل الغرفة، في الفيديو بملء الشاشة، تحت أي قائمة، وأثناء الكتابة.
+- 🎬 **داخل الغرفة:** "Ask Moby" في قائمة ⋮، و`@moby` في المحادثة.
+- 👀 **يعرف الصفحة:** أين أنت وماذا يوجد فيها (أسماء وأعداد فقط).
+- 🔑 **يعرف صلاحياتك:** دورك في المجموعة وصلاحياتك في الغرفة، فيعرض فقط ما تستطيع فعله.
+- ❤️ **يعرف ذوقك:** من ما شاهدته ومن Favorites، عندما تسأله ماذا أشاهد.
+- 💾 **إجابات محفوظة:** نفس السؤال يُجاب من الجوال بدون استهلاك الـ quota (7 أيام للمساعدة والبحث، يوم واحد لمحادثة الغرفة). تُحذف عند تسجيل الخروج.
 
-## 🎞️ الأفلام والمسلسلات
-- 🎭 في صفحة الفيلم أو المسلسل: **عناوين مشابهة** والممثلون، مع فلترة حسب الممثل.
-- 📺 اضغط على أي حلقة لفتح صفحتها (الصورة، التقييم، التاريخ، القصة) وزر **Watch this episode** يجلب هذه الحلقة فقط من Torrent أو Direct download.
-- 🏷️ اسم الغرفة صار اسم العمل فقط مثل "Breaking Bad"، والحلقة "S1E1 (Pilot)".
-- ❓ إذا تشابهت الأسماء (مثل Dune) يختار حسب السنة، وإن لم يتأكد يسألك "Which one did you mean?".
+## 📱 Moby on the phone (ML Kit)
+- 🧠 الجوالات الحديثة التي فيها نموذج Gemini Nano: Moby يجيب من الجوال نفسه، مجاناً وبدون quota.
+- 📵 الجوال الضعيف أو الذي لا يملك النموذج: يستمر على Gemini عبر الإنترنت كما هو.
+- 🔁 إذا فشل نموذج الجوال أو أعطى إجابة غير صالحة، يُسأل Gemini عبر الإنترنت تلقائياً.
+- 📶 الجوال القادر ينزّل النموذج مرة واحدة على Wi-Fi فقط.
+- ⚙️ **Settings → "Moby on this phone":** يعرض Off أو Not on this phone أو Getting the model أو Ready.
+- 🎛️ التشغيل والإيقاف من Admin → Settings → "Moby on the phone"، ويقرأه التطبيق عند الفتح.
+
+## ⏭️ الحلقة التالية تلقائياً
+- ⬇️ قبل نهاية آخر حلقة بـ 10 دقائق ينزّل Moby الحلقة التالية بالجودة المحفوظة ويكتب ذلك في المحادثة.
+- ⏱️ عند النهاية يظهر عدّ تنازلي ثم تنتقل الغرفة للحلقة التالية وتستمر بالتشغيل. يمكنك الإلغاء.
+- 🚫 **بدون تكرار:** السيرفر يقبل تنزيلاً واحداً لكل حلقة ويرفض حلقة موجودة في الغرفة.
+- 🎚️ **الجودة المحفوظة:** تُحفظ عند اختيارك من نافذة "الحلقة التالية"، أو اكتب `@moby quality 720` (1080، 720، 480، 240)، و`@moby quality off` للإيقاف.
+- ✋ التنزيل اليدوي ما زال يسأل عن الجودة كما كان.
+- 🧹 **حذف القديم:** عند إضافة فيديو والغرفة فيها أكثر من 5، تُحذف الأقدم (قبل الفيديو الحالي فقط) ويذكرها Moby.
 
 ## 🎬 داخل الغرفة
-- ⏭️ سهم الحلقة التالية في آخر حلقة يفتح الجودات مباشرة لإضافتها.
-- 🔒 الفيديو والصوت والمايك يستمرون والشاشة مقفلة (الكاميرا تتوقف وتعود عند فتح الشاشة).
-- 💬 شكل جديد للمحادثة: رسائلك في جهة ورسائل الآخرين في الجهة الأخرى مع الاسم والصورة والوقت.
-- ↔️ في الوضع الأفقي: الإيموجي عمودياً والأزرار أفقياً، ويبدآن في الزاوية العليا دون تغطية بعضهما (السحب ما زال يعمل).
-- ◀️▶️ أزرار السابق والتالي أُزيلت من لوحة الأزرار، وبقيت الأسهم على أطراف الفيديو.
-- 📳 إعداد جديد **Vibrate on emojis** لإيقاف الاهتزاز عند الإيموجي.
-
-## 👥 المجموعات
-- 🌍 المجموعات العامة تظهر في نفس صفحة Groups تحت مجموعاتك.
-
-## ⚙️ النظام
-- 🌐 **عنوان السيرفر من Firebase:** إذا تغيّر الدومين غيّره من Remote Config وينتقل التطبيق إليه (https فقط، وبعد التأكد أن السيرفر الجديد يرد).
-- 🗂️ **سجل المشاهدة** في السيرفر (جدول `watch_history`): يبقى حتى بعد حذف الغرفة، وسطر واحد لكل مستخدم وعمل وحلقة. لا توجد له شاشة بعد.
-- 📦 APK لكل نوع جوال: حوالي 27 إلى 29 ميغابايت بدل 205.
-- 🐞 تقارير الأعطال عبر Firebase Crashlytics.
+- 🤖 زر وجه Moby بجانب حقل المحادثة: يكتب `@moby ` ويفتح لوحة المفاتيح.
+- 📜 Moby يقرأ آخر 12 رسالة في المحادثة (كانت 6).
+- 🚚 **Take everyone to another room:** صلاحية جديدة (متوقفة افتراضياً، وصاحب الغرفة يملكها دائماً). من قائمة ⋮ اختر غرفة من نفس المجموعة (بدون كلمة سر) وينتقل الجميع إليها.
+- 🏷️ في الوضع الأفقي: اسم الحلقة بجانب اسم الغرفة مثل `Breaking Bad · S1E1 · (Pilot)`، والضغط عليه يفتح قائمة الحلقات.
 
 ---
 
 # 🎬 Changes
 
 > ⚠️ **Important before release:**
-> - Server: upload the new server and run `node ace migration:run` (3 new migrations). Without it, the new room names, the watch history and Moby replying under its own name in chat do not work.
-> - Firebase: Moby needs **AI Logic** and **App Check**, and the server address is read from **Remote Config** (key `server_base_url`).
-> - Upload the three APK files together as one version.
+> - Server: upload the new server build first (no new migration). Without it, taking everyone to another room, the duplicate-episode protection and the "Moby on the phone" switch do not work.
+> - "Moby on the phone" is off by default. Turn it on in Admin → Settings.
+> - Removing old videos is on by default (5 are kept). Change it in Admin → Settings → Uploads & downloads → "Videos kept in a room" (0 keeps all).
 
-## 🤖 Moby (the AI helper)
-- 🔎 **Search by description:** in Browse, write a long description of the movie or series; the search field grows, press search and Moby finds it.
-- 💬 **In room chat:** write `@moby` and your question; Moby replies under its own name.
-- 🧭 **Ask Moby:** a floating animated robot button on the Groups page. It tells you where anything is in the app and offers a button to open it.
-- 🙂 The robot's face changes: waiting, listening, thinking, smiling on an answer, sad on a failure.
-- ✅ It can open pages, search Browse, create a group and download a link. Anything that creates or changes asks you first.
-- 🛡️ **Protection:** fixed rules, a fixed list of actions only, links cleaned from answers, and a limit of 4 requests a minute and 40 an hour per phone.
-- 🌐 It answers in the language of the question.
+## 🤖 Moby on every page
+- 🧭 **Floating button:** a small Moby button over every page; drag it anywhere and it stays there.
+- 🙈 It hides before sign-in, inside a room, on the fullscreen video, under any menu, and while you type.
+- 🎬 **Inside a room:** "Ask Moby" in the ⋮ menu, and `@moby` in the chat.
+- 👀 **Knows the page:** where you are and what is on it (names and counts only).
+- 🔑 **Knows your privileges:** your role in the group and your room privileges, so it only offers what you can do.
+- ❤️ **Knows your taste:** from what you watched and your Favorites, when you ask what to watch.
+- 💾 **Saved answers:** the same question is answered from the phone without using the quota (7 days for help and search, one day for room chat). Removed at sign-out.
 
-## ⬇️ Downloads from social media
-- 📥 **Downloads** page: paste a YouTube, Instagram, TikTok or similar link and pick a quality (audio first, then video).
-- 📤 **Share:** from any app press Share, then TeleCinema; the qualities show at once and the download continues in the background with a progress notification.
-- 🎵 MP3, playlists, download again, and a storage limit.
-- 🔽 Downloads is now an icon in the top bar of the Groups page.
+## 📱 Moby on the phone (ML Kit)
+- 🧠 Newer phones that have the Gemini Nano model: Moby answers on the phone itself, free and with no quota.
+- 📵 A weak phone, or one without the model, keeps using online Gemini as before.
+- 🔁 If the phone's model fails or gives an unusable answer, online Gemini is asked automatically.
+- 📶 A capable phone downloads the model once, on Wi-Fi only.
+- ⚙️ **Settings → "Moby on this phone":** shows Off, Not on this phone, Getting the model, or Ready.
+- 🎛️ Turned on and off in Admin → Settings → "Moby on the phone"; the app reads it when it opens.
 
-## 🎞️ Movies and series
-- 🎭 On a movie or series page: **similar titles** and the cast, with a filter by actor.
-- 📺 Tap any episode to open its page (picture, rating, date, plot); **Watch this episode** fetches only that episode from Torrent or Direct download.
-- 🏷️ The room name is now the show name only, like "Breaking Bad", and the episode is "S1E1 (Pilot)".
-- ❓ When names are alike (such as Dune) it picks by year, and when not sure it asks "Which one did you mean?".
+## ⏭️ Auto next episode
+- ⬇️ With 10 minutes left on the last episode, Moby downloads the next one in the saved quality and says so in the chat.
+- ⏱️ At the end a countdown shows, then the room moves to the next episode and keeps playing. You can cancel.
+- 🚫 **No duplicates:** the server accepts one download per episode and refuses an episode the room already has.
+- 🎚️ **Saved quality:** saved when you pick one in the "next episode" window, or write `@moby quality 720` (1080, 720, 480, 240), and `@moby quality off` to stop.
+- ✋ A manual download still asks for the quality as before.
+- 🧹 **Old videos removed:** when a video is added and the room has more than 5, the oldest ones (only those before the current video) are deleted and Moby names them.
 
 ## 🎬 Inside a room
-- ⏭️ The next-episode arrow on the last episode opens the qualities directly to add it.
-- 🔒 Video, sound and mic keep going with the screen locked (the camera pauses and returns on unlock).
-- 💬 New chat layout: your messages on one side, others on the other side with name, picture and time.
-- ↔️ In landscape: emojis open vertically and controls horizontally, and both start in the top corner without covering each other (dragging still works).
-- ◀️▶️ The previous and next buttons were removed from the controls; the arrows on the video edges remain.
-- 📳 New setting **Vibrate on emojis** to turn off the vibration on emojis.
-
-## 👥 Groups
-- 🌍 Public groups are listed on the same Groups page, under your groups.
-
-## ⚙️ System
-- 🌐 **Server address from Firebase:** if the domain changes, change it in Remote Config and the app moves to it (https only, and after the new server answers).
-- 🗂️ **Watch history** on the server (table `watch_history`): kept even after a room is deleted, one row per user, title and episode. It has no screen yet.
-- 📦 One APK per phone type: about 27 to 29 MB instead of 205.
-- 🐞 Crash reports through Firebase Crashlytics.
+- 🤖 A Moby face button beside the chat box: it writes `@moby ` and opens the keyboard.
+- 📜 Moby reads the last 12 chat messages (it was 6).
+- 🚚 **Take everyone to another room:** a new privilege (off by default; the room's creator always has it). From the ⋮ menu pick a room of the same group (no password rooms) and everyone moves to it.
+- 🏷️ In landscape: the episode beside the room name, like `Breaking Bad · S1E1 · (Pilot)`; tapping it opens the episodes list.
