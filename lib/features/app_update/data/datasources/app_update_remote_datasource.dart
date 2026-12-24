@@ -1,3 +1,6 @@
+import '/features/ai/data/mlkit_on_device_ai.dart';
+import '/injections/injection.dart';
+import '/logic/storage/key_value_storage.dart';
 import 'dart:io';
 
 import 'package:flutter/foundation.dart' show kIsWeb;
@@ -62,6 +65,8 @@ class AppUpdateRemoteDataSourceImpl implements AppUpdateRemoteDataSource {
     final data = res.data is Map<String, dynamic>
         ? res.data as Map<String, dynamic>
         : <String, dynamic>{};
+    // The same answer carries the admin's switch for Moby on the phone.
+    await MlKitOnDeviceAi.saveSwitch(sl<KeyValueStorage>(), data['features']);
     return AppUpdateInfoModel.fromJson(data);
   }
 

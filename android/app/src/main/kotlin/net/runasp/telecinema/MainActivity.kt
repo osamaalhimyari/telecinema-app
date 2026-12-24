@@ -57,6 +57,9 @@ class MainActivity : PipCallbackHelperActivityWrapper() {
         // shared to TeleCinema from other apps (ShareInbox.kt).
         SocialDownloader(applicationContext, flutterEngine)
         ShareInbox.attach(flutterEngine)
+        // Moby on the phone: the built-in AI model of newer phones, when the
+        // phone has one (OnDeviceAi.kt).
+        OnDeviceAi.register(flutterEngine.dartExecutor.binaryMessenger, applicationContext)
         // In-app updates: the phone's CPU types (best first), so the server
         // sends only the APK built for this phone (a smaller download).
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "telecinema/abi").setMethodCallHandler { call, result ->

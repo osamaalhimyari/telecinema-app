@@ -4,6 +4,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import '/core/app_info.dart';
 import '/core/extensions/context_extensions.dart';
 import '/core/localization/translation_keys.dart';
+import '/features/ai/domain/on_device_ai.dart';
 import '/features/emojis/domain/services/reaction_haptics.dart';
 import '/features/memes/presentation/pages/meme_library_page.dart';
 import '/features/push/data/push_service.dart';
@@ -180,6 +181,25 @@ class _SettingsSheetView extends StatelessWidget {
             ),
           ),
           const _DirectSearchRow(),
+          // Whether Moby answers with this phone's own AI model (the phone
+          // says so itself; the admin switches the feature on or off).
+          _RowTile(
+            icon: Icons.memory_rounded,
+            label: context.tr(TranslationKeys.onDeviceAi),
+            trailing: FutureBuilder<OnDeviceAiStatus>(
+              future: sl<OnDeviceAi>().status(),
+              builder: (context, snap) => Text(
+                context.tr(switch (snap.data) {
+                  OnDeviceAiStatus.ready => TranslationKeys.onDeviceAiReady,
+                  OnDeviceAiStatus.preparing => TranslationKeys.onDeviceAiPreparing,
+                  OnDeviceAiStatus.unsupported => TranslationKeys.onDeviceAiUnsupported,
+                  OnDeviceAiStatus.off => TranslationKeys.onDeviceAiOff,
+                  null => TranslationKeys.onDeviceAiOff,
+                }),
+                style: context.text.bodyMedium,
+              ),
+            ),
+          ),
           _RowTile(
             icon: Icons.info_outline_rounded,
             label: context.tr(TranslationKeys.appVersion),

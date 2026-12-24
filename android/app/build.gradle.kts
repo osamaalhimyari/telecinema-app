@@ -111,6 +111,11 @@ check(
 
 dependencies {
     coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.4")
+    // Moby on the phone (OnDeviceAi.kt): Google ML Kit's Prompt API for the
+    // Gemini Nano model built into some newer phones. Android 8+ only; older
+    // phones never call it (see the overrideLibrary note in the manifest).
+    implementation("com.google.mlkit:genai-prompt:1.0.0")
+    implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.10.2")
     // Downloads from YouTube, Instagram, TikTok… (Downloads page / Share to
     // TeleCinema): yt-dlp run on the phone, with ffmpeg to merge video + audio
     // and make MP3. The fork the open-source Seal app uses.

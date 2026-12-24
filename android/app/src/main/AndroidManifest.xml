@@ -1,4 +1,9 @@
-<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
+    <!-- Moby on the phone (OnDeviceAi.kt): Google's library asks for Android 8,
+         the app runs from Android 7. The library is only ever called on
+         Android 8+ (OnDeviceAi.kt checks first), so the app keeps its range. -->
+    <uses-sdk tools:overrideLibrary="com.google.mlkit.genai.prompt, com.google.mlkit.genai.common" />
     <!-- Realtime sync + video streaming need the network; push-to-talk needs the mic. -->
     <uses-permission android:name="android.permission.INTERNET"/>
     <uses-permission android:name="android.permission.RECORD_AUDIO"/>

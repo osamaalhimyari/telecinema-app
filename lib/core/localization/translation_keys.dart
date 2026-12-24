@@ -520,6 +520,11 @@ class TranslationKeys {
   static const goBack = 'go_back';
   static const moveToGroup = 'move_to_group';
   static const roomMoved = 'room_moved';
+  static const onDeviceAi = 'on_device_ai';
+  static const onDeviceAiReady = 'on_device_ai_ready';
+  static const onDeviceAiPreparing = 'on_device_ai_preparing';
+  static const onDeviceAiUnsupported = 'on_device_ai_unsupported';
+  static const onDeviceAiOff = 'on_device_ai_off';
   static const roomTransfer = 'room_transfer';
   static const roomTransferConfirm = 'room_transfer_confirm';
   static const roomTransferNone = 'room_transfer_none';

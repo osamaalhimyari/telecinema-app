@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'app_map.dart';
 import 'moby_actions.dart';
 import 'moby_cache.dart';
+import 'on_device_ai.dart';
 
 /// Why Moby could not answer — each maps to one message for the user.
 enum MobyFailureKind {
@@ -112,10 +113,20 @@ class MobyProfile {
 /// No rule makes a model impossible to fool; these keep what it can post
 /// small, on topic and harmless when someone does.
 class Moby {
-  Moby(this._client, {DateTime Function()? clock, MobyCache? cache, Future<MobyProfile> Function()? profile})
-    : _now = clock ?? DateTime.now,
-      _cache = cache,
-      _profile = profile;
+  Moby(
+    this._client, {
+    DateTime Function()? clock,
+    MobyCache? cache,
+    Future<MobyProfile> Function()? profile,
+    OnDeviceAi? onDevice,
+  }) : _now = clock ?? DateTime.now,
+       _cache = cache,
+       _profile = profile,
+       _onDevice = onDevice;
+
+  /// The phone's own AI model, asked first when the phone has one. Its
+  /// answers go through the same checks as the online model's.
+  final OnDeviceAi? _onDevice;
 
   final AiTextClient _client;
   final DateTime Function() _now;
@@ -130,6 +141,9 @@ class Moby {
   static const helpCacheAge = Duration(days: 7);
   static const titlesCacheAge = Duration(days: 7);
   static const chatCacheAge = Duration(hours: 24);
+
+  /// A chat question shorter than this many words is never stored.
+  static const minCachedChatWords = 3;
 
   /// Its name in chat.
   static const name = 'Moby';
@@ -191,9 +205,11 @@ class Moby {
     _calls.add(now);
   }
 
-  /// One call to the model, or the stored answer to the very same call.
-  /// Only a real call counts toward the phone's limit. [cacheKey] replaces
-  /// the default key (everything sent) when part of it should not matter.
+  /// One answer: from the phone's own model when it has one (free, so it is
+  /// neither counted nor stored), else the stored answer to the very same
+  /// call, else the online model. Only an online call counts toward the
+  /// phone's limit. [cacheKey] replaces the default key (everything sent)
+  /// when part of it should not matter; [keep] zero stores nothing.
   Future<String> _generate({
     required String system,
     required String prompt,
@@ -201,12 +217,14 @@ class Moby {
     bool json = false,
     String? cacheKey,
   }) async {
+    final local = await _onDevice?.tryGenerate(system: system, prompt: prompt, json: json);
+    if (local != null && !_leaks(local)) return local;
     final key = cacheKey ?? '$system\n$prompt';
-    final stored = _cache?.get(key, keep);
+    final stored = keep > Duration.zero ? _cache?.get(key, keep) : null;
     if (stored != null) return stored;
     _gate();
     final raw = await _client.generate(system: system, prompt: prompt, json: json);
-    if (!_leaks(raw)) _cache?.put(key, raw);
+    if (keep > Duration.zero && !_leaks(raw)) _cache?.put(key, raw);
     return raw;
   }
 
@@ -332,12 +350,14 @@ class Moby {
       }
       context.writeln('</chat>');
     }
-    // The same question about the same episode, right after the same answer
-    // of Moby's: nothing new to say, so the stored answer is used.
-    final lastOwn = recentChat.lastWhere((l) => l.startsWith('$name:'), orElse: () => '');
+    // The same full question about the same episode has the same answer, so
+    // the stored one is used. A short follow-up ("and then?", "why?") depends
+    // on the conversation and is always asked.
+    final asked = _cut(question).toLowerCase();
+    final standsAlone = asked.split(' ').length >= minCachedChatWords;
     final raw = await _generate(
-      keep: chatCacheAge,
-      cacheKey: 'chat|${show ?? ''}|${episode ?? ''}|${_cut(question).toLowerCase()}|$lastOwn',
+      keep: standsAlone ? chatCacheAge : Duration.zero,
+      cacheKey: 'chat|${show ?? ''}|${episode ?? ''}|$asked',
       system:
           'You are Moby, a friendly assistant inside the chat of a watch-party room, where friends watch a movie or a '
           'series together. Someone called you with @moby. The <chat> lines are the latest messages of the room, '
