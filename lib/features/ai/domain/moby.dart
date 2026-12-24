@@ -205,6 +205,19 @@ class Moby {
     _calls.add(now);
   }
 
+  static bool _hasKey(String raw, String key) {
+    final start = raw.indexOf('{');
+    final end = raw.lastIndexOf('}');
+    if (start < 0 || end <= start) return false;
+    try {
+      final decoded = jsonDecode(raw.substring(start, end + 1));
+      final value = decoded is Map ? decoded[key] : null;
+      return key == 'titles' ? value is List : value is String && value.trim().isNotEmpty;
+    } on FormatException {
+      return false;
+    }
+  }
+
   /// One answer: from the phone's own model when it has one (free, so it is
   /// neither counted nor stored), else the stored answer to the very same
   /// call, else the online model. Only an online call counts toward the
@@ -215,10 +228,13 @@ class Moby {
     required String prompt,
     required Duration keep,
     bool json = false,
+    String? needs,
     String? cacheKey,
   }) async {
+    // The phone's answer is used only in the shape asked for ([needs] is the
+    // key a JSON answer must have); anything else goes to the online model.
     final local = await _onDevice?.tryGenerate(system: system, prompt: prompt, json: json);
-    if (local != null && !_leaks(local)) return local;
+    if (local != null && !_leaks(local) && (needs == null || _hasKey(local, needs))) return local;
     final key = cacheKey ?? '$system\n$prompt';
     final stored = keep > Duration.zero ? _cache?.get(key, keep) : null;
     if (stored != null) return stored;
@@ -334,6 +350,7 @@ class Moby {
           '$_rules',
       prompt: '$profile<request>${_data(text)}</request>',
       json: true,
+      needs: 'titles',
     );
     return parseTitles(raw);
   }
@@ -430,6 +447,7 @@ class Moby {
           '$_rules',
       prompt: '$around<request>${_data(question)}</request>',
       json: true,
+      needs: 'answer',
     );
     return parseHelp(raw, question: question, offered: context?.offered ?? const {});
   }

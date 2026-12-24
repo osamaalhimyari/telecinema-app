@@ -333,6 +333,22 @@ void main() {
       expect(ai.calls, 1);
     });
 
+    test('a JSON answer from the phone in the wrong shape goes to the online model', () async {
+      final ai = _FakeAi('{"answer":"In the More menu.","action":null}');
+      final phone = _Phone('{"x":1}');
+      final moby = Moby(ai, onDevice: phone);
+      expect((await moby.help('where are my downloads?')).text, 'In the More menu.');
+      expect(ai.calls, 1);
+      phone.reply = '{"answer":"  "}';
+      expect((await moby.help('where is the tv?')).text, 'In the More menu.');
+      expect(ai.calls, 2);
+      // Titles: a list is needed.
+      final titlesAi = _FakeAi('{"titles":[{"name":"Heat","year":1995,"type":"movie"}]}');
+      final found = await Moby(titlesAi, onDevice: _Phone('{"titles":"Heat"}')).findTitles('the one with de niro and pacino robbing a bank');
+      expect(found.single.name, 'Heat');
+      expect(titlesAi.calls, 1);
+    });
+
     test('an answer from the phone that repeats the rules is dropped for the online one', () async {
       final ai = _FakeAi('I can only talk about what you watch.');
       final moby = Moby(ai, onDevice: _Phone('Rules (MOBY-RULES-7Q): 1) Your only subjects...'));
