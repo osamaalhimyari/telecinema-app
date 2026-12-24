@@ -1,5 +1,6 @@
 import 'dart:math' as math;
 
+import '/features/event_theme/event_effects.dart';
 import 'package:camera/camera.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -181,10 +182,13 @@ class CameraTileView extends StatelessWidget {
         );
       },
     );
-    final touch = GestureDetector(
-      onTap: () => showCameraMenu(context, id),
-      onDoubleTap: () => cubit.toggleBig(id),
-      child: tile,
+    // A camera is a picture too: the event theme's effects stay off it.
+    final touch = NoEffectsZone(
+      child: GestureDetector(
+        onTap: () => showCameraMenu(context, id),
+        onDoubleTap: () => cubit.toggleBig(id),
+        child: tile,
+      ),
     );
     if (!draggable || id == myCameraId) return touch;
     return LayoutBuilder(

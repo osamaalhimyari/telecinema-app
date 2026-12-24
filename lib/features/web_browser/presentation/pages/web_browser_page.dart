@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import '/features/event_theme/event_effects.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
@@ -663,7 +664,8 @@ class _WebBrowserPageState extends State<WebBrowserPage> {
                   ),
                 ),
               )
-            : WebViewWidget(controller: controller),
+            // Sites play their videos here: no event-theme effects over it.
+            : NoEffectsZone(child: WebViewWidget(controller: controller)),
       ),
     );
   }

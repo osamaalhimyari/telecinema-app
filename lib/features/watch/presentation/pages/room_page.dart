@@ -377,7 +377,8 @@ class _RoomViewState extends State<_RoomView> {
           // The small window shows only the movie: my camera turns off.
           context.read<CameraCubit>().stopMine();
         },
-        pipChild: const _PipVideoView(),
+        // The event theme's effects stay off the small picture-in-picture video.
+          pipChild: const NoEffectsZone(child: _PipVideoView()),
         child: content,
       ),
     );

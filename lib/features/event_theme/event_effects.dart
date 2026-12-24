@@ -70,7 +70,7 @@ class _NoEffectsZoneState extends State<NoEffectsZone> {
     if (!mounted) return null;
     if (top != null && top != _route && top is! PopupRoute) return null;
     final box = context.findRenderObject();
-    if (box is! RenderBox || !box.attached || !box.hasSize) return null;
+    if (box is! RenderBox || !box.attached || !box.hasSize || box.size.isEmpty) return null;
     return (box.localToGlobal(Offset.zero) & box.size).inflate(1);
   }
 
