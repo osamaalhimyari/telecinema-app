@@ -82,10 +82,44 @@ void main() {
         expect(theme!.dark, isNotNull, reason: file.path);
         expect(theme.light, isNotNull, reason: file.path);
         expect(theme.particles, isNotEmpty, reason: file.path);
-        final info = await vg.loadPicture(SvgStringLoader(theme.character!.svg), null);
-        expect(info.size.width, greaterThan(0), reason: file.path);
-        info.picture.dispose();
+        // Every particle is a drawn picture (no symbols), and the character moves.
+        expect(theme.particles.every((g) => g.pictures.isNotEmpty && g.glyphs.isEmpty), isTrue, reason: file.path);
+        expect(theme.character!.frames.length, greaterThan(3), reason: file.path);
+        final pictures = [...theme.character!.frames, for (final g in theme.particles) ...g.pictures];
+        final sizes = <Size>[];
+        for (final svg in pictures) {
+          final info = await vg.loadPicture(SvgStringLoader(svg), null);
+          expect(info.size.width, greaterThan(0), reason: file.path);
+          sizes.add(info.size);
+          info.picture.dispose();
+        }
+        // The frames share one size, so the character does not jump.
+        expect(sizes.take(theme.character!.frames.length).toSet(), hasLength(1), reason: file.path);
       }
+    });
+
+    test('pictures instead of glyphs, and frames instead of one picture', () {
+      final theme = EventTheme.fromJson({
+        'key': 't',
+        'particles': [
+          {'kind': 'fall', 'pictures': [_svg, 'not a picture', 7], 'glyphs': ['x'], 'count': 5, 'size': [2, 90]},
+          {'kind': 'fall', 'pictures': [], 'glyphs': ['x'], 'count': 5},
+          {'kind': 'fall', 'pictures': ['nope'], 'count': 5},
+        ],
+        'character': {'frames': [_svg, _svg, 'x'], 'fps': 99, 'width': 92, 'motion': 'cross'},
+      })!;
+      expect(theme.particles, hasLength(2));
+      expect(theme.particles[0].pictures, [_svg]);
+      expect(theme.particles[0].glyphs, isEmpty);
+      expect(theme.particles[0].size, (2.0, 90.0));
+      expect(theme.particles[1].glyphs, ['x']);
+      expect(theme.character!.frames, [_svg, _svg]);
+      expect(theme.character!.fps, 20);
+      expect(theme.character!.width, 92);
+      // The old single picture still works.
+      final old = EventCharacter.fromJson({'svg': _svg, 'motion': 'float'})!;
+      expect(old.frames, [_svg]);
+      expect(old.fps, 8);
     });
   });
 

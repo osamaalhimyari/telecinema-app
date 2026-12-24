@@ -140,15 +140,27 @@ class EventPalette {
   ].every((c) => c == null);
 }
 
+/// The SVG texts in [value], at most [max] of them.
+List<String> _svgList(Object? value, int max, int maxChars) {
+  if (value is! List) return const [];
+  return value
+      .whereType<String>()
+      .where((s) => s.trimLeft().startsWith('<svg') && s.length <= maxChars)
+      .take(max)
+      .toList();
+}
+
 enum ParticleKind { fall, rise, twinkle }
 
-/// One group of particles. Sizes in logical pixels; [speed] in % of the screen
-/// height per second; [sway] in % of the screen width; [spin] in degrees per
-/// second.
+/// One group of particles, drawn from [pictures] (small SVGs) or, when there
+/// are none, from [glyphs] (characters tinted with [colors]). Sizes in logical
+/// pixels; [speed] in % of the screen height per second; [sway] in % of the
+/// screen width; [spin] in degrees per second.
 class EventParticles {
   const EventParticles({
     required this.kind,
     required this.glyphs,
+    this.pictures = const [],
     required this.colors,
     required this.count,
     required this.size,
@@ -160,6 +172,7 @@ class EventParticles {
 
   final ParticleKind kind;
   final List<String> glyphs;
+  final List<String> pictures;
   final List<Color> colors;
   final int count;
   final (double, double) size, speed, opacity;
@@ -170,23 +183,27 @@ class EventParticles {
     final kind = ParticleKind.values
         .where((k) => k.name == json['kind'])
         .firstOrNull;
+    if (kind == null) return null;
+    final pictures = _svgList(json['pictures'], 8, 8000);
     final glyphs = json['glyphs'];
-    if (kind == null || glyphs is! List) return null;
-    final shown = glyphs
-        .whereType<String>()
-        .where((g) => g.trim().isNotEmpty && g.length <= 8)
-        .take(8)
-        .toList();
-    if (shown.isEmpty) return null;
+    final shown = pictures.isNotEmpty || glyphs is! List
+        ? const <String>[]
+        : glyphs
+              .whereType<String>()
+              .where((g) => g.trim().isNotEmpty && g.length <= 8)
+              .take(8)
+              .toList();
+    if (shown.isEmpty && pictures.isEmpty) return null;
     final colors = json['colors'];
     return EventParticles(
       kind: kind,
       glyphs: shown,
+      pictures: pictures,
       colors: colors is List
           ? colors.map(_hex).whereType<Color>().take(6).toList()
           : const [],
       count: _num(json['count'], 1, 60, 12).round(),
-      size: _range(json['size'], 6, 64, (10, 22)),
+      size: _range(json['size'], 2, 96, (10, 22)),
       speed: _range(json['speed'], 0.5, 60, (5, 12)),
       sway: _num(json['sway'], 0, 20, 2),
       spin: _num(json['spin'], 0, 360, 0),
@@ -197,11 +214,13 @@ class EventParticles {
 
 enum CharacterMotion { cross, float, swing, peek }
 
-/// The theme's character: one SVG picture the engine moves. [width] in % of
-/// the screen's shorter side; shown for [duration] seconds every [every].
+/// The theme's character: one or more SVG pictures ([frames], played at [fps])
+/// that the engine moves. [width] in % of the screen's shorter side; shown for
+/// [duration] seconds every [every].
 class EventCharacter {
   const EventCharacter({
-    required this.svg,
+    required this.frames,
+    this.fps = 8,
     required this.width,
     required this.motion,
     required this.bottomLane,
@@ -209,25 +228,23 @@ class EventCharacter {
     required this.duration,
   });
 
-  final String svg;
-  final double width, every, duration;
+  final List<String> frames;
+  final double fps, width, every, duration;
   final CharacterMotion motion;
   final bool bottomLane;
 
   static EventCharacter? fromJson(Object? json) {
     if (json is! Map) return null;
-    final svg = json['svg'];
     final motion = CharacterMotion.values
         .where((m) => m.name == json['motion'])
         .firstOrNull;
-    if (svg is! String ||
-        !svg.trimLeft().startsWith('<svg') ||
-        svg.length > 80000 ||
-        motion == null)
-      return null;
+    var frames = _svgList(json['frames'], 12, 80000);
+    if (frames.isEmpty) frames = _svgList([json['svg']], 1, 80000);
+    if (frames.isEmpty || motion == null) return null;
     return EventCharacter(
-      svg: svg,
-      width: _num(json['width'], 8, 60, 28),
+      frames: frames,
+      fps: _num(json['fps'], 1, 20, 8),
+      width: _num(json['width'], 8, 100, 28),
       motion: motion,
       bottomLane: json['lane'] == 'bottom',
       every: _num(json['every'], 5, 600, 30),

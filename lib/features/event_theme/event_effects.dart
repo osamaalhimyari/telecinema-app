@@ -248,6 +248,7 @@ class _Particle {
   _Particle({
     required this.kind,
     required this.glyph,
+    required this.picture,
     required this.color,
     required this.x,
     required this.y,
@@ -261,6 +262,9 @@ class _Particle {
 
   final ParticleKind kind;
   final String glyph;
+
+  /// The SVG text this particle is drawn from, or null for a [glyph].
+  final String? picture;
   final Color color;
   double x, y;
   final double size, speed, sway, spin, alpha, phase;
@@ -280,13 +284,20 @@ class EffectsEngine {
   /// Glyph pictures, drawn once each (text is slow to lay out every frame).
   final _sprites = <String, ui.Image>{};
 
-  ui.Picture? _hero;
+  /// The particle pictures of the theme, by their SVG text.
+  final _shapes = <String, PictureInfo>{};
+
+  /// The character's frames in order, and each one drawn once at the size it
+  /// is shown ([_heroImages], made again when the size changes).
+  List<PictureInfo> _hero = const [];
+  final _heroImages = <int, ui.Image>{};
+  int _heroImagesWidth = 0;
   Size _heroSize = Size.zero;
   int _heroLoad = 0;
 
   double get clock => _clock;
   int get particleCount => _particles.length;
-  bool get heroReady => _hero != null;
+  bool get heroReady => _hero.isNotEmpty;
 
   void setTheme(EventTheme? theme) {
     if (identical(theme, _theme)) return;
@@ -294,37 +305,54 @@ class EffectsEngine {
     _particles.clear();
     _builtFor = Size.zero;
     _clock = 0;
-    _clearSprites();
-    _hero?.dispose();
-    _hero = null;
-    final character = theme?.character;
+    _clearPictures();
     final load = ++_heroLoad;
-    if (character != null) {
-      // A plain SVG picture: flutter_svg draws shapes only, it runs nothing.
-      vg.loadPicture(SvgStringLoader(character.svg), null).then((info) {
+    if (theme == null) return;
+    // Plain SVG pictures: flutter_svg draws shapes only, it runs nothing.
+    for (final svg in {for (final g in theme.particles) ...g.pictures}) {
+      vg.loadPicture(SvgStringLoader(svg), null).then((info) {
         if (load != _heroLoad) return info.picture.dispose();
-        _hero = info.picture;
-        _heroSize = info.size;
+        _shapes[svg] = info;
       }, onError: (Object _) {});
     }
+    final character = theme.character;
+    if (character == null) return;
+    // The character shows once every frame is ready, so it never skips one.
+    Future.wait([
+      for (final svg in character.frames)
+        vg.loadPicture(SvgStringLoader(svg), null),
+    ]).then((frames) {
+      if (load != _heroLoad) {
+        for (final frame in frames) {
+          frame.picture.dispose();
+        }
+        return;
+      }
+      _hero = frames;
+      _heroSize = frames.first.size;
+    }, onError: (Object _) {});
   }
 
   void dispose() {
     _heroLoad++;
-    _clearSprites();
-    _hero?.dispose();
-    _hero = null;
+    _clearPictures();
   }
 
-  void _clearSprites() {
-    for (final image in _sprites.values) {
+  void _clearPictures() {
+    for (final image in [..._sprites.values, ..._heroImages.values]) {
       image.dispose();
     }
     _sprites.clear();
+    _heroImages.clear();
+    for (final info in [..._shapes.values, ..._hero]) {
+      info.picture.dispose();
+    }
+    _shapes.clear();
+    _hero = const [];
   }
 
-  double _between((double, double) range) =>
-      range.$1 + _random.nextDouble() * (range.$2 - range.$1);
+  static double _mix((double, double) range, double t) =>
+      range.$1 + (range.$2 - range.$1) * t;
 
   /// Fewer particles on a small screen: the same look, and a cooler phone.
   static int countFor(int count, Size size) => math.max(
@@ -336,21 +364,35 @@ class EffectsEngine {
     _builtFor = size;
     _particles.clear();
     for (final group in _theme?.particles ?? const <EventParticles>[]) {
+      final drawn = group.pictures.isNotEmpty;
       for (var i = 0; i < countFor(group.count, size); i++) {
+        // One "depth" per particle: a near one is bigger, faster and clearer,
+        // a far one small, slow and faint. That is what makes snow look real.
+        final depth = math.pow(_random.nextDouble(), 1.6).toDouble();
         _particles.add(
           _Particle(
             kind: group.kind,
-            glyph: group.glyphs[_random.nextInt(group.glyphs.length)],
+            glyph: drawn
+                ? ''
+                : group.glyphs[_random.nextInt(group.glyphs.length)],
+            picture: drawn
+                ? group.pictures[_random.nextInt(group.pictures.length)]
+                : null,
             color: group.colors.isEmpty
                 ? Colors.white
                 : group.colors[_random.nextInt(group.colors.length)],
             x: _random.nextDouble(),
             y: _random.nextDouble(),
-            size: _between(group.size),
-            speed: _between(group.speed) / 100,
-            sway: group.sway / 100,
-            spin: group.spin * math.pi / 180,
-            alpha: _between(group.opacity),
+            size: _mix(group.size, depth),
+            speed: _mix(group.speed, depth) / 100,
+            sway: group.sway / 100 * (0.5 + depth),
+            spin:
+                group.spin *
+                math.pi /
+                180 *
+                (_random.nextBool() ? 1 : -1) *
+                (0.5 + _random.nextDouble() * 0.5),
+            alpha: _mix(group.opacity, depth),
             phase: _random.nextDouble() * math.pi * 2,
           ),
         );
@@ -377,9 +419,33 @@ class EffectsEngine {
     }
   }
 
-  ui.Image _sprite(_Particle p, bool light, double ratio) {
+  /// [info] drawn once into an image [width] logical pixels wide.
+  static ui.Image _raster(PictureInfo info, double width, double ratio) {
+    final scale = width * ratio / info.size.width;
+    final recorder = ui.PictureRecorder();
+    Canvas(recorder)
+      ..scale(scale)
+      ..drawPicture(info.picture);
+    final picture = recorder.endRecording();
+    final image = picture.toImageSync(
+      math.max(1, (info.size.width * scale).ceil()),
+      math.max(1, (info.size.height * scale).ceil()),
+    );
+    picture.dispose();
+    return image;
+  }
+
+  /// The particle's picture, or null while its SVG is still loading.
+  ui.Image? _sprite(_Particle p, bool light, double ratio) {
     // Sizes are grouped by 2 px so a theme makes a handful of pictures.
-    final size = (p.size / 2).round() * 2.0;
+    final size = math.max(2.0, (p.size / 2).round() * 2.0);
+    final svg = p.picture;
+    if (svg != null) {
+      final info = _shapes[svg];
+      if (info == null || info.size.isEmpty) return null;
+      final id = '${identityHashCode(svg)}|$size';
+      return _sprites[id] ??= _raster(info, size, ratio);
+    }
     final id = '${p.glyph}|${p.color.toARGB32()}|$size|$light';
     final cached = _sprites[id];
     if (cached != null) return cached;
@@ -430,7 +496,7 @@ class EffectsEngine {
     if (into < 0) return null;
     final p = into / hero.duration;
     final sw = size.width, sh = size.height;
-    final w = (hero.width / 100 * math.min(sw, sh)).clamp(40.0, 360.0);
+    final w = (hero.width / 100 * math.min(sw, sh)).clamp(40.0, 560.0);
     final h = w * ratioHW;
     double seeded(int salt) {
       final x = math.sin(n * 127.1 + salt * 311.7) * 43758.5453;
@@ -490,6 +556,7 @@ class EffectsEngine {
       if (p.kind == ParticleKind.twinkle)
         alpha *= 0.5 + 0.5 * math.sin(_clock * p.speed * 12 + p.phase);
       final image = _sprite(p, light, ratio);
+      if (image == null) continue;
       final side = image.width / ratio;
       final x = (p.x + math.sin(_clock * 0.8 + p.phase) * p.sway) * size.width;
       final y = p.y * size.height;
@@ -500,15 +567,18 @@ class EffectsEngine {
       canvas.drawImageRect(
         image,
         Rect.fromLTWH(0, 0, image.width.toDouble(), image.height.toDouble()),
-        Rect.fromCenter(center: Offset.zero, width: side, height: side),
+        Rect.fromCenter(
+          center: Offset.zero,
+          width: side,
+          height: image.height / ratio,
+        ),
         paint,
       );
       canvas.restore();
     }
 
     final hero = theme.character;
-    final picture = _hero;
-    if (hero == null || picture == null || _heroSize.isEmpty) return;
+    if (hero == null || _hero.isEmpty || _heroSize.isEmpty) return;
     final at = heroAt(hero, _clock, size, _heroSize.height / _heroSize.width);
     if (at == null) return;
     final rect = at.rect;
@@ -520,8 +590,27 @@ class EffectsEngine {
     canvas.rotate(at.angle);
     if (at.flip) canvas.scale(-1, 1);
     canvas.translate(-rect.width / 2, at.pivotTop ? 0 : -rect.height / 2);
-    canvas.scale(rect.width / _heroSize.width);
-    canvas.drawPicture(picture);
+    // The frames play by the clock, so the legs keep their pace at any rate.
+    final index = (_clock * hero.fps).floor() % _hero.length;
+    final pixels = (rect.width * ratio).round();
+    if (pixels != _heroImagesWidth) {
+      for (final image in _heroImages.values) {
+        image.dispose();
+      }
+      _heroImages.clear();
+      _heroImagesWidth = pixels;
+    }
+    final frame = _heroImages[index] ??= _raster(
+      _hero[index],
+      rect.width,
+      ratio,
+    );
+    canvas.drawImageRect(
+      frame,
+      Rect.fromLTWH(0, 0, frame.width.toDouble(), frame.height.toDouble()),
+      Offset.zero & rect.size,
+      Paint()..filterQuality = FilterQuality.medium,
+    );
     canvas.restore();
   }
 }

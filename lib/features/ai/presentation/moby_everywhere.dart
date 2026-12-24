@@ -109,6 +109,8 @@ class MobyEverywhere extends StatefulWidget {
 
   static const storageKey = 'moby_button_at';
   static const size = 60.0;
+  /// The height of the app's bottom bar (a Material 3 NavigationBar).
+  static const bottomBarHeight = 80.0;
 
   @override
   State<MobyEverywhere> createState() => _MobyEverywhereState();
@@ -204,8 +206,11 @@ class _MobyEverywhereState extends State<MobyEverywhere> {
                     final freeW = (box.maxWidth - size - pad.horizontal - 16).clamp(0.0, double.infinity);
                     final freeH = (box.maxHeight - size - pad.vertical - 16).clamp(0.0, double.infinity);
                     final rtl = Directionality.of(context) == TextDirection.rtl;
-                    // Default: the start side, above the bottom bar.
-                    final at = _at ?? Offset(rtl ? 1 : 0, freeH == 0 ? 1 : ((freeH - 150) / freeH).clamp(0.0, 1.0));
+                    // Default: the start side, sitting right above the bottom
+                    // bar (the bar's height, less the 8 px edge gap already
+                    // kept, plus a 4 px gap).
+                    const aboveBar = MobyEverywhere.bottomBarHeight - 8 + 4;
+                    final at = _at ?? Offset(rtl ? 1 : 0, freeH == 0 ? 1 : ((freeH - aboveBar) / freeH).clamp(0.0, 1.0));
                     // Its own stack: only the button takes touches, the page
                     // under the rest of it stays usable.
                     return Stack(
