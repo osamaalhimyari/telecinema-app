@@ -520,6 +520,12 @@ class TranslationKeys {
   static const goBack = 'go_back';
   static const moveToGroup = 'move_to_group';
   static const roomMoved = 'room_moved';
+  static const roomTransfer = 'room_transfer';
+  static const roomTransferConfirm = 'room_transfer_confirm';
+  static const roomTransferNone = 'room_transfer_none';
+  static const roomTransferred = 'room_transferred';
+  static const roomTransferNotFound = 'room_transfer_not_found';
+  static const roomTransferLocked = 'room_transfer_locked';
   static const downloadFromServer = 'download_from_server';
   static const attachLocalCopy = 'attach_local_copy';
   static const attachHint = 'attach_hint';

@@ -47,6 +47,7 @@ class WatchSocketDataSource {
   final _roomDeleted = StreamController<void>.broadcast();
   final _roomVideoReady = StreamController<void>.broadcast();
   final _roomMoved = StreamController<int>.broadcast();
+  final _roomTransfer = StreamController<({String slug, String name})>.broadcast();
   final _accessRevoked = StreamController<void>.broadcast();
   final _voice = StreamController<VoiceEvent>.broadcast();
   final _live = StreamController<LiveEvent>.broadcast();
@@ -92,6 +93,9 @@ class WatchSocketDataSource {
   /// Emits the new group id when the room is moved to another group
   /// (`room_moved`). Payloads naming a different slug are ignored.
   Stream<int> get roomMoved => _roomMoved.stream;
+
+  /// Emits the room everyone here is taken to (`room_transfer`).
+  Stream<({String slug, String name})> get roomTransfer => _roomTransfer.stream;
 
   /// Fires when this socket lost (or never had) access to the room — the
   /// server's `room_access_revoked` / `room_access_denied`.
@@ -181,6 +185,7 @@ class WatchSocketDataSource {
       _socket.on('room_deleted').listen((_) => _add(_roomDeleted, null)),
       _socket.on('room_video_ready').listen((_) => _add(_roomVideoReady, null)),
       _socket.on('room_moved').listen(_onRoomMoved),
+      _socket.on('room_transfer').listen(_onRoomTransfer),
       _socket.on('room_access_revoked').listen((_) => _add(_accessRevoked, null)),
       _socket.on('room_access_denied').listen((_) => _add(_accessRevoked, null)),
       _socket.on('voice_start').listen((d) => _onVoice(VoicePhase.start, d)),
@@ -527,6 +532,14 @@ class WatchSocketDataSource {
     if (d is Map) _add(_typing, TypingEvent.fromJson(Map<String, dynamic>.from(d)));
   }
 
+  void _onRoomTransfer(dynamic d) {
+    if (d is! Map) return;
+    final slug = d['slug']?.toString() ?? '';
+    // A slug is letters, digits, dashes: anything else is not opened.
+    if (slug == _slug || !RegExp(r'^[A-Za-z0-9_-]{1,120}$').hasMatch(slug)) return;
+    _add(_roomTransfer, (slug: slug, name: d['name']?.toString() ?? ''));
+  }
+
   void _onRoomMoved(dynamic d) {
     if (d is! Map) return;
     final slug = d['slug']?.toString();
@@ -634,6 +647,7 @@ class WatchSocketDataSource {
     await _roomDeleted.close();
     await _roomVideoReady.close();
     await _roomMoved.close();
+    await _roomTransfer.close();
     await _accessRevoked.close();
     await _voice.close();
     await _live.close();

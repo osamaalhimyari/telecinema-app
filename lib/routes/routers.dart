@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/widgets.dart';
 import 'package:go_router/go_router.dart';
 
+import '/features/ai/presentation/moby_everywhere.dart';
 import '/features/auth/presentation/pages/login_page.dart';
 import '/features/releases/presentation/pages/releases_page.dart';
 import '/features/auth/presentation/pages/splash_page.dart';
@@ -34,6 +35,12 @@ import '../features/watch/presentation/pages/room_page.dart';
 import 'routes_names.dart';
 
 final _rootNavigatorKey = GlobalKey<NavigatorState>();
+
+/// The app's main navigator: Moby's floating button opens its helper on it.
+final rootNavigatorKey = _rootNavigatorKey;
+
+/// Tells Moby's floating button which page is on top.
+final mobyRouteWatch = MobyRouteWatch();
 
 /// Re-runs the router's redirect whenever the auth state changes.
 class _AuthRefresh extends ChangeNotifier {
@@ -83,6 +90,7 @@ String? _authRedirect(BuildContext context, GoRouterState state) {
 /// ([_authRedirect]); password rooms still use the in-page unlock overlay.
 final router = GoRouter(
   navigatorKey: _rootNavigatorKey,
+  observers: [mobyRouteWatch],
   initialLocation: '/',
   refreshListenable: _AuthRefresh(sl<AuthCubit>().stream),
   redirect: _authRedirect,

@@ -25,6 +25,7 @@ String mobyActionLabel(BuildContext context, MobyAction action) {
     MobyActionId.searchBrowse => withValue(TranslationKeys.mobyActSearch),
     MobyActionId.createGroup => withValue(TranslationKeys.mobyActCreateGroup),
     MobyActionId.downloadLink => context.tr(TranslationKeys.mobyActDownload),
+    MobyActionId.takeEveryone => context.tr(TranslationKeys.roomTransfer),
   };
 }
 
@@ -32,23 +33,27 @@ String mobyActionLabel(BuildContext context, MobyAction action) {
 /// and tap the offered action if there is one. Closes with that action (the
 /// caller runs it) or with null.
 class MobyHelperSheet extends StatefulWidget {
-  const MobyHelperSheet({super.key, this.moby});
+  const MobyHelperSheet({super.key, this.moby, this.pageContext});
 
   /// For tests; the app's own Moby otherwise.
   final Moby? moby;
 
-  static Future<MobyAction?> show(BuildContext context, {Moby? moby}) => showModalBottomSheet<MobyAction>(
-    context: context,
-    isScrollControlled: true,
-    builder: (_) => MobyHelperSheet(moby: moby),
-  );
+  /// Reads the page the helper was opened on.
+  final MobyContext Function()? pageContext;
+
+  static Future<MobyAction?> show(BuildContext context, {Moby? moby, MobyContext Function()? pageContext}) =>
+      showModalBottomSheet<MobyAction>(
+        context: context,
+        isScrollControlled: true,
+        builder: (_) => MobyHelperSheet(moby: moby, pageContext: pageContext),
+      );
 
   @override
   State<MobyHelperSheet> createState() => _MobyHelperSheetState();
 }
 
 class _MobyHelperSheetState extends State<MobyHelperSheet> {
-  late final _cubit = MobyHelperCubit(widget.moby ?? sl<Moby>());
+  late final _cubit = MobyHelperCubit(widget.moby ?? sl<Moby>(), context: widget.pageContext);
   final _question = TextEditingController();
 
   @override

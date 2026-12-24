@@ -23,6 +23,7 @@ import 'core/localization/app_localizations.dart';
 import 'core/services/crash_reporting.dart';
 import 'core/services/locale_service.dart';
 import 'core/services/theme_service.dart';
+import 'features/ai/presentation/moby_everywhere.dart';
 import 'features/social_download/data/share_in_service.dart';
 import 'features/social_download/data/social_dl_channel.dart';
 import 'features/app_update/presentation/bloc/app_update_cubit.dart';
@@ -35,6 +36,7 @@ import 'features/groups/presentation/bloc/groups_cubit.dart';
 import 'features/releases/presentation/bloc/releases_cubit.dart';
 import 'logic/auth/auth_cubit.dart';
 import 'logic/auth/auth_state.dart';
+import 'logic/storage/key_value_storage.dart';
 import 'features/operations/presentation/bloc/operations_cubit.dart';
 import 'injections/injection.dart';
 import 'logic/favorites/favorites_cubit.dart';
@@ -281,8 +283,22 @@ class App extends StatelessWidget {
                 // Paints a blocking gate over the app when an update is forced.
                 // A second gate covers it while this device waits for approval
                 // or is blocked (Admin → Devices on the site).
-                builder: (context, child) =>
-                    UpdateGate(child: DeviceGate(child: child ?? const SizedBox.shrink())),
+                // Inside both gates: Moby's floating button, on every page.
+                builder: (context, child) => UpdateGate(
+                  child: DeviceGate(
+                    child: BlocBuilder<AuthCubit, AuthState>(
+                      buildWhen: (a, b) => (a.user == null) != (b.user == null),
+                      builder: (context, auth) => MobyEverywhere(
+                        router: router,
+                        watch: mobyRouteWatch,
+                        navigatorKey: rootNavigatorKey,
+                        storage: sl<KeyValueStorage>(),
+                        signedIn: auth.user != null,
+                        child: child ?? const SizedBox.shrink(),
+                      ),
+                    ),
+                  ),
+                ),
               );
             },
           );

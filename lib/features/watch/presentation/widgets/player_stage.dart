@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
+import '/features/ai/presentation/moby_everywhere.dart';
 import '/core/extensions/context_extensions.dart';
 import '/core/localization/translation_keys.dart';
 import '/features/memes/presentation/bloc/meme_board_cubit.dart';
@@ -134,6 +135,8 @@ class PlayerStage extends StatelessWidget {
     final divider = context.read<ChatDividerCubit>();
     Navigator.of(context).push(
       MaterialPageRoute(
+        // Named so Moby's floating button stays off the fullscreen video.
+        settings: const RouteSettings(name: mobyFullscreenRoute),
         builder: (_) => MultiBlocProvider(
           providers: [
             BlocProvider<WatchCubit>.value(value: watch),

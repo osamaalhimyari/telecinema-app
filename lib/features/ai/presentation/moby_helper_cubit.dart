@@ -23,16 +23,21 @@ class MobyHelperState {
 /// The helper sheet: one question to Moby, one answer, and at most one
 /// offered action. It never runs an action itself.
 class MobyHelperCubit extends Cubit<MobyHelperState> {
-  MobyHelperCubit(this._moby) : super(const MobyHelperState());
+  MobyHelperCubit(this._moby, {MobyContext Function()? context})
+    : _context = context,
+      super(const MobyHelperState());
 
   final Moby _moby;
+
+  /// Reads the page the user is on, at the moment they ask.
+  final MobyContext Function()? _context;
 
   Future<void> ask(String question) async {
     final q = question.trim();
     if (q.isEmpty || state.status == MobyHelperStatus.asking) return;
     emit(const MobyHelperState(status: MobyHelperStatus.asking));
     try {
-      final help = await _moby.help(q);
+      final help = await _moby.help(q, context: _context?.call());
       if (isClosed) return;
       emit(MobyHelperState(status: MobyHelperStatus.answered, text: help.text, action: help.action));
     } on MobyFailure catch (f) {

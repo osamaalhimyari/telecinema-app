@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 
+import '/features/ai/presentation/moby_context.dart';
 import '/features/releases/presentation/bloc/releases_cubit.dart';
 import '/core/errors/exceptions.dart';
 import '/core/extensions/context_extensions.dart';
@@ -83,7 +84,10 @@ class GroupsPage extends StatelessWidget {
             icon: const Icon(Icons.more_vert_rounded),
             onSelected: (action) => switch (action) {
               _MenuAction.tv => Navigator.of(context, rootNavigator: true).push(
-                MaterialPageRoute(builder: (_) => const TvGroupsPage()),
+                MaterialPageRoute(
+                  settings: const RouteSettings(name: mobyLiveTvRoute),
+                  builder: (_) => const TvGroupsPage(),
+                ),
               ),
               _MenuAction.cached => context.pushNamed(RoutesNames.cached),
               _MenuAction.join => _join(context),
@@ -99,24 +103,11 @@ class GroupsPage extends StatelessWidget {
           ),
         ],
       ),
-      // Moby floats on the start side, "New group" stays on the end side.
-      floatingActionButton: Padding(
-        padding: const EdgeInsetsDirectional.only(start: 32),
-        child: Row(
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-          crossAxisAlignment: CrossAxisAlignment.end,
-          children: [
-            MobyButton(
-              tooltip: context.tr(TranslationKeys.mobyHelper),
-              onPressed: () => askMoby(context),
-            ),
-            FloatingActionButton.extended(
-              onPressed: () => _create(context),
-              icon: const Icon(Icons.add_rounded),
-              label: Text(context.tr(TranslationKeys.newGroup)),
-            ),
-          ],
-        ),
+      // Moby's button floats over every page (MobyEverywhere).
+      floatingActionButton: FloatingActionButton.extended(
+        onPressed: () => _create(context),
+        icon: const Icon(Icons.add_rounded),
+        label: Text(context.tr(TranslationKeys.newGroup)),
       ),
       body: const _GroupsBody(),
       ),

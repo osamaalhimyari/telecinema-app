@@ -43,6 +43,9 @@ abstract class WatchRepository {
   /// The room was moved to another group — emits the new group id.
   Stream<int> get roomMoved;
 
+  /// The room everyone here is taken to ("take everyone to another room").
+  Stream<({String slug, String name})> get roomTransfer;
+
   /// This client lost (or never had) access to the room.
   Stream<void> get accessRevoked;
   Stream<VoiceEvent> get voice;

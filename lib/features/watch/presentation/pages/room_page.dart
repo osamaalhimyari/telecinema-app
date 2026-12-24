@@ -23,6 +23,8 @@ import '/core/localization/translation_keys.dart';
 import '/core/services/foreground_service_controller.dart';
 import '/core/shared/name_dialog.dart';
 import '/core/shared/status_view.dart';
+import '/features/ai/presentation/moby_helper.dart';
+import '/features/ai/presentation/moby_screen.dart';
 import '/features/cache/presentation/widgets/download_button.dart';
 import '/features/emojis/presentation/bloc/emoji_catalog_cubit.dart';
 import '/features/groups/domain/entities/group.dart';
@@ -33,6 +35,7 @@ import '/features/memes/presentation/bloc/meme_library_cubit.dart';
 import '/features/memes/presentation/widgets/meme_board_button.dart';
 import '/features/push/presentation/invite_sheet.dart';
 import '/features/rooms/domain/entities/room.dart';
+import '/features/rooms/domain/usecases/get_rooms_usecase.dart';
 import '/features/rooms/domain/entities/room_type.dart';
 import '/features/rooms/presentation/widgets/share_copy_sheet.dart';
 import '/injections/injection.dart';
@@ -49,6 +52,7 @@ import '../bloc/voice_playback/voice_playback_cubit.dart';
 import '../bloc/watch_cubit.dart';
 import '../bloc/watch_state.dart';
 import '../../domain/entities/room_extras.dart' show RoomAction;
+import '../widgets/moby_room_info.dart';
 import '../widgets/bookmark_button.dart';
 import '../widgets/chat_panel.dart';
 import '../widgets/controls_lock_button.dart';
@@ -123,12 +127,18 @@ class _RoomViewState extends State<_RoomView> {
   StreamSubscription<String>? _noticeSub;
   StreamSubscription<String?>? _roomNameSub;
 
+  /// What this room tells Moby when the user asks (kept to remove it on close).
+  late final MobyPageInfo Function() _mobyInfo;
+
   @override
   void initState() {
     super.initState();
     // Keep the video, voice and calls going with the screen locked: a
     // foreground service ("In room: <name>") while this room is open.
     final watch = context.read<WatchCubit>();
+    // Moby (room menu → Ask Moby) reads this when asked about the room.
+    _mobyInfo = () => mobyRoomInfo(watch);
+    sl<MobyScreen>().show(RoutesNames.room, _mobyInfo);
     _reportRoom(watch.state.room?.name);
     _roomNameSub = watch.stream.map((s) => s.room?.name).distinct().listen(_reportRoom);
     // `chat_throttled` → tell the sender to slow down.
@@ -226,6 +236,7 @@ class _RoomViewState extends State<_RoomView> {
     _readyDoneSub?.cancel();
     _noticeSub?.cancel();
     _roomNameSub?.cancel();
+    sl<MobyScreen>().hide(RoutesNames.room, _mobyInfo);
     sl<ForegroundServiceController>().report(ForegroundServiceController.roomSource, ForegroundJobs.none);
     _disableAutoPip();
     super.dispose();
@@ -286,8 +297,22 @@ class _RoomViewState extends State<_RoomView> {
   Widget build(BuildContext context) {
     final content = BlocListener<WatchCubit, WatchState>(
       listenWhen: (a, b) =>
-          a.phase != b.phase || a.videoReady != b.videoReady || a.videoReplaced != b.videoReplaced,
+          a.phase != b.phase ||
+          a.videoReady != b.videoReady ||
+          a.videoReplaced != b.videoReplaced ||
+          a.transferTo != b.transferTo,
       listener: (context, state) {
+        final target = state.transferTo;
+        if (target != null) {
+          // Everyone is taken to another room: close whatever is open over
+          // this room (fullscreen video, a sheet), then open that room here.
+          Navigator.of(context).popUntil((route) => route.settings is Page);
+          context.showSnack(
+            context.tr(TranslationKeys.roomTransferred).replaceAll('{room}', target.name),
+          );
+          context.pushReplacementNamed(RoutesNames.room, pathParameters: {'slug': target.slug});
+          return;
+        }
         if (state.videoReplaced) {
           // New video in this room: open it again so everything reloads.
           context.pushReplacementNamed(RoutesNames.room, pathParameters: {'slug': state.room?.slug ?? ''});
@@ -957,6 +982,13 @@ class _RoomMenu extends StatelessWidget {
               context.tr(TranslationKeys.replaceLocalFile),
             ),
           ),
+        // The creator, or a member with the privilege: take everyone here to
+        // another room of the group.
+        if ((room?.slug ?? '').isNotEmpty && room?.groupId != null && state.can(RoomAction.transfer))
+          PopupMenuItem(
+            value: 'transfer',
+            child: _item(Icons.move_up_rounded, context.tr(TranslationKeys.roomTransfer)),
+          ),
         // Room creator or the group's owner: move the room to another group.
         if (canMove)
           PopupMenuItem(
@@ -1022,6 +1054,12 @@ class _RoomMenu extends StatelessWidget {
               Icons.delete_outline_rounded,
               context.tr(TranslationKeys.deleteRoom),
             ),
+          ),
+        // Everyone: the helper, which knows this room and what you may do in it.
+        if (cubit.mobyOn)
+          PopupMenuItem(
+            value: 'moby',
+            child: _item(Icons.smart_toy_outlined, context.tr(TranslationKeys.mobyHelper)),
           ),
         // Everyone: video and voice-call volume on this device.
         PopupMenuItem(
@@ -1089,6 +1127,10 @@ class _RoomMenu extends StatelessWidget {
         await cubit.replaceLocalFile();
       case 'move':
         await _move(context, cubit);
+      case 'transfer':
+        await transferEveryone(context, cubit);
+      case 'moby':
+        await askMoby(context, route: RoutesNames.room);
       case 'episodes':
         await showEpisodesSheet(context, cubit);
       case 'replay':
@@ -1618,4 +1660,70 @@ class _VideoNameChip extends StatelessWidget {
       ),
     );
   }
+}
+
+/// "Take everyone to another room": pick a room of the same group, agree,
+/// and everyone in this room (this phone too) is moved there. Also what Moby
+/// opens when asked to move the room.
+Future<void> transferEveryone(BuildContext context, WatchCubit cubit) async {
+  final room = cubit.state.room;
+  final groupId = room?.groupId;
+  if (room == null || groupId == null) return;
+  if (!cubit.state.can(RoomAction.transfer)) {
+    context.showSnack(context.tr(TranslationKeys.roomNoPermission));
+    return;
+  }
+  final res = await sl<GetRoomsUseCase>()(GetRoomsParams(groupId: groupId));
+  if (!context.mounted) return;
+  final rooms = res.fold((_) => null, (list) => list);
+  if (rooms == null) {
+    context.showSnack(context.tr(TranslationKeys.errorUnknown));
+    return;
+  }
+  // A room with a password would stop the others at its door.
+  final targets = rooms.where((r) => r.slug != room.slug && !r.hasPassword).toList();
+  final target = await showModalBottomSheet<Room>(
+    context: context,
+    showDragHandle: true,
+    builder: (ctx) => SafeArea(
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
+            child: Text(ctx.tr(TranslationKeys.roomTransfer), style: ctx.text.titleMedium),
+          ),
+          if (targets.isEmpty)
+            Padding(
+              padding: const EdgeInsets.all(20),
+              child: Text(ctx.tr(TranslationKeys.roomTransferNone)),
+            ),
+          Flexible(
+            child: ListView(
+              shrinkWrap: true,
+              children: [
+                for (final r in targets)
+                  ListTile(
+                    leading: const Icon(Icons.meeting_room_outlined),
+                    title: Text(r.name, maxLines: 1, overflow: TextOverflow.ellipsis),
+                    onTap: () => Navigator.of(ctx).pop(r),
+                  ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    ),
+  );
+  if (target == null || !context.mounted) return;
+  final agreed = await confirmDialog(
+    context,
+    title: context.tr(TranslationKeys.roomTransfer),
+    message: context.tr(TranslationKeys.roomTransferConfirm).replaceAll('{room}', target.name),
+    confirmLabel: context.tr(TranslationKeys.ok),
+  );
+  if (!agreed || !context.mounted) return;
+  final error = await cubit.transferEveryone(target.slug);
+  if (error != null && context.mounted) context.showSnack(context.tr(error));
 }

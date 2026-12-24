@@ -67,6 +67,13 @@ class RoomExtrasRemoteDataSource {
     return RoomPermissionsData.fromJson(res.data);
   }
 
+  /// `POST /rooms/:slug/transfer`: everyone in the room is asked to open the
+  /// room [target] (same group, no password). Needs the `transfer` privilege.
+  Future<void> transferRoom(String slug, String target) async {
+    final res = await _api.post('/rooms/$slug/transfer', data: {'target': target});
+    _check(res.success, res.message);
+  }
+
   Future<List<RsvpItem>> getRsvp(String slug) async {
     final res = await _api.get('/rooms/$slug/rsvp');
     if (!res.success) {

@@ -828,6 +828,10 @@ class WatchCubit extends Cubit<WatchState> {
         _player?.pause();
         emit(state.copyWith(videoReplaced: true));
       }),
+      _repo.roomTransfer.listen((target) {
+        _player?.pause();
+        emit(state.copyWith(transferTo: target));
+      }),
       _repo.roomMoved.listen((groupId) {
         final room = state.room;
         if (room != null) emit(state.copyWith(room: room.copyWith(groupId: groupId)));
@@ -1958,6 +1962,20 @@ class WatchCubit extends Cubit<WatchState> {
 
   /// Moves the room to another of the user's groups. Returns null on success
   /// (and updates [WatchState.room]'s group), or a translation key on failure.
+  /// Takes everyone in this room to the room [targetSlug] (same group). Needs
+  /// the "take everyone" privilege. Null on success, else a translation key.
+  Future<String?> transferEveryone(String targetSlug) async {
+    final slug = state.room?.slug;
+    if (slug == null || slug.isEmpty) return TranslationKeys.errorUnknown;
+    if (!state.can(RoomAction.transfer)) return TranslationKeys.roomNoPermission;
+    try {
+      await _extras.transferRoom(slug, targetSlug);
+      return null;
+    } catch (e) {
+      return _extrasError(e);
+    }
+  }
+
   Future<String?> moveToGroup(int groupId) async {
     final room = state.room;
     if (room == null) return TranslationKeys.errorUnknown;
@@ -2120,6 +2138,10 @@ class WatchCubit extends Cubit<WatchState> {
           return TranslationKeys.roomEpisodeBusy;
         case 'episode_exists':
           return TranslationKeys.roomEpisodeExists;
+        case 'transfer_target_not_found':
+          return TranslationKeys.roomTransferNotFound;
+        case 'transfer_target_locked':
+          return TranslationKeys.roomTransferLocked;
         case 'episodes_not_supported':
           return TranslationKeys.roomEpisodesNotSupported;
         case 'episode_link_unsupported':

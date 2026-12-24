@@ -26,6 +26,7 @@ const _actions = <(RoomAction, IconData, String)>[
   (RoomAction.edit, Icons.edit_outlined, TranslationKeys.roomPrivEdit),
   (RoomAction.subtitles, Icons.subtitles_outlined, TranslationKeys.roomPrivSubtitles),
   (RoomAction.delete, Icons.delete_outline_rounded, TranslationKeys.deleteRoom),
+  (RoomAction.transfer, Icons.move_up_rounded, TranslationKeys.roomTransfer),
 ];
 
 class _PermissionsSheet extends StatefulWidget {

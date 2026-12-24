@@ -59,6 +59,9 @@ class WatchRepositoryImpl implements WatchRepository {
   Stream<void> get roomVideoReady => _ds.roomVideoReady;
   @override
   Stream<int> get roomMoved => _ds.roomMoved;
+
+  @override
+  Stream<({String slug, String name})> get roomTransfer => _ds.roomTransfer;
   @override
   Stream<void> get accessRevoked => _ds.accessRevoked;
   @override

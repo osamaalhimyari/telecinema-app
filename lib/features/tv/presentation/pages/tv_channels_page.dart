@@ -1,6 +1,7 @@
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '/features/ai/presentation/moby_context.dart';
 import '/core/extensions/context_extensions.dart';
 import '/core/localization/translation_keys.dart';
 import '../../domain/entities/tv_channel.dart';
@@ -32,6 +33,7 @@ class TvChannelsPage extends StatelessWidget {
   void _openGroup(BuildContext context, TvNode child) {
     Navigator.of(context, rootNavigator: true).push(
       MaterialPageRoute(
+        settings: const RouteSettings(name: mobyLiveTvRoute),
         builder: (_) => TvChannelsPage(node: child, path: [...path, child.name]),
       ),
     );

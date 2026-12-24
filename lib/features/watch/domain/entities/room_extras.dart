@@ -34,10 +34,11 @@ class RaisedHand extends Equatable {
 }
 
 /// What a member other than the room's creator may be allowed to do.
-enum RoomAction { control, add, edit, subtitles, delete }
+enum RoomAction { control, add, edit, subtitles, delete, transfer }
 
 /// One member's (or "all members") privileges: playback, add videos, edit /
-/// delete videos, the room's general subtitle, and deleting the whole room.
+/// delete videos, the room's general subtitle, deleting the whole room, and
+/// taking everyone to another room.
 class RoomActionSet extends Equatable {
   const RoomActionSet({
     this.control = true,
@@ -45,6 +46,7 @@ class RoomActionSet extends Equatable {
     this.edit = false,
     this.subtitles = true,
     this.delete = false,
+    this.transfer = false,
   });
 
   /// Everything allowed (the room's creator).
@@ -53,13 +55,15 @@ class RoomActionSet extends Equatable {
       add = true,
       edit = true,
       subtitles = true,
-      delete = true;
+      delete = true,
+      transfer = true;
 
   final bool control;
   final bool add;
   final bool edit;
   final bool subtitles;
   final bool delete;
+  final bool transfer;
 
   bool can(RoomAction action) => switch (action) {
     RoomAction.control => control,
@@ -67,6 +71,7 @@ class RoomActionSet extends Equatable {
     RoomAction.edit => edit,
     RoomAction.subtitles => subtitles,
     RoomAction.delete => delete,
+    RoomAction.transfer => transfer,
   };
 
   RoomActionSet withAction(RoomAction action, bool on) => RoomActionSet(
@@ -75,6 +80,7 @@ class RoomActionSet extends Equatable {
     edit: action == RoomAction.edit ? on : edit,
     subtitles: action == RoomAction.subtitles ? on : subtitles,
     delete: action == RoomAction.delete ? on : delete,
+    transfer: action == RoomAction.transfer ? on : transfer,
   );
 
   /// Missing keys keep [base]'s value.
@@ -87,6 +93,7 @@ class RoomActionSet extends Equatable {
       edit: pick('edit', base.edit),
       subtitles: pick('subtitles', base.subtitles),
       delete: pick('delete', base.delete),
+      transfer: pick('transfer', base.transfer),
     );
   }
 
@@ -96,10 +103,11 @@ class RoomActionSet extends Equatable {
     'edit': edit,
     'subtitles': subtitles,
     'delete': delete,
+    'transfer': transfer,
   };
 
   @override
-  List<Object?> get props => [control, add, edit, subtitles, delete];
+  List<Object?> get props => [control, add, edit, subtitles, delete, transfer];
 }
 
 /// The room's privileges from `room_host`: the "all members" set plus the

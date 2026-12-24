@@ -1,6 +1,8 @@
 /// What Moby may do for the user. The list is fixed here: the model can only
 /// name one of these ids with a value, and [MobyAction.parse] drops anything
 /// else. Nothing in this list deletes, leaves, signs out or changes a setting.
+/// An action marked [onlyWhereOffered] exists only on the page that offers it
+/// to a user who is allowed to do it (see [MobyContext.offered]).
 enum MobyActionId {
   openDownloads('open_downloads'),
   openSettings('open_settings'),
@@ -11,9 +13,18 @@ enum MobyActionId {
   openJoinGroup('open_join_group'),
   searchBrowse('search_browse', takesValue: true),
   createGroup('create_group', takesValue: true, needsConfirmation: true),
-  downloadLink('download_link', takesValue: true, needsConfirmation: true);
+  downloadLink('download_link', takesValue: true, needsConfirmation: true),
 
-  const MobyActionId(this.wire, {this.takesValue = false, this.needsConfirmation = false});
+  /// Inside a room, for a viewer with the "take everyone" privilege: opens
+  /// the room list, which asks before anyone is moved.
+  takeEveryone('take_everyone', onlyWhereOffered: true);
+
+  const MobyActionId(
+    this.wire, {
+    this.takesValue = false,
+    this.needsConfirmation = false,
+    this.onlyWhereOffered = false,
+  });
 
   /// The id as the model writes it.
   final String wire;
@@ -24,6 +35,9 @@ enum MobyActionId {
   /// True when the action creates or changes something: the user must agree
   /// first. Decided here, never by what the model answers.
   final bool needsConfirmation;
+
+  /// True when the action is accepted only on a page that offers it.
+  final bool onlyWhereOffered;
 }
 
 /// One checked action: an id from the fixed list and, when the id takes one,
@@ -66,13 +80,16 @@ class MobyAction {
       'open_join_group (opens the Join a group box), '
       'search_browse (value: a movie or series title to search in Browse), '
       'create_group (value: the group name the user gave), '
-      'download_link (value: the link the user wrote, copied exactly)';
+      'download_link (value: the link the user wrote, copied exactly), '
+      'take_everyone (opens the list of rooms to take everyone in this room to another room; only inside a room, '
+      'and only when the screen lines say the user may take everyone to another room)';
 
   /// The action in the model's answer ([json] is the value of its `action`
   /// key), or null when it names no action, an id outside the list, extra
   /// keys, or a value that fails the checks. [question] is what the user
-  /// typed: a link is accepted only when the user wrote it there.
-  static MobyAction? parse(Object? json, {required String question}) {
+  /// typed: a link is accepted only when the user wrote it there. [offered]
+  /// are the page's own actions the user is allowed to use right now.
+  static MobyAction? parse(Object? json, {required String question, Set<MobyActionId> offered = const {}}) {
     if (json is! Map) return null;
     // Only these two keys exist; "confirmed", "auto" and the like void it.
     if (json.keys.any((k) => k != 'id' && k != 'value')) return null;
@@ -80,6 +97,7 @@ class MobyAction {
     if (wire is! String) return null;
     final id = MobyActionId.values.where((a) => a.wire == wire).firstOrNull;
     if (id == null) return null;
+    if (id.onlyWhereOffered && !offered.contains(id)) return null;
     final raw = json['value'];
     if (!id.takesValue) return raw == null || raw == '' ? MobyAction._(id) : null;
     if (raw is! String) return null;

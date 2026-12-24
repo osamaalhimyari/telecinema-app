@@ -161,8 +161,9 @@ void main() {
     ];
     // Everything else stays as it was; "Public groups" moved into the page.
     expect(labels, ['Live TV', 'Join a group', 'Settings']);
-    // Moby is the floating button, not a menu entry.
-    expect(find.byTooltip('Ask Moby'), findsOneWidget);
+    // Moby is the app-wide floating button (MobyEverywhere), not part of
+    // this page and not a menu entry.
+    expect(find.byTooltip('Ask Moby'), findsNothing);
   });
 
   testWidgets('public groups are listed under my groups', (tester) async {

@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
+import '/features/ai/presentation/moby_context.dart';
 import '/core/extensions/context_extensions.dart';
 import '/core/localization/translation_keys.dart';
 import '/core/shared/status_view.dart';
@@ -95,7 +96,10 @@ class _GroupCard extends StatelessWidget {
       clipBehavior: Clip.antiAlias,
       child: InkWell(
         onTap: () => Navigator.of(context, rootNavigator: true).push(
-          MaterialPageRoute(builder: (_) => TvChannelsPage(node: group)),
+          MaterialPageRoute(
+            settings: const RouteSettings(name: mobyLiveTvRoute),
+            builder: (_) => TvChannelsPage(node: group),
+          ),
         ),
         child: Padding(
           padding: const EdgeInsets.all(16),
