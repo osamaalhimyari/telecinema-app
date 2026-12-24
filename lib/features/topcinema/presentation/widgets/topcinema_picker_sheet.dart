@@ -711,13 +711,13 @@ Future<TopcinemaSource?> _showQualityDialog(
 
 /// "Add the next episode": the name (editable) and the qualities in one
 /// window. Returns the picked link and name, or null when closed.
-Future<({String url, String title})?> showNextEpisodeDialog(
+Future<({String url, String title, String quality})?> showNextEpisodeDialog(
   BuildContext context, {
   required String title,
   required List<TopcinemaSource> sources,
 }) {
   final name = TextEditingController(text: title);
-  return showDialog<({String url, String title})>(
+  return showDialog<({String url, String title, String quality})>(
     context: context,
     builder: (dialogContext) => AlertDialog(
       title: Text(context.tr(TranslationKeys.chooseQuality)),
@@ -740,7 +740,7 @@ Future<({String url, String title})?> showNextEpisodeDialog(
                   for (final s in sources)
                     _qualityTile(dialogContext, s, () {
                       final t = name.text.trim();
-                      Navigator.of(dialogContext).pop((url: s.url, title: t.isEmpty ? title : t));
+                      Navigator.of(dialogContext).pop((url: s.url, title: t.isEmpty ? title : t, quality: s.quality));
                     }),
                 ],
               ),

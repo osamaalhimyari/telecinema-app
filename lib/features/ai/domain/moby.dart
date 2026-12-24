@@ -51,6 +51,13 @@ class AiTitle {
   String toString() => 'AiTitle($name, $year, ${isSeries ? 'series' : 'movie'})';
 }
 
+/// What `@moby quality …` asks for: a quality key (`x` 1080p, `h` 720p, `n`
+/// 480p, `l` 240p), or null to stop downloading next episodes by itself.
+class MobyQuality {
+  const MobyQuality(this.quality);
+  final String? quality;
+}
+
 /// Moby — the app's assistant. Three jobs:
 ///  - search: turns a long description ("that show about a chemistry teacher
 ///    who sells drugs") into titles the catalogue can find;
@@ -91,6 +98,10 @@ class Moby {
 
   /// Shown when the helper offers an action without saying anything.
   static const helpFallback = 'I can do this for you.';
+
+  /// Most room messages sent with a chat question, so Moby can follow the
+  /// conversation (its own earlier answers included).
+  static const maxChatLines = 12;
 
   /// Longest text sent to the model.
   static const maxPromptChars = 600;
@@ -155,6 +166,40 @@ class Moby {
     return q.isEmpty ? null : q;
   }
 
+  static final _qualityTopic = RegExp(
+    r'quality|resolution|download|next episode|جود|دقة|دقه|نز[ّ]?ل|حم[ّ]?ل|الحلق',
+    caseSensitive: false,
+  );
+  static final _qualityOff = RegExp(
+    r'\boff\b|\bstop\b|\bnone\b|do not|don.t|إيقاف|ايقاف|أوقف|اوقف|توقف|لا ت',
+    caseSensitive: false,
+  );
+  static final _qualityValues = {
+    'x': RegExp(r'1080|\bfhd\b|full\s*hd', caseSensitive: false),
+    'h': RegExp(r'720|(?<!full\s)(?<!f)\bhd\b', caseSensitive: false),
+    'n': RegExp(r'480|\bsd\b', caseSensitive: false),
+    'l': RegExp(r'240'),
+  };
+
+  /// A chat request to change the quality Moby downloads next episodes in:
+  /// `@moby quality 720`, `@moby download the next episodes in 1080`,
+  /// `@moby الجودة 480`, or `@moby quality off` to stop. Read by the app
+  /// itself, without the model: the value comes from a fixed list and only
+  /// from the asker's own message. Null when [question] is not such a request
+  /// (two different qualities in it make it a question, not a request).
+  static MobyQuality? qualityIn(String question) {
+    if (!_qualityTopic.hasMatch(question)) return null;
+    final named = [
+      for (final e in _qualityValues.entries)
+        if (e.value.hasMatch(question)) e.key,
+    ];
+    if (named.length == 1) return MobyQuality(named.single);
+    if (named.isEmpty && _qualityOff.hasMatch(question) && RegExp(r'quality|جود|دقة|دقه', caseSensitive: false).hasMatch(question)) {
+      return const MobyQuality(null);
+    }
+    return null;
+  }
+
   /// Titles that fit [text], best first. Empty when Moby has none.
   Future<List<AiTitle>> findTitles(String text) async {
     _gate();
@@ -182,7 +227,7 @@ class Moby {
     if (episode != null && episode.trim().isNotEmpty) context.writeln('Episode now playing: ${_data(episode, 160)}');
     if (recentChat.isNotEmpty) {
       context.writeln('<chat>');
-      for (final line in recentChat.take(6)) {
+      for (final line in recentChat.take(maxChatLines)) {
         context.writeln('- ${_data(line, 160)}');
       }
       context.writeln('</chat>');
@@ -190,7 +235,9 @@ class Moby {
     final raw = await _client.generate(
       system:
           'You are Moby, a friendly assistant inside the chat of a watch-party room, where friends watch a movie or a '
-          'series together. Someone called you with @moby. Answer in the language of the question, in plain text '
+          'series together. Someone called you with @moby. The <chat> lines are the latest messages of the room, '
+          'oldest first; lines that start with "Moby:" are your own earlier answers, so keep the conversation going '
+          'from them. Answer in the language of the question, in plain text '
           'without markdown, in at most $maxAnswerChars characters. Be direct and useful. '
           'Do not spoil what happens after the episode now playing unless you are asked to. '
           'When the question is outside your subjects or breaks a rule, answer only with this sentence, translated '

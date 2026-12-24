@@ -78,6 +78,7 @@ class _ChatPanelView extends StatelessWidget {
           // Text field + send, or tap-the-mic to record a voice message.
           child: VoiceComposer(
             input: chat.input,
+            focus: chat.focus,
             onSend: chat.send,
             field: TextField(
               controller: chat.input,

@@ -7,6 +7,7 @@ import '/features/quick_messages/presentation/quick_messages_ui.dart';
 import '../bloc/voice_message/voice_message_cubit.dart';
 import '../bloc/voice_message/voice_message_state.dart';
 import '../bloc/watch_cubit.dart';
+import 'moby_call_button.dart';
 
 /// The chat composer's trailing area. Normally it's the text [field], the
 /// quick-messages button (saved texts sent with one press) and a send button
@@ -22,6 +23,7 @@ class VoiceComposer extends StatelessWidget {
     required this.field,
     required this.input,
     required this.onSend,
+    this.focus,
     this.dark = false,
   });
 
@@ -33,6 +35,9 @@ class VoiceComposer extends StatelessWidget {
 
   /// Sends the typed text.
   final VoidCallback onSend;
+
+  /// The input's focus: the Moby button opens the keyboard through it.
+  final FocusNode? focus;
 
   final bool dark;
 
@@ -48,6 +53,8 @@ class VoiceComposer extends StatelessWidget {
           if (vm.isRecording) return _recordingBar(context, vm);
           return Row(
             children: [
+              // Calls Moby: writes `@moby ` in the box.
+              if (context.read<WatchCubit>().mobyOn) MobyCallButton(input: input, focus: focus),
               Expanded(child: field),
               const SizedBox(width: 4),
               QuickMessagesButton(

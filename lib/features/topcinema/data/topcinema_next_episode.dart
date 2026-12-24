@@ -39,6 +39,27 @@ class TopcinemaNextEpisode {
     _storage.setString(StorageKeys.topcinemaShow(imdbId), jsonEncode({'name': name, 'host': host}));
   }
 
+  /// Quality keys a source can have, best first, with their names.
+  static const qualityNames = {'x': '1080p', 'h': '720p', 'n': '480p', 'l': '240p'};
+
+  /// The quality remembered for this show (`x`, `h`, `n`, `l`), or null.
+  String? savedQuality(String imdbId) {
+    if (imdbId.isEmpty) return null;
+    final q = _storage.getString(StorageKeys.topcinemaQuality(imdbId));
+    return qualityNames.containsKey(q) ? q : null;
+  }
+
+  /// Remembers [quality] for this show; null forgets it (Moby then stops
+  /// downloading next episodes by itself).
+  void saveQuality(String imdbId, String? quality) {
+    if (imdbId.isEmpty) return;
+    if (quality == null) {
+      _storage.remove(StorageKeys.topcinemaQuality(imdbId));
+    } else if (qualityNames.containsKey(quality)) {
+      _storage.setString(StorageKeys.topcinemaQuality(imdbId), quality);
+    }
+  }
+
   ({String name, String host})? _saved(String imdbId) {
     try {
       final raw = jsonDecode(_storage.getString(StorageKeys.topcinemaShow(imdbId)) ?? '');

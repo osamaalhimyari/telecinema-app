@@ -91,6 +91,9 @@ Future<String?> addNextEpisode(
       sources: found.sources,
     );
     if (picked == null) return null;
+    // Remembered for this show: Moby downloads the following episodes in the
+    // same quality by itself. Adding by hand always asks, as here.
+    sl<TopcinemaNextEpisode>().saveQuality(room.imdbId ?? '', picked.quality);
     onBusy?.call(true);
     try {
       return await cubit.addEpisodeLink(picked.url, title: picked.title);

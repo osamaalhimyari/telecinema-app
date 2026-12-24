@@ -55,6 +55,7 @@ class WatchState extends Equatable {
     this.rsvp = const [],
     this.episodes = const [],
     this.episodeTask,
+    this.autoNextIn,
     this.replayOn = false,
     this.subtitleLook = const SubtitleLook(),
     this.permissions,
@@ -181,6 +182,10 @@ class WatchState extends Equatable {
 
   /// An "add episode" upload / link download in progress, or null.
   final EpisodeTask? episodeTask;
+
+  /// Seconds before the room moves to the next episode by itself (the video
+  /// ended); null when no countdown is running.
+  final int? autoNextIn;
 
   /// "Replay reactions": recorded chat + reactions fly over the video at the
   /// moment they were sent. Remembered on this device.
@@ -357,6 +362,8 @@ class WatchState extends Equatable {
     List<Episode>? episodes,
     EpisodeTask? episodeTask,
     bool clearEpisodeTask = false,
+    int? autoNextIn,
+    bool clearAutoNext = false,
     bool? replayOn,
     SubtitleLook? subtitleLook,
     RoomPermissions? permissions,
@@ -405,6 +412,7 @@ class WatchState extends Equatable {
       rsvp: rsvp ?? this.rsvp,
       episodes: episodes ?? this.episodes,
       episodeTask: clearEpisodeTask ? null : (episodeTask ?? this.episodeTask),
+      autoNextIn: clearAutoNext ? null : (autoNextIn ?? this.autoNextIn),
       replayOn: replayOn ?? this.replayOn,
       subtitleLook: subtitleLook ?? this.subtitleLook,
       permissions: permissions ?? this.permissions,
@@ -454,6 +462,7 @@ class WatchState extends Equatable {
     rsvp,
     episodes,
     episodeTask,
+    autoNextIn,
     replayOn,
     subtitleLook,
     permissions,

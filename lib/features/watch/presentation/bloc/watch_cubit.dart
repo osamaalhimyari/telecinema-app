@@ -18,9 +18,13 @@ import '/core/errors/exceptions.dart';
 import '/core/errors/failures.dart';
 import '/core/livetv/live_stream.dart';
 import '/core/livetv/live_stream_resolver.dart';
+import '/core/localization/app_localizations.dart';
 import '/core/localization/translation_keys.dart';
+import '/core/services/locale_service.dart';
 import '/features/ai/domain/moby.dart';
 import '/features/cache/data/cache_manager.dart';
+import '/features/imdb/data/imdb_episode_names.dart';
+import '/features/topcinema/data/topcinema_next_episode.dart';
 import '/features/emojis/domain/services/reaction_haptics.dart';
 import '/features/operations/presentation/bloc/operations_cubit.dart';
 import '/features/rooms/data/datasources/rooms_remote_datasource.dart';
@@ -57,6 +61,7 @@ import '../../domain/entities/typing_event.dart';
 import '../../domain/repositories/watch_repository.dart';
 import '../../data/datasources/room_extras_remote_datasource.dart';
 import '../../data/datasources/torrent_engine.dart';
+import 'auto_next_episode.dart';
 import 'watch_state.dart';
 
 /// The synchronized-room brain. Owns the libmpv-backed [Player] for file rooms,
@@ -81,10 +86,62 @@ class WatchCubit extends Cubit<WatchState> {
     this._haptics, {
     Moby? moby,
   }) : _moby = moby,
-       super(const WatchState());
+       super(const WatchState()) {
+    _autoNextSub = stream.listen((s) => _autoNext.onState(s));
+  }
+
+  /// Auto next episode (see [AutoNextEpisode]): the download near the end in
+  /// the remembered quality, and the countdown that moves the room on.
+  late final AutoNextEpisode _autoNext = AutoNextEpisode(
+    read: () => state,
+    find: ({required imdbId, required showNames, required season, required episode}) =>
+        sl<TopcinemaNextEpisode>().find(imdbId: imdbId, showNames: showNames, season: season, episode: episode),
+    episodeName: (imdbId, season, episode) => sl<ImdbEpisodeNames>().nameOf(imdbId, season, episode),
+    savedQuality: (imdbId) => sl<TopcinemaNextEpisode>().savedQuality(imdbId),
+    addLink: (url, {required title}) => addEpisodeLink(url, title: title),
+    play: playEpisode,
+    showCountdown: (seconds) {
+      if (!isClosed) emit(state.copyWith(autoNextIn: seconds, clearAutoNext: seconds == null));
+    },
+    say: _mobySay,
+    tr: _tr,
+  );
+  late final StreamSubscription<WatchState> _autoNextSub;
+
+  /// Stops the countdown to the next episode (this phone only).
+  void cancelAutoNext() => _autoNext.cancel();
+
+  /// A translated text outside a widget (Moby's own lines in the chat).
+  String _tr(String key) => AppLocalizations(sl<LocaleService>().locale).tr(key);
+
+  /// A line in the room chat written by the app in Moby's name.
+  void _mobySay(String text) {
+    if (!isClosed) _repo.sendChat(text, asMoby: true);
+  }
+
+  /// `@moby quality 720`: remembers the quality for this room's series on this
+  /// phone and confirms in the chat. No model is asked.
+  void _mobyQuality(MobyQuality request) {
+    final room = state.room;
+    final imdbId = room?.imdbId ?? '';
+    if (room == null || imdbId.isEmpty || room.category == 'movies') {
+      return _mobySay(_tr(TranslationKeys.mobyQualityNotSeries));
+    }
+    sl<TopcinemaNextEpisode>().saveQuality(imdbId, request.quality);
+    final quality = request.quality;
+    _mobySay(
+      quality == null
+          ? _tr(TranslationKeys.mobyQualityOff)
+          : _tr(TranslationKeys.mobyQualitySaved)
+                .replaceAll('{quality}', TopcinemaNextEpisode.qualityNames[quality] ?? quality),
+    );
+  }
 
   /// The assistant that answers `@moby` in the chat; null turns that off.
   final Moby? _moby;
+
+  /// Whether Moby can be called in this room's chat.
+  bool get mobyOn => _moby != null;
 
   final WatchRepository _repo;
   final GetRoomUseCase _getRoom;
@@ -850,6 +907,11 @@ class WatchCubit extends Cubit<WatchState> {
             videoError: p > Duration.zero ? false : null,
           ),
         );
+        _autoNext.onPosition(p);
+      }),
+      // The video played to its end: the room may move to the next episode.
+      player.stream.completed.listen((done) {
+        if (done) _autoNext.onEnded();
       }),
       player.stream.duration.listen((d) {
         if (d > Duration.zero) emit(state.copyWith(duration: d));
@@ -1578,7 +1640,15 @@ class WatchCubit extends Cubit<WatchState> {
     if (!_incomingChat.isClosed) _incomingChat.add(msg);
     _dispatchChat(clientId, trimmed);
     final question = Moby.questionIn(trimmed);
-    if (question != null) unawaited(_askMoby(question));
+    if (question != null) {
+      // A request to change the download quality is done by the app itself.
+      final quality = Moby.qualityIn(question);
+      if (quality != null) {
+        _mobyQuality(quality);
+      } else {
+        unawaited(_askMoby(question));
+      }
+    }
   }
 
   /// `@moby …` in the chat: this phone asks the assistant and posts its answer
@@ -1588,7 +1658,8 @@ class WatchCubit extends Cubit<WatchState> {
     final moby = _moby;
     if (moby == null) return;
     final recent = [
-      for (final m in state.messages.reversed.where((m) => !m.isVoice && m.text.isNotEmpty).take(6)) '${m.name}: ${m.text}',
+      for (final m in state.messages.reversed.where((m) => !m.isVoice && m.text.isNotEmpty).take(Moby.maxChatLines))
+        '${m.name}: ${m.text}',
     ].reversed.toList();
     try {
       final answer = await moby.answer(
@@ -2037,6 +2108,10 @@ class WatchCubit extends Cubit<WatchState> {
           return TranslationKeys.roomScheduleOutOfRange;
         case 'episode_is_current':
           return TranslationKeys.roomEpisodeIsCurrent;
+        case 'episode_adding':
+          return TranslationKeys.roomEpisodeBusy;
+        case 'episode_exists':
+          return TranslationKeys.roomEpisodeExists;
         case 'episodes_not_supported':
           return TranslationKeys.roomEpisodesNotSupported;
         case 'episode_link_unsupported':
@@ -2797,6 +2872,8 @@ class WatchCubit extends Cubit<WatchState> {
 
   @override
   Future<void> close() async {
+    _autoNext.dispose();
+    await _autoNextSub.cancel();
     _bufferDebounce?.cancel();
     _torrentStallTimer?.cancel();
     _selfTypingIdle?.cancel();

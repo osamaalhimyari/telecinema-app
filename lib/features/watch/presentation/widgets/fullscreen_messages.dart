@@ -216,6 +216,7 @@ class _PanelView extends StatelessWidget {
       child: VoiceComposer(
         dark: true,
         input: context.read<FullscreenMessagesCubit>().input,
+        focus: context.read<FullscreenMessagesCubit>().focus,
         onSend: () => _send(context),
         field: TextField(
           controller: context.read<FullscreenMessagesCubit>().input,

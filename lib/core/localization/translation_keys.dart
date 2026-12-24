@@ -147,6 +147,14 @@ class TranslationKeys {
   static const browseAskMoby = 'browse_ask_moby';
   static const browseMobyHint = 'browse_moby_hint';
   static const aiNotSetUp = 'ai_not_set_up';
+  // Moby in the room: auto next episode, remembered quality, call button
+  static const mobyCall = 'moby_call';
+  static const mobyDownloadingNext = 'moby_downloading_next';
+  static const mobyQualitySaved = 'moby_quality_saved';
+  static const mobyQualityOff = 'moby_quality_off';
+  static const mobyQualityNotSeries = 'moby_quality_not_series';
+  static const autoNextIn = 'auto_next_in';
+  static const roomEpisodeExists = 'room_episode_exists';
   static const aiBusy = 'ai_busy';
   static const aiFailed = 'ai_failed';
   static const allGenres = 'all_genres';

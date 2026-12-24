@@ -81,6 +81,10 @@ class StorageKeys {
   /// download", so "Add the next episode" skips those steps.
   static String topcinemaShow(String imdbId) => 'topcinema_show_$imdbId';
 
+  /// Per show (IMDB id): the quality last picked for a next episode (`x`, `h`,
+  /// `n` or `l`), which Moby uses to download the following ones by itself.
+  static String topcinemaQuality(String imdbId) => 'topcinema_quality_$imdbId';
+
   /// Prefixes of keys that belong to the signed-in account, wiped on sign-out
   /// so a second account on the same device starts clean.
   static const perUserPrefixes = ['room_unlocked_', 'bookmarks_'];

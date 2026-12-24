@@ -12,6 +12,7 @@ import '/core/localization/translation_keys.dart';
 import '../../domain/entities/bookmark.dart';
 import '../bloc/watch_cubit.dart';
 import '../bloc/watch_state.dart';
+import 'auto_next_countdown.dart';
 import 'episode_nav_buttons.dart';
 
 /// Sync-aware video render + playback controls for a file room, shared by the
@@ -176,6 +177,8 @@ class _VideoSurfaceState extends State<VideoSurface> {
                 ),
                 child: const EpisodeEdgeArrows(),
               ),
+              // The video ended: countdown to the next episode, with Cancel.
+              const AutoNextCountdown(),
             ],
           ),
         ),
