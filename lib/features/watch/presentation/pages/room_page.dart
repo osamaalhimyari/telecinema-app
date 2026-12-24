@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:typed_data';
 
+import '/features/event_theme/event_effects.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/foundation.dart'
     show kIsWeb, defaultTargetPlatform, TargetPlatform;
@@ -639,7 +640,8 @@ class _RoomScaffold extends StatelessWidget {
                         child: Stack(
                           fit: StackFit.expand,
                           children: [
-                            const PlayerStage(),
+                            // The event theme's effects stay off the video.
+                            const NoEffectsZone(child: PlayerStage()),
                             FloatingReactions(
                               stream: context.read<WatchCubit>().reactions,
                             ),

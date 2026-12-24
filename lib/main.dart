@@ -1,3 +1,5 @@
+import '/features/event_theme/event_effects.dart';
+import '/features/event_theme/event_theme_service.dart';
 import 'package:cupertino_ui/cupertino_ui.dart';
 
 import 'package:material_ui/material_ui.dart';
@@ -6,7 +8,8 @@ import 'core/theme/app_theme.dart';
 import 'package:firebase_app_check/firebase_app_check.dart';
 import 'package:flutter/foundation.dart' show kDebugMode, kIsWeb;
 import 'package:flutter_bloc/flutter_bloc.dart';
-import 'package:flutter_localizations/flutter_localizations.dart' show GlobalWidgetsLocalizations;
+import 'package:flutter_localizations/flutter_localizations.dart'
+    show GlobalWidgetsLocalizations;
 import 'package:hydrated_bloc/hydrated_bloc.dart';
 import 'package:media_kit/media_kit.dart';
 import 'package:path_provider/path_provider.dart';
@@ -75,7 +78,7 @@ Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   MediaKit.ensureInitialized(); // libmpv backend for the video player
 
-// ...
+  // ...
 
   // Firebase: push notifications and crash reports. Guarded like the steps
   // below: without it the app still opens, with those two switched off.
@@ -128,7 +131,9 @@ Future<void> main() async {
         sl<LocaleCubit>().state.locale.languageCode == 'ar' ? 'فتح' : 'Open')
     ..openRoom = ((slug) => router.push('/room/${Uri.encodeComponent(slug)}'))
     ..openTitle = ((type, id) {
-      router.push('/title/${Uri.encodeComponent(type)}/${Uri.encodeComponent(id)}');
+      router.push(
+        '/title/${Uri.encodeComponent(type)}/${Uri.encodeComponent(id)}',
+      );
       sl<ReleasesCubit>().load();
     })
     ..onRelease = (() => sl<ReleasesCubit>().load())
@@ -143,7 +148,12 @@ Future<void> main() async {
     ..start();
 
   // Language + theme live on the account too (all devices, push language).
-  PreferenceSync(sl<ApiClient>(), sl<AuthCubit>(), sl<LocaleCubit>(), sl<ThemeCubit>()).start();
+  PreferenceSync(
+    sl<ApiClient>(),
+    sl<AuthCubit>(),
+    sl<LocaleCubit>(),
+    sl<ThemeCubit>(),
+  ).start();
 
   // Restore the account session; the router shows a splash until it settles.
   sl<AuthCubit>().restore();
@@ -156,7 +166,9 @@ Future<void> main() async {
   WidgetsBinding.instance.addPostFrameCallback((_) {
     ShareInService(
       onLink: (url) => router.push(
-        url == ShareInService.openDownloads ? '/downloads' : '/downloads?url=${Uri.encodeQueryComponent(url)}',
+        url == ShareInService.openDownloads
+            ? '/downloads'
+            : '/downloads?url=${Uri.encodeQueryComponent(url)}',
       ),
     ).start();
     // The share window downloads straight away only for a signed-in user.
@@ -173,7 +185,9 @@ Future<void> main() async {
 void _tellCustomServerDown() {
   final messenger = sl<PushService>().messengerKey.currentState;
   if (messenger == null) return;
-  final text = sl<LocaleCubit>().state.locale.languageCode == 'ar' ? arAr : enUs;
+  final text = sl<LocaleCubit>().state.locale.languageCode == 'ar'
+      ? arAr
+      : enUs;
   messenger.showSnackBar(
     SnackBar(
       behavior: SnackBarBehavior.floating,
@@ -207,17 +221,28 @@ class _StartupErrorApp extends StatelessWidget {
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                const Icon(Icons.error_outline_rounded, color: Color(0xFFF87171), size: 48),
+                const Icon(
+                  Icons.error_outline_rounded,
+                  color: Color(0xFFF87171),
+                  size: 48,
+                ),
                 const SizedBox(height: 16),
                 const Text(
                   'TeleCinema could not start',
-                  style: TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.w600),
+                  style: TextStyle(
+                    color: Colors.white,
+                    fontSize: 18,
+                    fontWeight: FontWeight.w600,
+                  ),
                 ),
                 const SizedBox(height: 12),
                 Text(
                   error,
                   textAlign: TextAlign.center,
-                  style: const TextStyle(color: Color(0xFF94A0B8), fontSize: 13),
+                  style: const TextStyle(
+                    color: Color(0xFF94A0B8),
+                    fontSize: 13,
+                  ),
                 ),
               ],
             ),
@@ -261,46 +286,66 @@ class App extends StatelessWidget {
       child: BlocBuilder<LocaleCubit, LocaleState>(
         builder: (context, localeState) {
           return BlocBuilder<ThemeCubit, ThemeState>(
-            builder: (context, _) {
-              final themeService = sl<ThemeService>();
-              return MaterialApp.router(
-                title: AppConstants.appName,
-                debugShowCheckedModeBanner: false,
-                themeMode: themeService.themeMode,
-                // Rebuilt with the language: Arabic uses the Cairo font.
-                theme: AppTheme.build(false, arabic: localeState.locale.languageCode == 'ar'),
-                darkTheme: AppTheme.build(true, arabic: localeState.locale.languageCode == 'ar'),
-                locale: localeState.locale,
-                supportedLocales: sl<LocaleService>().supportedLocales,
-                localizationsDelegates: const [
-                  AppLocalizations.delegate,
-                  GlobalMaterialLocalizations.delegate,
-                  GlobalWidgetsLocalizations.delegate,
-                  GlobalCupertinoLocalizations.delegate,
-                ],
-                routerConfig: router,
-                scaffoldMessengerKey: sl<PushService>().messengerKey,
-                // Paints a blocking gate over the app when an update is forced.
-                // A second gate covers it while this device waits for approval
-                // or is blocked (Admin → Devices on the site).
-                // Inside both gates: Moby's floating button, on every page.
-                builder: (context, child) => UpdateGate(
-                  child: DeviceGate(
-                    child: BlocBuilder<AuthCubit, AuthState>(
-                      buildWhen: (a, b) => (a.user == null) != (b.user == null),
-                      builder: (context, auth) => MobyEverywhere(
-                        router: router,
-                        watch: mobyRouteWatch,
-                        navigatorKey: rootNavigatorKey,
-                        storage: sl<KeyValueStorage>(),
-                        signedIn: auth.user != null,
-                        child: child ?? const SizedBox.shrink(),
+            builder: (context, _) => ListenableBuilder(
+              listenable: sl<EventThemeService>(),
+              builder: (context, _) {
+                final themeService = sl<ThemeService>();
+                final eventTheme = sl<EventThemeService>().theme;
+                return MaterialApp.router(
+                  title: AppConstants.appName,
+                  debugShowCheckedModeBanner: false,
+                  themeMode: themeService.themeMode,
+                  // Rebuilt with the language: Arabic uses the Cairo font.
+                  // The active event theme's colours on top, when there is one.
+                  theme: AppTheme.build(
+                    false,
+                    arabic: localeState.locale.languageCode == 'ar',
+                    event: eventTheme?.palette(false),
+                  ),
+                  darkTheme: AppTheme.build(
+                    true,
+                    arabic: localeState.locale.languageCode == 'ar',
+                    event: eventTheme?.palette(true),
+                  ),
+                  locale: localeState.locale,
+                  supportedLocales: sl<LocaleService>().supportedLocales,
+                  localizationsDelegates: const [
+                    AppLocalizations.delegate,
+                    GlobalMaterialLocalizations.delegate,
+                    GlobalWidgetsLocalizations.delegate,
+                    GlobalCupertinoLocalizations.delegate,
+                  ],
+                  routerConfig: router,
+                  scaffoldMessengerKey: sl<PushService>().messengerKey,
+                  // Paints a blocking gate over the app when an update is forced.
+                  // A second gate covers it while this device waits for approval
+                  // or is blocked (Admin → Devices on the site).
+                  // Inside both gates: Moby's floating button, on every page.
+                  // Over everything: the event theme's effects (never on the video).
+                  builder: (context, child) => EventEffects(
+                    service: sl<EventThemeService>(),
+                    top: mobyRouteWatch.top,
+                    hidden: effectsHiddenOn,
+                    child: UpdateGate(
+                      child: DeviceGate(
+                        child: BlocBuilder<AuthCubit, AuthState>(
+                          buildWhen: (a, b) =>
+                              (a.user == null) != (b.user == null),
+                          builder: (context, auth) => MobyEverywhere(
+                            router: router,
+                            watch: mobyRouteWatch,
+                            navigatorKey: rootNavigatorKey,
+                            storage: sl<KeyValueStorage>(),
+                            signedIn: auth.user != null,
+                            child: child ?? const SizedBox.shrink(),
+                          ),
+                        ),
                       ),
                     ),
                   ),
-                ),
-              );
-            },
+                );
+              },
+            ),
           );
         },
       ),

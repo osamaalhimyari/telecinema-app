@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 
+import '/features/event_theme/event_theme.dart';
 import 'app_colors.dart';
 
 /// Custom semantic colors not covered by [ColorScheme].
@@ -47,17 +48,20 @@ class AppTheme {
   /// app is in Arabic), otherwise only the Arabic letters (as a fallback).
   static const _arabicFont = 'Cairo';
 
-  static ThemeData build(bool isDark, {bool arabic = false}) {
+  /// [event] is the active event theme's colours for this brightness (Admin
+  /// → Themes on the site); a colour it leaves out keeps the app's own.
+  static ThemeData build(bool isDark, {bool arabic = false, EventPalette? event}) {
     final String? font = arabic ? _arabicFont : null;
     const fallback = [_arabicFont];
-    final AppColors c = isDark ? DarkColors() : LightColors();
+    final AppColors base = isDark ? DarkColors() : LightColors();
+    final AppColors c = event == null ? base : EventColors(base, event);
 
     final colorScheme = ColorScheme(
       brightness: isDark ? Brightness.dark : Brightness.light,
       primary: c.primary,
       onPrimary: c.onPrimary,
       secondary: c.secondary,
-      onSecondary: isDark ? const Color(0xFF04201C) : Colors.white,
+      onSecondary: event?.onAccent ?? (isDark ? const Color(0xFF04201C) : Colors.white),
       error: c.error,
       onError: Colors.white,
       surface: c.surface,

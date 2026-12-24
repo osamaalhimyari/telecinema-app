@@ -1,3 +1,5 @@
+import 'dart:async';
+import '/features/event_theme/event_theme_service.dart';
 import '/features/ai/data/mlkit_on_device_ai.dart';
 import '/injections/injection.dart';
 import '/logic/storage/key_value_storage.dart';
@@ -67,6 +69,8 @@ class AppUpdateRemoteDataSourceImpl implements AppUpdateRemoteDataSource {
         : <String, dynamic>{};
     // The same answer carries the admin's switch for Moby on the phone.
     await MlKitOnDeviceAi.saveSwitch(sl<KeyValueStorage>(), data['features']);
+    // And the name of the active event theme (fetched only when it changes).
+    unawaited(sl<EventThemeService>().onLaunchCheck(data['features']));
     return AppUpdateInfoModel.fromJson(data);
   }
 

@@ -1,3 +1,4 @@
+import '/features/event_theme/event_theme_service.dart';
 import 'package:get_it/get_it.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -120,6 +121,10 @@ Future<void> injectSingletons(GetIt sl) async {
 
   // ===== Network =====
   sl.registerLazySingleton<ApiClient>(() => DioApiClient());
+  // The event theme switched on in Admin → Themes on the site.
+  sl.registerLazySingleton<EventThemeService>(
+    () => EventThemeService(sl<KeyValueStorage>(), fetch: EventThemeService.fetchWith(sl<ApiClient>())),
+  );
 
   // The server cannot be reached: ask Remote Config for a new address. After
   // a change the socket is opened again on the new address.

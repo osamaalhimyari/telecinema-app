@@ -1,5 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
+import '/features/event_theme/event_theme.dart';
+
 /// Semantic color tokens. Two concrete palettes (light/dark) implement this,
 /// and [AppTheme] maps them onto a Material [ThemeData]. The watch-party brand
 /// is a teal accent on a near-black canvas (mirroring the website).
@@ -95,4 +97,44 @@ class LightColors implements AppColors {
   Color get warning => const Color(0xFFD97706);
   @override
   Color get error => const Color(0xFFDC2626);
+}
+
+/// The app's palette with an event theme's colours on top (Admin → Themes on
+/// the site). A colour the theme leaves out stays as in [base].
+class EventColors implements AppColors {
+  const EventColors(this.base, this.event);
+
+  final AppColors base;
+  final EventPalette event;
+
+  @override
+  Color get primary => event.accent ?? base.primary;
+  @override
+  Color get onPrimary => event.onAccent ?? base.onPrimary;
+  @override
+  Color get secondary => event.accentAlt ?? event.accent ?? base.secondary;
+  @override
+  Color get scaffoldBackground => event.background ?? base.scaffoldBackground;
+  @override
+  Color get surface => event.surface ?? base.surface;
+  @override
+  Color get surfaceVariant => event.surface2 ?? base.surfaceVariant;
+  @override
+  Color get textPrimary => event.text ?? base.textPrimary;
+  @override
+  Color get textSecondary => event.textDim ?? base.textSecondary;
+  @override
+  Color get textHint => base.textHint;
+  @override
+  Color get inputFill => event.surface2 ?? base.inputFill;
+  @override
+  Color get border => event.border ?? base.border;
+  @override
+  Color get success => base.success;
+  @override
+  Color get info => base.info;
+  @override
+  Color get warning => base.warning;
+  @override
+  Color get error => base.error;
 }
