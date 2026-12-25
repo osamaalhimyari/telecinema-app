@@ -26,9 +26,9 @@ class VoiceButton extends StatelessWidget {
           onPressed: () =>
               cubit.state.micActive ? cubit.stopTalking() : cubit.startTalking(),
           style: active
-              ? IconButton.styleFrom(backgroundColor: context.semantic.success)
+              ? IconButton.styleFrom(backgroundColor: context.colors.primary)
               : null,
-          color: active ? Colors.white : null,
+          color: active ? context.colors.onPrimary : null,
           icon: Icon(active ? Icons.mic_rounded : Icons.mic_none_rounded),
         );
       },

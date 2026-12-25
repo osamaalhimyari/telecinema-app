@@ -37,7 +37,7 @@ class FullscreenVoiceButton extends StatelessWidget {
               width: 38,
               height: 38,
               decoration: BoxDecoration(
-                color: active ? context.semantic.success : Colors.black.withValues(alpha: 0.45),
+                color: active ? context.colors.primary.withValues(alpha: 0.9) : Colors.black.withValues(alpha: 0.45),
                 shape: BoxShape.circle,
               ),
               child: Icon(
