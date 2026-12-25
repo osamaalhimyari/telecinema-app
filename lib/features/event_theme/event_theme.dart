@@ -1,8 +1,8 @@
 import 'dart:convert';
 import 'dart:ui' show Color;
 
-/// An event theme (Admin → Themes on the site): colours, particles and one
-/// moving character. It is data only; the app draws it with its own engine
+/// An event theme (Admin → Themes on the site): colours, particles and moving
+/// characters. It is data only; the app draws it with its own engine
 /// (event_effects.dart), the same way the website does.
 ///
 /// The engine knows a fixed set of words. A word it does not know (from a
@@ -15,6 +15,7 @@ class EventTheme {
     this.light,
     this.particles = const [],
     this.character,
+    this.moreCharacters = const [],
   });
 
   final String key;
@@ -23,7 +24,18 @@ class EventTheme {
   final List<EventParticles> particles;
   final EventCharacter? character;
 
-  bool get hasEffects => particles.isNotEmpty || character != null;
+  /// Further characters, each with its own timing.
+  final List<EventCharacter> moreCharacters;
+
+  /// Every character, the main one first, with its place in the theme file
+  /// (a later one first shows a little later).
+  List<(int, EventCharacter)> get characters => [
+    if (character != null) (0, character!),
+    for (final (i, c) in moreCharacters.indexed) (i + 1, c),
+  ];
+
+  bool get hasEffects =>
+      particles.isNotEmpty || character != null || moreCharacters.isNotEmpty;
 
   EventPalette? palette(bool isDark) => isDark ? dark : light;
 
@@ -41,8 +53,16 @@ class EventTheme {
         if (group != null) particles.add(group);
       }
     }
+    final more = json['moreCharacters'];
     return EventTheme(
       key: key,
+      moreCharacters: more is List
+          ? more
+                .take(2)
+                .map(EventCharacter.fromJson)
+                .whereType<EventCharacter>()
+                .toList()
+          : const [],
       dark: colors is Map ? EventPalette.fromJson(colors['dark']) : null,
       light: colors is Map ? EventPalette.fromJson(colors['light']) : null,
       particles: particles,
@@ -214,9 +234,38 @@ class EventParticles {
 
 enum CharacterMotion { cross, float, swing, peek }
 
-/// The theme's character: one or more SVG pictures ([frames], played at [fps])
-/// that the engine moves. [width] in % of the screen's shorter side; shown for
-/// [duration] seconds every [every].
+/// What a character lets fall on each visit: one of [pictures], from the point
+/// [from] of its own picture ((0, 0) top left, (1, 1) bottom right, drawn
+/// facing right). [size]: the picture's width in % of the character's.
+class EventDrops {
+  const EventDrops({
+    required this.pictures,
+    required this.from,
+    required this.size,
+  });
+
+  final List<String> pictures;
+  final (double, double) from;
+  final double size;
+
+  static EventDrops? fromJson(Object? json) {
+    if (json is! Map) return null;
+    final pictures = _svgList(json['pictures'], 8, 8000);
+    if (pictures.isEmpty) return null;
+    final from = json['from'];
+    return EventDrops(
+      pictures: pictures,
+      from: from is List && from.length == 2
+          ? (_num(from[0], 0, 1, 0.5), _num(from[1], 0, 1, 0.5))
+          : (0.5, 0.5),
+      size: _num(json['size'], 2, 50, 8),
+    );
+  }
+}
+
+/// A character of the theme: one or more SVG pictures ([frames], played at
+/// [fps]) that the engine moves. [width] in % of the screen's shorter side;
+/// shown for [duration] seconds every [every].
 class EventCharacter {
   const EventCharacter({
     required this.frames,
@@ -226,8 +275,10 @@ class EventCharacter {
     required this.bottomLane,
     required this.every,
     required this.duration,
+    this.drops,
   });
 
+  final EventDrops? drops;
   final List<String> frames;
   final double fps, width, every, duration;
   final CharacterMotion motion;
@@ -249,6 +300,7 @@ class EventCharacter {
       bottomLane: json['lane'] == 'bottom',
       every: _num(json['every'], 5, 600, 30),
       duration: _num(json['duration'], 3, 60, 12),
+      drops: EventDrops.fromJson(json['drops']),
     );
   }
 }

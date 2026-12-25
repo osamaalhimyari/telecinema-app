@@ -70,7 +70,8 @@ class _NoEffectsZoneState extends State<NoEffectsZone> {
     if (!mounted) return null;
     if (top != null && top != _route && top is! PopupRoute) return null;
     final box = context.findRenderObject();
-    if (box is! RenderBox || !box.attached || !box.hasSize || box.size.isEmpty) return null;
+    if (box is! RenderBox || !box.attached || !box.hasSize || box.size.isEmpty)
+      return null;
     return (box.localToGlobal(Offset.zero) & box.size).inflate(1);
   }
 
@@ -78,7 +79,7 @@ class _NoEffectsZoneState extends State<NoEffectsZone> {
   Widget build(BuildContext context) => widget.child;
 }
 
-/// Draws the active event theme's particles and character over every page.
+/// Draws the active event theme's particles and characters over every page.
 /// The layer never takes a touch, leaves [NoEffectsZone]s clean, and is off
 /// entirely while [hidden] says so (the fullscreen video and other players).
 class EventEffects extends StatefulWidget {
@@ -270,6 +271,31 @@ class _Particle {
   final double size, speed, sway, spin, alpha, phase;
 }
 
+/// One character of the theme: its frames in order, and each one drawn once
+/// at the size it is shown ([images], made again when the size changes).
+class _Hero {
+  _Hero(this.order, this.character);
+
+  /// Its place in the theme file: 0 for the main character.
+  final int order;
+  final EventCharacter character;
+  List<PictureInfo> frames = const [];
+  Size size = Size.zero;
+  final images = <int, ui.Image>{};
+  int imagesWidth = 0;
+
+  void dispose() {
+    for (final image in images.values) {
+      image.dispose();
+    }
+    images.clear();
+    for (final frame in frames) {
+      frame.picture.dispose();
+    }
+    frames = const [];
+  }
+}
+
 /// The same moves as the website's engine (public/js/event_theme.js). Kept
 /// apart from the widget so its timing and positions can be tested.
 class EffectsEngine {
@@ -284,20 +310,19 @@ class EffectsEngine {
   /// Glyph pictures, drawn once each (text is slow to lay out every frame).
   final _sprites = <String, ui.Image>{};
 
-  /// The particle pictures of the theme, by their SVG text.
+  /// The small pictures of the theme (particles, and what a character lets
+  /// fall), by their SVG text.
   final _shapes = <String, PictureInfo>{};
 
-  /// The character's frames in order, and each one drawn once at the size it
-  /// is shown ([_heroImages], made again when the size changes).
-  List<PictureInfo> _hero = const [];
-  final _heroImages = <int, ui.Image>{};
-  int _heroImagesWidth = 0;
-  Size _heroSize = Size.zero;
+  final _heroes = <_Hero>[];
   int _heroLoad = 0;
+
+  /// Another gift, at another moment, every time the app is opened.
+  late final double _salt = _random.nextDouble() * 100;
 
   double get clock => _clock;
   int get particleCount => _particles.length;
-  bool get heroReady => _hero.isNotEmpty;
+  bool get heroReady => _heroes.any((h) => h.frames.isNotEmpty);
 
   void setTheme(EventTheme? theme) {
     if (identical(theme, _theme)) return;
@@ -309,28 +334,34 @@ class EffectsEngine {
     final load = ++_heroLoad;
     if (theme == null) return;
     // Plain SVG pictures: flutter_svg draws shapes only, it runs nothing.
-    for (final svg in {for (final g in theme.particles) ...g.pictures}) {
+    final small = {
+      for (final g in theme.particles) ...g.pictures,
+      for (final (_, c) in theme.characters) ...?c.drops?.pictures,
+    };
+    for (final svg in small) {
       vg.loadPicture(SvgStringLoader(svg), null).then((info) {
         if (load != _heroLoad) return info.picture.dispose();
         _shapes[svg] = info;
       }, onError: (Object _) {});
     }
-    final character = theme.character;
-    if (character == null) return;
-    // The character shows once every frame is ready, so it never skips one.
-    Future.wait([
-      for (final svg in character.frames)
-        vg.loadPicture(SvgStringLoader(svg), null),
-    ]).then((frames) {
-      if (load != _heroLoad) {
-        for (final frame in frames) {
-          frame.picture.dispose();
+    for (final (order, character) in theme.characters) {
+      final hero = _Hero(order, character);
+      _heroes.add(hero);
+      // A character shows once every frame is ready, so it never skips one.
+      Future.wait([
+        for (final svg in character.frames)
+          vg.loadPicture(SvgStringLoader(svg), null),
+      ]).then((frames) {
+        if (load != _heroLoad) {
+          for (final frame in frames) {
+            frame.picture.dispose();
+          }
+          return;
         }
-        return;
-      }
-      _hero = frames;
-      _heroSize = frames.first.size;
-    }, onError: (Object _) {});
+        hero.frames = frames;
+        hero.size = frames.first.size;
+      }, onError: (Object _) {});
+    }
   }
 
   void dispose() {
@@ -339,16 +370,18 @@ class EffectsEngine {
   }
 
   void _clearPictures() {
-    for (final image in [..._sprites.values, ..._heroImages.values]) {
+    for (final image in _sprites.values) {
       image.dispose();
     }
     _sprites.clear();
-    _heroImages.clear();
-    for (final info in [..._shapes.values, ..._hero]) {
+    for (final info in _shapes.values) {
       info.picture.dispose();
     }
     _shapes.clear();
-    _hero = const [];
+    for (final hero in _heroes) {
+      hero.dispose();
+    }
+    _heroes.clear();
   }
 
   static double _mix((double, double) range, double t) =>
@@ -481,27 +514,139 @@ class EffectsEngine {
     return _sprites[id] = image;
   }
 
+  static double _seeded(int n, double salt) {
+    final x = math.sin(n * 127.1 + salt * 311.7) * 43758.5453;
+    return x - x.floorToDouble();
+  }
+
+  /// Which visit [hero] is on at [clock] and how many seconds into it (below
+  /// zero: still away), or null before its first one. First shown 3 seconds
+  /// in (a further character, [order] 1 or 2, 6 seconds after the one before
+  /// it), then for `duration` every `every`.
+  static ({int n, double into})? _visit(
+    EventCharacter hero,
+    double clock,
+    int order,
+  ) {
+    final cycle = hero.every + hero.duration;
+    final at = clock + hero.every - 3 - order * 6;
+    if (at < 0) return null;
+    final n = (at / cycle).floor();
+    return (n: n, into: at - n * cycle - hero.every);
+  }
+
   /// Where the character is at [clock] on a screen of [size], or null while
-  /// it is away. First shown 3 seconds in, then for `duration` every `every`.
+  /// it is away.
   static ({Rect rect, double angle, bool flip, bool pivotTop})? heroAt(
     EventCharacter hero,
     double clock,
     Size size,
+    double ratioHW, {
+    int order = 0,
+  }) {
+    final visit = _visit(hero, clock, order);
+    if (visit == null || visit.into < 0) return null;
+    return _place(
+      hero,
+      visit.n,
+      visit.into / hero.duration,
+      clock,
+      size,
+      ratioHW,
+    );
+  }
+
+  static double _widthOf(EventCharacter hero, Size size) =>
+      (hero.width / 100 * math.min(size.width, size.height)).clamp(40.0, 560.0);
+
+  /// The part (0..1) of visit [n] at which [hero] lets its picture go: a
+  /// random moment of the middle half, and for a crossing character one at
+  /// which its point `drops.from` is on the screen (a wide character on a
+  /// narrow screen is partly outside for most of its way).
+  static double letGoAt(EventCharacter hero, int n, Size size, double salt) {
+    var lo = 0.25, hi = 0.75;
+    final drops = hero.drops;
+    if (drops != null && hero.motion == CharacterMotion.cross) {
+      final w = _widthOf(hero, size);
+      final edge = math.max(10.0, w * drops.size / 100);
+      final before = w * (1 - drops.from.$1);
+      lo = (before + edge) / (size.width + 2 * w);
+      hi = (size.width + before - edge) / (size.width + 2 * w);
+      final inner = (hi - lo) * 0.15;
+      lo += inner;
+      hi -= inner;
+    }
+    return lo + (hi - lo) * _seeded(n, 5 + salt);
+  }
+
+  /// What the character let fall, at [clock]: the centre, width, turn and
+  /// number of the picture, or null when nothing is in the air. One picture a
+  /// visit, let go at [letGoAt] from the point `drops.from`; it keeps a
+  /// little of the character's speed and falls off the bottom of the screen.
+  /// [salt] makes another choice every launch.
+  static ({Offset center, double side, double turn, int picture})? dropAt(
+    EventCharacter hero,
+    double clock,
+    Size size,
+    double ratioHW, {
+    int order = 0,
+    double salt = 0,
+  }) {
+    final drops = hero.drops;
+    final visit = _visit(hero, clock, order);
+    if (drops == null || visit == null) return null;
+    final cycle = hero.every + hero.duration;
+    // This visit's, else the one of the visit before, still in the air.
+    for (final (n, since) in [
+      (visit.n, visit.into),
+      (visit.n - 1, visit.into + cycle),
+    ]) {
+      if (n < 0) continue;
+      final let = letGoAt(hero, n, size, salt) * hero.duration;
+      final s = since - let;
+      if (s < 0) continue;
+      final at = _place(hero, n, let / hero.duration, 0, size, ratioHW);
+      final side = math.max(10.0, at.rect.width * drops.size / 100);
+      final y =
+          at.rect.top +
+          drops.from.$2 * at.rect.height +
+          0.35 * size.height * s * s;
+      if (y - side > size.height) continue;
+      final speed = hero.motion == CharacterMotion.cross
+          ? (size.width + 2 * at.rect.width) /
+                hero.duration *
+                (at.flip ? -1 : 1) *
+                0.45
+          : 0.0;
+      final x =
+          at.rect.left +
+          (at.flip ? 1 - drops.from.$1 : drops.from.$1) * at.rect.width +
+          speed * (1 - math.exp(-1.6 * s)) / 1.6;
+      return (
+        center: Offset(x, y),
+        side: side,
+        turn: (_seeded(n, 7 + salt) - 0.5) * 5 * s,
+        picture:
+            (_seeded(n, 6 + salt) * drops.pictures.length).floor() %
+            drops.pictures.length,
+      );
+    }
+    return null;
+  }
+
+  /// Where [hero] is on visit [n], [p] (0..1) of the way through it.
+  static ({Rect rect, double angle, bool flip, bool pivotTop}) _place(
+    EventCharacter hero,
+    int n,
+    double p,
+    double clock,
+    Size size,
     double ratioHW,
   ) {
-    final cycle = hero.every + hero.duration;
-    final at = clock + hero.every - 3;
-    final n = (at / cycle).floor();
-    final into = at - n * cycle - hero.every;
-    if (into < 0) return null;
-    final p = into / hero.duration;
     final sw = size.width, sh = size.height;
-    final w = (hero.width / 100 * math.min(sw, sh)).clamp(40.0, 560.0);
+    final w = _widthOf(hero, size);
     final h = w * ratioHW;
-    double seeded(int salt) {
-      final x = math.sin(n * 127.1 + salt * 311.7) * 43758.5453;
-      return x - x.floorToDouble();
-    }
+    double seeded(int salt) => _seeded(n, salt.toDouble());
 
     double ease(double v) => v <= 0 ? 0 : (v >= 1 ? 1 : v * v * (3 - 2 * v));
     var x = 0.0, y = 0.0, angle = 0.0;
@@ -577,9 +722,45 @@ class EffectsEngine {
       canvas.restore();
     }
 
-    final hero = theme.character;
-    if (hero == null || _hero.isEmpty || _heroSize.isEmpty) return;
-    final at = heroAt(hero, _clock, size, _heroSize.height / _heroSize.width);
+    for (final hero in _heroes) {
+      _paintHero(canvas, size, hero, ratio);
+    }
+  }
+
+  void _paintHero(Canvas canvas, Size size, _Hero hero, double ratio) {
+    if (hero.frames.isEmpty || hero.size.isEmpty) return;
+    final c = hero.character;
+    final ratioHW = hero.size.height / hero.size.width;
+    // What it let fall, behind it, so it comes out from behind it.
+    final drop = dropAt(
+      c,
+      _clock,
+      size,
+      ratioHW,
+      order: hero.order,
+      salt: _salt,
+    );
+    final info = drop == null ? null : _shapes[c.drops!.pictures[drop.picture]];
+    if (drop != null && info != null && !info.size.isEmpty) {
+      final side = drop.side.roundToDouble();
+      final image = _sprites['drop|${identityHashCode(info)}|$side'] ??=
+          _raster(info, side, ratio);
+      canvas.save();
+      canvas.translate(drop.center.dx, drop.center.dy);
+      canvas.rotate(drop.turn);
+      canvas.drawImageRect(
+        image,
+        Rect.fromLTWH(0, 0, image.width.toDouble(), image.height.toDouble()),
+        Rect.fromCenter(
+          center: Offset.zero,
+          width: drop.side,
+          height: drop.side * info.size.height / info.size.width,
+        ),
+        Paint()..filterQuality = FilterQuality.medium,
+      );
+      canvas.restore();
+    }
+    final at = heroAt(c, _clock, size, ratioHW, order: hero.order);
     if (at == null) return;
     final rect = at.rect;
     canvas.save();
@@ -591,17 +772,17 @@ class EffectsEngine {
     if (at.flip) canvas.scale(-1, 1);
     canvas.translate(-rect.width / 2, at.pivotTop ? 0 : -rect.height / 2);
     // The frames play by the clock, so the legs keep their pace at any rate.
-    final index = (_clock * hero.fps).floor() % _hero.length;
+    final index = (_clock * c.fps).floor() % hero.frames.length;
     final pixels = (rect.width * ratio).round();
-    if (pixels != _heroImagesWidth) {
-      for (final image in _heroImages.values) {
+    if (pixels != hero.imagesWidth) {
+      for (final image in hero.images.values) {
         image.dispose();
       }
-      _heroImages.clear();
-      _heroImagesWidth = pixels;
+      hero.images.clear();
+      hero.imagesWidth = pixels;
     }
-    final frame = _heroImages[index] ??= _raster(
-      _hero[index],
+    final frame = hero.images[index] ??= _raster(
+      hero.frames[index],
       rect.width,
       ratio,
     );

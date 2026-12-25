@@ -244,6 +244,146 @@ void main() {
     });
   });
 
+  group('what a character lets fall, and further characters', () {
+    const screen = Size(400, 800);
+    EventTheme theme() => EventTheme.fromJson({
+      ..._file(),
+      'character': {
+        'svg': _svg,
+        'width': 30,
+        'motion': 'cross',
+        'every': 20,
+        'duration': 10,
+        'drops': {'pictures': [_svg, 'nope', _svg], 'from': [0.25, 0.5], 'size': 10},
+      },
+      'moreCharacters': [
+        {'svg': _svg, 'motion': 'peek', 'every': 20, 'duration': 10},
+        {'svg': _svg, 'motion': 'dance'},
+        {'svg': _svg, 'motion': 'float', 'drops': {'pictures': []}},
+        {'svg': _svg, 'motion': 'swing'},
+      ],
+    })!;
+
+    test('read from the file; a theme without them is as before', () {
+      final t = theme();
+      expect(t.character!.drops!.pictures, [_svg, _svg]);
+      expect(t.character!.drops!.from, (0.25, 0.5));
+      expect(t.character!.drops!.size, 10);
+      // At most 2 further characters are looked at; an unknown move is skipped.
+      expect(t.moreCharacters.map((c) => c.motion), [CharacterMotion.peek]);
+      expect(t.characters.map((c) => c.$1), [0, 1]);
+      final old = EventTheme.fromJson(_file())!;
+      expect(old.character!.drops, isNull);
+      expect(old.moreCharacters, isEmpty);
+      expect(EffectsEngine.dropAt(old.character!, 8, screen, 0.5), isNull);
+      // Further characters alone still make effects.
+      final only = EventTheme.fromJson({'key': 't', 'moreCharacters': [{'svg': _svg, 'motion': 'peek'}]})!;
+      expect(only.character, isNull);
+      expect(only.hasEffects, isTrue);
+    });
+
+    test('one picture a visit: let go from its point while that is on the screen, and it falls off the screen', () {
+      final c = theme().character!;
+      // Nothing before the character has come, nor while its point is outside.
+      expect(EffectsEngine.dropAt(c, 1, screen, 0.5), isNull);
+      expect(EffectsEngine.dropAt(c, 3 + 2.3, screen, 0.5), isNull);
+      // The moment it is let go: found by stepping through the visit.
+      var t = 3.0;
+      while (EffectsEngine.dropAt(c, t, screen, 0.5) == null) {
+        t += 0.01;
+      }
+      expect(t - 3, inInclusiveRange(2.4, 6.7));
+      final first = EffectsEngine.dropAt(c, t, screen, 0.5)!;
+      final hero = EffectsEngine.heroAt(c, t, screen, 0.5)!;
+      // At its point of the character: a quarter along, half way down.
+      expect(first.center.dx, closeTo(hero.rect.left + hero.rect.width * 0.25, 3));
+      expect(first.center.dy, closeTo(hero.rect.top + hero.rect.height * 0.5, 16));
+      // 10% of the character's width.
+      expect(first.side, 12);
+      expect(first.picture, inInclusiveRange(0, 1));
+      // It falls, a little the way the character goes, and keeps its picture.
+      final later = EffectsEngine.dropAt(c, t + 0.8, screen, 0.5)!;
+      expect(later.center.dy, greaterThan(first.center.dy + 150));
+      expect(later.center.dx, greaterThan(first.center.dx));
+      expect(later.center.dx, lessThan(EffectsEngine.heroAt(c, t + 0.8, screen, 0.5)!.rect.left + 30));
+      expect(later.picture, first.picture);
+      // Gone below the screen well before the next visit.
+      expect(EffectsEngine.dropAt(c, t + 3, screen, 0.5), isNull);
+      expect(EffectsEngine.dropAt(c, 30, screen, 0.5), isNull);
+    });
+
+    test('a wide character on a phone: the picture is always let go inside the screen', () {
+      // 92% of the screen's width: its sack is outside for most of the way.
+      for (final from in [0.07, 0.5, 0.95]) {
+        final c = EventCharacter.fromJson({
+          'svg': _svg,
+          'width': 92,
+          'motion': 'cross',
+          'every': 26,
+          'duration': 11,
+          'drops': {'pictures': [_svg], 'from': [from, 0.2], 'size': 8},
+        })!;
+        for (var salt = 0.0; salt < 100; salt += 0.731) {
+          // The first visit goes right, the second comes back.
+          for (final n in [0, 1]) {
+            final start = 3 + n * 37.0;
+            final at = start + EffectsEngine.letGoAt(c, n, screen, salt) * 11 + 0.001;
+            final drop = EffectsEngine.dropAt(c, at, screen, 0.3, salt: salt);
+            expect(drop, isNotNull, reason: 'from $from, salt $salt, visit $n');
+            expect(drop!.center.dx, inInclusiveRange(drop.side, 400 - drop.side), reason: 'from $from, salt $salt, visit $n');
+            expect(EffectsEngine.heroAt(c, at, screen, 0.3)!.flip, n == 1);
+          }
+        }
+      }
+    });
+
+    test('still falling after the character has left', () {
+      // A short visit: let go at the latest 2.25 s in, the character leaves at 3 s.
+      final c = EventCharacter.fromJson({
+        'svg': _svg,
+        'motion': 'float',
+        'every': 20,
+        'duration': 3,
+        'drops': {'pictures': [_svg], 'from': [0.5, 0]},
+      })!;
+      var seen = 0;
+      for (var t = 6.0; t < 8; t += 0.05) {
+        expect(EffectsEngine.heroAt(c, t, screen, 1), isNull);
+        if (EffectsEngine.dropAt(c, t, screen, 1) != null) seen++;
+      }
+      expect(seen, greaterThan(0));
+    });
+
+    test('another launch, another moment or picture', () {
+      final c = EventCharacter.fromJson({
+        'svg': _svg,
+        'motion': 'cross',
+        'every': 20,
+        'duration': 10,
+        'drops': {'pictures': List.filled(8, _svg)},
+      })!;
+      final seen = <String>{};
+      for (var salt = 0.0; salt < 20; salt += 1.37) {
+        var t = 3.0;
+        while (EffectsEngine.dropAt(c, t, screen, 0.5, salt: salt) == null) {
+          t += 0.05;
+        }
+        seen.add('${t.toStringAsFixed(1)}|${EffectsEngine.dropAt(c, t, screen, 0.5, salt: salt)!.picture}');
+      }
+      expect(seen.length, greaterThan(8));
+    });
+
+    test('a further character first comes a little after the main one', () {
+      final t = theme();
+      final snowman = t.moreCharacters.single;
+      expect(EffectsEngine.heroAt(snowman, 3.5, screen, 1, order: 1), isNull);
+      expect(EffectsEngine.heroAt(snowman, 8.9, screen, 1, order: 1), isNull);
+      expect(EffectsEngine.heroAt(snowman, 9.1, screen, 1, order: 1), isNotNull);
+      expect(EffectsEngine.heroAt(snowman, 19.5, screen, 1, order: 1), isNull);
+    });
+
+  });
+
   group('where the effects show', () {
     test('fewer particles on a phone screen than on a wide one', () {
       expect(EffectsEngine.countFor(30, const Size(1280, 720)), 30);
